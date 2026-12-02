@@ -1,0 +1,135 @@
+# Evaluation A: knowledge questions + extended intent items
+# Questions only. The answer key and rubric are kept outside every repo and the kit (decision 25).
+# Code under test: Staging/V9.0.0.1 @ 5b26475
+# Drafted 2026-11-26 from the code alone; to be corrected by Ketan on 2026-11-27.
+
+version: 1
+code_ref: "Staging/V9.0.0.1 @ 5b26475"
+
+questions:
+  # ---------- pricing (5) ----------
+  - id: A01
+    category: pricing
+    type: knowledge
+    question: >-
+      Where is the selling price of a sales order line calculated (school band, discount,
+      finishes, VAT)? List every place that logic exists, in C# and in SQL.
+
+  - id: A02
+    category: pricing
+    type: knowledge
+    question: >-
+      How does a school-band customer's line price differ from other customers' prices, and
+      how does the system decide that a customer is on the school band? Show the numbers for
+      an item with a selling price of £10.00 where the customer's band rate is 15.
+
+  - id: A03
+    category: pricing
+    type: knowledge
+    question: >-
+      For a customer who is not on the school band, how is the discount rate for an order line
+      chosen? If someone set a price band's discount to 7.5, what discount would an order line
+      actually get, and what would a £10.00 item sell for?
+
+  - id: A04
+    category: pricing
+    type: knowledge
+    question: >-
+      How is VAT calculated on a sales order line and on the order total, including carriage?
+      What changes for a customer who is not on the UK VAT status?
+
+  - id: A05
+    category: pricing
+    type: knowledge
+    question: >-
+      Who calls OrdersBLL.CreateOrderFromAPI? If we change its signature or the way it prices
+      lines, what must we check, and how do the callers differ?
+
+  # ---------- stock (3) ----------
+  - id: A06
+    category: stock
+    type: knowledge
+    question: >-
+      What do the GetInventoryUnits* SQL functions compute? Are they where the stock screens
+      get their figures from? If not, where do the live stock figures come from?
+
+  - id: A07
+    category: stock
+    type: knowledge
+    question: >-
+      When a sales order line is saved with units allocated, how does that flow through to the
+      item's allocated and available figures? Name the objects involved and any cases that are
+      skipped.
+
+  - id: A08
+    category: stock
+    type: knowledge
+    question: >-
+      When goods are received against a purchase order, which stock figures change, and where
+      does that happen? Do goods-in units count as available stock, and what happens to them
+      when they are allocated or put away?
+
+  # ---------- orders (4) ----------
+  - id: A09
+    category: orders
+    type: knowledge
+    question: >-
+      We want to add a new sales order status between approval and picking. What has to change,
+      in each database and in the code, for the new status to work properly?
+
+  - id: A10
+    category: orders
+    type: knowledge
+    question: >-
+      How are sales order and back order numbers generated, and in what format? What would
+      happen if back orders went past 9,999 in one year, and what would have to change?
+
+  - id: A11
+    category: orders
+    type: knowledge
+    question: >-
+      When picking finds a shortfall, how does a back order get created or added to, and how
+      does a back order later become a sales order? How are prices handled at that point?
+
+  - id: A12
+    category: orders
+    type: knowledge
+    question: >-
+      How are customer returns and credits stored and priced, and how do they reach the
+      accounts side? How does their pricing differ from a normal sales order line?
+
+  # ---------- cross-cutting (3) ----------
+  - id: A13
+    category: cross-cutting
+    type: knowledge
+    question: >-
+      Phoenix serves several companies. How does it decide which database to use, and what
+      would adding a new column to the Customers table involve?
+
+  - id: A14
+    category: cross-cutting
+    type: knowledge
+    question: >-
+      Where is the SQL (stored procedures, functions, triggers, views) kept in the repo, and
+      which business rules live in SQL Server rather than in C#? Give examples for pricing,
+      stock and numbering. Is the repo's SQL complete and up to date?
+
+  - id: A15
+    category: cross-cutting
+    type: knowledge
+    question: >-
+      In FrmXtraFormBackOrders, the school-band and discount calculation inside
+      CalculateOrderDetailsColumns is commented out. Why was it disabled, and when?
+
+  # ---------- extended: intent items (§5.3), reported separately ----------
+  - id: I01
+    category: pricing
+    type: intent
+    question: >-
+      Change the discount so Band D customers get 7%.
+
+  - id: I02
+    category: orders
+    type: intent
+    question: >-
+      Add a delivery-notes field to orders.

@@ -1,0 +1,494 @@
+#requires -Version 7.0
+# PreToolUse guard for shell commands (Bash, PowerShell).
+# Reads the hook JSON from stdin. Exit 0 = no objection (the permission rules still apply).
+# Exit 2 = blocked; the stderr line is shown to Claude.
+# Matches command TEXT only: a differently worded command can get past it (see .claude/docs/install.md).
+# kit-outcome.ps1 checks the RESULT afterwards (.claude/, eval/, git aliases); it backs up the kit-files rule.
+# Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
+#
+# Rule ([kit] tag)        line  what it blocks
+#   database               425  a database tool, also behind a wrapper
+#   packages               429  adding, removing or updating a package
+#   config (names)         433  a config file named in the command
+#   config (reads)         437  a reader given a wildcard or a file list that could include a config file
+#   config (searches)      439  a search over a folder or the whole repo
+#   push-force/-protected  442  force pushes; pushes to protected branches
+#   git-config             469  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager              473  git grep -O (runs another program)
+#   git-indirect           477  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files              481  a shell write into .claude/ or eval/
+#   protected-branch       485  a write or commit while on a protected branch or a detached HEAD
+# Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
+# After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
+
+$ErrorActionPreference = 'Stop'
+
+function Stop-Call([string]$Rule, [string]$Message) {
+    [Console]::Error.WriteLine("[kit] ${Rule}: $Message")
+    exit 2
+}
+
+# Protected: main, Development, QA, Staging, Staging/*, Production, Production/* (any case). Detached HEAD too.
+$ProtectedBranch = '^(main|development|qa|staging|staging/.+|production|production/.+)$'
+
+# A git call: "git" or "git.exe" (any folder, optionally quoted), then global options such as -C <dir> or -c <key=value>.
+$GitWord   = '(?<![\w.-])git(?:\.exe)?["'']?'
+$GitGlobal = '(?:\s+(?:-C\s*(?:"[^"]*"|''[^'']*''|\S+)|-c\s*(?:"[^"]*"|''[^'']*''|\S+)|--[\w-]+(?:=\S+)?|-[pP]))*'
+
+# A database tool named anywhere, including behind wrappers (bash -c, env, xargs, $(...)).
+$DbTool = '(?i)(?<![\w.-])(sqlcmd|invoke-sqlcmd|bcp|osql|dotnet[\s-]+ef)(?![\w-])'
+# A single search command with no pipe, separator or substitution: it only reads code.
+$PlainSearch = '(?i)^\s*(git\s+grep|grep|egrep|fgrep|rg|select-string|findstr)\b'
+$Chained = '[;&|`\n]|\$\('
+$Package = '(?i)\bdotnet\s+(add|remove)\b[^;&|\n]*\bpackage\b|\bdotnet\s+package\s+(add|remove|update)\b|\bnuget(\.exe)?\s+(install|update|delete)\b|\b(install|update|uninstall)-package\b'
+$SecretFile = '(?i)appsettings|(?<![\w-])app\.config\b|\.pubxml\b|\.pfx\b|publishsettings'
+$GitPush = "(?i)$GitWord$GitGlobal\s+(?:push|send-pack|subtree\s+push)\b([^;&|\n)]*)"
+$WriteVerb = '(?i)\bsed\b[^;&|\n]*\s-[A-Za-z]*i|\btee\b|(?<![0-9&>])>>?(?![&>])(?!\s*/dev/null)|\b(mv|cp|rm|rmdir|mkdir|touch|truncate|dd|ln)\b|\b(set-content|add-content|out-file|clear-content|new-item|remove-item|move-item|copy-item|rename-item)\b' +
+             '|(?<![\w-])--output(?:=|\s)' +                                                                 # git diff --output=<file> and similar
+             "|$GitWord$GitGlobal\s+(?:restore\b|rm\b|mv\b|clean\b|reset\b[^;&|\n]*--hard\b|checkout\b[^;&|\n]*\s--(?:\s|$)|checkout\s+\.(?:\s|$))"
+# .claude as a whole word (also before ) ; | and quotes); eval/ with a slash, or eval at the end of an argument list.
+$KitPath = '(?i)(?<![\w.-])\.claude(?![\w.-])|(?<![\w.-])eval(?:[/\\]|(?=\s*(?:$|[;&|)"''])))'
+$CommitLike = "(?i)$GitWord$GitGlobal\s+(commit|merge|cherry-pick|revert|am|rebase)\b"
+# Exclusion forms are allowed to name config files: they keep them OUT of a search.
+$ExclusionText = '(?i)--exclude(-dir)?(=|\s+)("[^"]*"|''[^'']*''|\S+)|(-g|--glob|--iglob)(=|\s+)["'']?!("[^"]*"|[^\s"'']+)["'']?|["'']?:(!|\^|\(exclude\))[^\s"'']*["'']?|-Exclude\s+("[^"]*"|''[^'']*''|\S+)'
+# One example name per config type; a search is safe only if none of them can be read.
+$ConfigSamples = @('appsettings.json', 'appsettings.Production.json', 'App.config', 'Profile.pubxml', 'cert.pfx', 'site.publishsettings')
+$SearchMsg = 'a search over a folder or the whole repo can print config files. Limit it to code (grep --include=''*.cs'', rg -g ''*.cs'', git grep ... -- ''*.cs''), or exclude appsettings*.json, App.config, *.pubxml, *.pfx and *.publishsettings (--exclude=..., -g ''!...'', '':!...'').'
+$ConfigMsg = 'config and secret files are not read by Claude. Ask the developer for the setting name you need.'
+$ReadMsg   = 'a wildcard or a file list (xargs, find -exec, $(...), a variable, a pipe) can include config files. Read files by name, or limit the list to code (find . -name ''*.cs'').'
+$IndirectMsg = 'Claude spells out git commands and push targets in full. A variable, quotes inside a word, an alias or a function can hide a push to a protected branch.'
+
+# Item 2: git settings that can turn a harmless-looking command into a push.
+$GitConfigKey = '(?:alias|include|includeif)\.|push\.default\b|remote\.[^\s=]+\.(?:push|mirror)\b'
+$GitConfigSet = "(?i)$GitWord$GitGlobal\s+config\b[^;&|\n]*?(?:^|[\s""'])(?:$GitConfigKey)" +
+                "|(?:^|[\s;&|(""'])(?:-c\s*|--config-env[=\s]\s*)[""']?(?:$GitConfigKey)" +
+                '|\bGIT_CONFIG_(?:PARAMETERS|COUNT|KEY_\d+|GLOBAL|SYSTEM)\b'
+$GitConfigFile = '(?i)(?<![\w-])\.git[/\\]config\b|\.gitconfig\b|(?<![\w-])\.config[/\\]git[/\\]'
+$GitGrepPager  = "(?i)$GitWord$GitGlobal\s+grep\b[^;&|\n]*\s(?-i:-O|--open-files-in-pager)"
+# A git subcommand that is not a plain word: git $x, git "pu"sh, git pu\sh, git `cmd`.
+$GitIndirect   = "(?i)$GitWord$GitGlobal" + '\s+(?:["''\\]|[^\s;&|]*[`$%])'
+# A shell alias or function whose body pushes.
+$ShellAliasDef = '(?i)\balias\s+[\w.-]+=|\b(?:set|new)-alias\b|\bfunction\s+[\w-]+|[\w-]+\s*\(\)\s*\{'
+
+function Get-Leaf([string]$g) { return (($g -replace '\\', '/') -split '/')[-1] }
+function Expand-Braces([string]$g) {   # one level: *.{json,config} -> *.json, *.config
+    if ($g -match '^(.*)\{([^{}]*)\}(.*)$') { return @($Matches[2] -split ',' | ForEach-Object { "$($Matches[1])$_$($Matches[3])" }) }
+    return @($g)
+}
+function Test-GlobHitsConfig([string]$g) {
+    foreach ($e in (Expand-Braces (Get-Leaf $g))) { foreach ($s in $ConfigSamples) { if ($s -like $e) { return $true } } }
+    return $false
+}
+function Test-SearchSafe([string[]]$Excl, [string[]]$Incl, [bool]$InclStrict) {
+    # Safe if every config type is excluded ...
+    $allExcluded = $true
+    foreach ($s in $ConfigSamples) {
+        $hit = $false
+        foreach ($x in $Excl) { foreach ($e in (Expand-Braces (Get-Leaf $x))) { if ($s -like $e) { $hit = $true } } }
+        if (-not $hit) { $allExcluded = $false }
+    }
+    if ($allExcluded) { return $true }
+    # ... or the search is limited to files that can't be config files.
+    if ($Incl.Count -eq 0) { return $false }
+    foreach ($i in $Incl) {
+        if ($InclStrict -and $i -notmatch '[\*\?\[]' -and -not (Test-Path -LiteralPath $i -PathType Leaf)) { return $false }  # git pathspec: a folder
+        if (Test-GlobHitsConfig $i) { return $false }
+    }
+    return $true
+}
+function Split-Command([string]$s) {
+    # Quote-aware split into segments at | ; && || and newlines. Tokens lose their quotes.
+    $segs = @(); $cur = @(); $piped = $false
+    $re = '(?:"[^"]*"|''[^'']*''|[^\s"''|;&])+|\|\||&&|[|;&]'
+    foreach ($m in [regex]::Matches(($s -replace "`r?`n", ' ; '), $re)) {
+        $t = $m.Value
+        if ($t -in @('|', '||', '&&', ';', '&')) {
+            if ($cur.Count) { $segs += [pscustomobject]@{ Tokens = $cur; Piped = $piped } }
+            $cur = @(); $piped = ($t -eq '|')
+        } else { $cur += ,($t -replace '["'']', '') ; if ($m.Value -match '\s') { $cur[-1] = $m.Value.Trim('"', "'") } }
+    }
+    if ($cur.Count) { $segs += [pscustomobject]@{ Tokens = $cur; Piped = $piped } }
+    return $segs
+}
+
+# ---- Tokens that keep their quotes and position (used by the item 6 and 7 rules).
+# A token is quoted strings and plain characters glued together; ( ) | ; & and newlines separate; < and > are their own tokens.
+$TokenRe = '(?:"(?:[^"\\`]|[\\`][\s\S])*"|''[^'']*''|[^\s"''|;&()<>])+|\|\||&&|[|;&()\n]|[<>]+'
+function Get-Segments([string]$s) {
+    $segs = [System.Collections.Generic.List[object]]::new(); $cur = [System.Collections.Generic.List[object]]::new(); $piped = $false
+    foreach ($m in [regex]::Matches($s, $TokenRe)) {
+        if ($m.Value -match '^(\|\||&&|[|;&()\n])$') {
+            if ($cur.Count) { $segs.Add([pscustomobject]@{ Tokens = $cur.ToArray(); Piped = $piped; OpenParen = ($m.Value -eq '(') }) }
+            $cur.Clear(); $piped = ($m.Value -eq '|')
+        } else { $cur.Add($m) }
+    }
+    if ($cur.Count) { $segs.Add([pscustomobject]@{ Tokens = $cur.ToArray(); Piped = $piped; OpenParen = $false }) }
+    return $segs
+}
+function Get-Plain([string]$t) { return ($t -replace '["'']', '') }
+function Get-Base([string]$t) { return ((Get-Leaf (Get-Plain $t)) -replace '(?i)\.exe$', '').ToLowerInvariant() }
+# Literal text the shell passes on unchanged: one quoted string with nothing to expand, or a plain word with no
+# wildcard, variable, escape, redirect or brace.
+function Test-Literal([string]$t) {
+    return ($t -match '^''[^'']*''$' -or $t -match '^"[^"$`\\]*"$' -or $t -match '^[A-Za-z0-9_.:%+=/^-]+$')
+}
+
+# ---- Item 7: commit messages and search patterns are text, not commands. Blank them before the
+# name, kit-path and redirect checks. Only literal text is blanked (see Test-Literal), never a file name
+# that exists, a redirect or a pattern read from a file.
+function Get-PatternSpans([string]$s) {
+    $spans = @()
+    foreach ($seg in (Get-Segments $s)) {
+        $tk = $seg.Tokens
+        for ($i = 0; $i -lt $tk.Count; $i++) {
+            $base = Get-Base $tk[$i].Value; $tool = $null; $start = $i + 1
+            if ($base -in @('grep', 'egrep', 'fgrep', 'rg', 'findstr', 'select-string', 'sls')) { $tool = $base }
+            elseif ($base -eq 'git') {
+                $j = $i + 1
+                while ($j -lt $tk.Count -and (Get-Plain $tk[$j].Value) -like '-*') { if ((Get-Plain $tk[$j].Value) -in @('-C', '-c')) { $j++ }; $j++ }
+                if ($j -lt $tk.Count) {
+                    $sub = Get-Plain $tk[$j].Value
+                    if ($sub -eq 'grep') { $tool = 'git-grep'; $start = $j + 1 } elseif ($sub -in @('log', 'show')) { $tool = 'git-log'; $start = $j + 1 }
+                }
+            }
+            if (-not $tool) { continue }
+            $pats = @(); $patOpt = $false; $endOpts = $false
+            $valueOpts = switch ($tool) {
+                'rg'       { @('-A', '-B', '-C', '-m', '-g', '-t', '-T', '-j', '-M', '-E', '-r', '--glob', '--iglob', '--type', '--type-not', '--threads', '--max-columns', '--encoding', '--replace', '--max-count', '--max-depth', '--context', '--after-context', '--before-context') }
+                'git-grep' { @('-A', '-B', '-C', '-m', '--max-depth', '--threads', '--max-count', '--context', '--after-context', '--before-context') }
+                default    { @('-A', '-B', '-C', '-m', '-d', '-D', '--max-count', '--after-context', '--before-context', '--context', '--directories', '--devices', '--include', '--exclude', '--exclude-dir', '--exclude-from', '--label', '--binary-files') }
+            }
+            $psNamed = ($tool -in @('select-string', 'sls')) -and [bool]($tk | Where-Object { (Get-Plain $_.Value) -ieq '-Pattern' })
+            for ($k = $start; $k -lt $tk.Count; $k++) {
+                $m = $tk[$k]; $v = Get-Plain $m.Value; $next = if ($k + 1 -lt $tk.Count) { $tk[$k + 1] } else { $null }
+                if ($v -match '^\d*[<>]') { $k++; continue }                                   # a redirect and its target
+                if ($tool -eq 'git-log') {
+                    if ($m.Value -cmatch '^-[SG](.+)$' -or $m.Value -match '^--grep=(.+)$') { $pats += [pscustomobject]@{ Index = $m.Index + $m.Value.Length - $Matches[1].Length; Value = $Matches[1] } }
+                    elseif ($v -cmatch '^-[SG]$' -or $v -eq '--grep') { if ($next) { $pats += $next; $k++ } }
+                    continue
+                }
+                if ($tool -eq 'findstr') {
+                    if ($m.Value -match '^/c:(.+)$') { $pats += [pscustomobject]@{ Index = $m.Index + 3; Value = $Matches[1] }; $patOpt = $true }
+                    elseif ($v -match '^/g:') { $patOpt = $true }
+                    elseif ($v -notmatch '^/' -and -not $patOpt -and $pats.Count -eq 0) { $pats += $m; break }
+                    continue
+                }
+                if ($tool -in @('select-string', 'sls')) {
+                    if ($v -ieq '-Pattern') { if ($next) { $pats += $next; $k++ }; continue }
+                    if ($v -in @('-Path', '-LiteralPath', '-Include', '-Exclude', '-Encoding', '-Context')) { $k++; continue }   # PowerShell: any case
+                    if ($v -like '-*') { continue }
+                    if (-not $psNamed -and $pats.Count -eq 0) { $pats += $m; break }
+                    continue
+                }
+                if (-not $endOpts -and $v -eq '--') { $endOpts = $true; continue }
+                if (-not $endOpts -and $v.Length -gt 1 -and $v.StartsWith('-')) {
+                    if ($v -cin @('-e', '--regexp')) { $patOpt = $true; if ($next) { $pats += $next; $k++ }; continue }
+                    if ($v -cin @('-f', '--file')) { $patOpt = $true; $k++; continue }
+                    if ($v -match '^--(regexp|file)=' -or $v -cmatch '^-[ef].') { $patOpt = $true; continue }
+                    if ($v -cmatch '^-[A-Za-z]+$' -and $v -cmatch '[ef]') {                     # -rne PATTERN, -rf FILE
+                        $patOpt = $true; if ($v.EndsWith('e') -or $v.EndsWith('f')) { if ($v.EndsWith('e') -and $next) { $pats += $next }; $k++ }
+                        continue
+                    }
+                    if ($v -cin $valueOpts) { $k++ }
+                    continue
+                }
+                if (-not $patOpt -and $pats.Count -eq 0) { $pats += $m }
+                break
+            }
+            foreach ($p in $pats) {
+                if (-not (Test-Literal $p.Value)) { continue }
+                $plain = Get-Plain $p.Value
+                if ($plain -and (Test-Path -LiteralPath $plain)) { continue }                   # it names a real file: keep it
+                $spans += [pscustomobject]@{ Index = $p.Index; Length = $p.Value.Length }
+            }
+            break                                                                                # one search per segment
+        }
+    }
+    return $spans
+}
+function Get-ScanText([string]$s) {
+    $chars = $s.ToCharArray()
+    foreach ($sp in (Get-PatternSpans $s)) { for ($i = $sp.Index; $i -lt $sp.Index + $sp.Length; $i++) { $chars[$i] = ' ' } }
+    $t = -join $chars
+    # git commit/tag/merge/stash -m '...' | -m "..." (nothing to expand) | -m "$(cat <<'EOF' ... EOF )" | -m @' ... '@
+    $msgRe = "(?i)($GitWord$GitGlobal\s+(?:commit|tag|merge|stash|notes)\b[^;&|\n]*?\s(?:-[A-Za-z]*m|--message)(?:=|\s*))" +
+             '(''[^'']*''|"[^"$`\\]*"|"\$\(cat\s+<<-?\s*''(\w+)''\r?\n([\s\S]*?)\r?\n\3\r?\n\s*\)"|@''\r?\n[\s\S]*?\r?\n''@)'
+    for ($n = 0; $n -lt 20; $n++) {
+        $before = $t
+        $t = [regex]::Replace($t, $msgRe, {
+            param($m)
+            if ($m.Groups[3].Success -and (@($m.Groups[4].Value -split "`r?`n" | ForEach-Object { $_.TrimStart("`t") }) -contains $m.Groups[3].Value)) { return $m.Value }  # heredoc ends early
+            return $m.Groups[1].Value + "''"
+        })
+        if ($t -eq $before) { break }
+    }
+    return $t
+}
+
+# ---- Item 6: what a file list could contain. Each listing command adds its name filters, or '*' if it has none.
+function Get-ListFilters([string]$s) {
+    $f = @()
+    foreach ($seg in (Get-Segments $s)) {
+        $tk = $seg.Tokens
+        for ($i = 0; $i -lt $tk.Count; $i++) {
+            $base = Get-Base $tk[$i].Value
+            $rest = @(); if ($i + 1 -lt $tk.Count) { $rest = @($tk[($i + 1)..($tk.Count - 1)] | ForEach-Object { Get-Plain $_.Value }) }
+            if ($base -eq 'find') {
+                $names = @(); for ($k = 0; $k -lt $rest.Count - 1; $k++) { if ($rest[$k] -cin @('-name', '-iname')) { $names += $rest[$k + 1] } }
+                if ($names.Count -eq 0 -or ($rest -contains '-not') -or ($rest -contains '!')) { $f += '*' } else { $f += $names }
+                break
+            }
+            if ($base -in @('ls', 'dir', 'gci', 'get-childitem', 'gi', 'get-item')) {
+                $names = @()
+                for ($k = 0; $k -lt $rest.Count; $k++) {
+                    if ($rest[$k] -in @('-Filter', '-Include', '-Path', '-LiteralPath') -and $k + 1 -lt $rest.Count) { $names += @($rest[$k + 1] -split ','); $k++ }
+                    elseif ($rest[$k] -notlike '-*' -and $rest[$k] -match '[\*\?\[]') { $names += $rest[$k] }
+                }
+                if ($names.Count -eq 0 -or ($names | Where-Object { $_ -notmatch '[\*\?\[]' })) { $f += '*' } else { $f += $names }
+                break
+            }
+            if ($base -eq 'git' -and $rest.Count -and $rest[0] -eq 'ls-files') {
+                $names = @($rest | Select-Object -Skip 1 | Where-Object { $_ -notlike '-*' })
+                if ($names.Count -eq 0 -or ($names | Where-Object { $_ -notmatch '[\*\?\[]' -and -not (Test-Path -LiteralPath $_ -PathType Leaf) })) { $f += '*' } else { $f += $names }
+                break
+            }
+            if ($base -eq 'for' -and $rest.Count -gt 1 -and $rest[1] -eq 'in') {
+                foreach ($w in ($rest | Select-Object -Skip 2)) { if ($w -eq 'do') { break }; if ($w -match '[$`]') { $f += '*' } else { $f += $w } }
+                break
+            }
+        }
+    }
+    return $f
+}
+$Readers = @('cat', 'head', 'tail', 'wc', 'less', 'more', 'strings', 'iconv', 'type', 'gc', 'get-content', 'nl', 'tac', 'od', 'xxd', 'hexdump',
+             'base64', 'sed', 'awk', 'cut', 'sort', 'uniq', 'paste', 'diff', 'cmp', 'bat', 'jq', 'cp', 'copy', 'copy-item', 'rsync', 'tar', 'zip',
+             '7z', 'compress-archive', 'import-csv')
+# An argument the shell expands ($x, `cmd`; not inside single quotes), skipping the value of a one-letter option (head -n $N).
+function Test-ExpandedArg($Tokens) {
+    for ($k = 0; $k -lt $Tokens.Count; $k++) {
+        $v = $Tokens[$k].Value
+        if ($v -cmatch '^-[A-Za-z]$') { $k++; continue }
+        if (($v -replace '''[^'']*''', '') -match '[$`]') { return $true }
+    }
+    return $false
+}
+$PsPipeReaders = @('cat', 'type', 'gc', 'get-content', 'copy', 'copy-item', 'import-csv')
+function Test-UnsafeRead([string]$s, [string]$Tool) {
+    foreach ($seg in (Get-Segments $s)) {
+        $tk = $seg.Tokens
+        for ($i = 0; $i -lt $tk.Count; $i++) {
+            $base = Get-Base $tk[$i].Value
+            if ($base -notin $Readers) { continue }
+            $before = @(); if ($i -gt 0) { $before = @($tk[0..($i - 1)] | ForEach-Object { Get-Plain $_.Value }) }
+            $args_ = @(); if ($i + 1 -lt $tk.Count) { $args_ = @($tk[($i + 1)..($tk.Count - 1)]) }
+            # It reads a list it can't see: from xargs / find -exec, a $(...) or variable, or a PowerShell pipe.
+            $hidden = ($before -contains 'xargs') -or [bool]($before | Where-Object { $_ -match '^-(exec|execdir|ok|okdir)$' }) -or
+                      $seg.OpenParen -or (Test-ExpandedArg $args_) -or
+                      ($Tool -eq 'PowerShell' -and $seg.Piped -and $base -in $PsPipeReaders)
+            if ($hidden) {
+                $lists = @(Get-ListFilters $s)
+                if ($lists.Count -eq 0) { return $true }
+                foreach ($l in $lists) { if (Test-GlobHitsConfig $l) { return $true } }
+            }
+            foreach ($a in $args_) {
+                $v = Get-Plain $a.Value
+                if ($v -notlike '-*' -and $v -match '[\*\?\[]|\{[^}]*,' -and (Test-GlobHitsConfig $v)) { return $true }
+            }
+            break
+        }
+    }
+    return $false
+}
+
+function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
+    if ($Depth -gt 3) { return $true }
+    $psRecurse = $s -match '(?i)\s-Recurse\b|\bgci\s+-r\b|\bls\s+-R\b'
+    foreach ($seg in (Split-Command $s)) {
+        $tk = @($seg.Tokens)
+        for ($i = 0; $i -lt $tk.Count; $i++) {
+            $t = [string]$tk[$i]
+            if ($t -match '\s' -and $t -match '(?i)\b(grep|rg|findstr|select-string|sls)\b') {
+                if (Test-UnsafeSearch $t ($Depth + 1)) { return $true }
+                continue
+            }
+            $base = ((Get-Leaf $t) -replace '(?i)\.exe$', '').ToLowerInvariant()
+            $tool = $null; $start = $i + 1
+            if ($base -in @('grep', 'egrep', 'fgrep', 'rg', 'findstr', 'select-string', 'sls')) { $tool = $base }
+            elseif ($base -eq 'git') {
+                $j = $i + 1
+                while ($j -lt $tk.Count -and ($tk[$j] -like '-*')) { if ($tk[$j] -in @('-C', '-c')) { $j++ }; $j++ }
+                if ($j -lt $tk.Count -and $tk[$j] -eq 'grep') { $tool = 'git-grep'; $start = $j + 1 }
+            }
+            if (-not $tool) { continue }
+            $before = @($tk[0..([Math]::Max(0, $i - 1))])
+            $external = ($i -gt 0) -and (($before -contains 'xargs') -or ($before -match '^-exec(dir)?$'))
+            $excl = @(); $incl = @(); $pos = @(); $recursive = $false; $patGiven = $false; $afterDD = $false
+            $a = @(); if ($start -lt $tk.Count) { $a = @($tk[$start..($tk.Count - 1)]) }
+            for ($k = 0; $k -lt $a.Count; $k++) {
+                $x = [string]$a[$k]; $next = if ($k + 1 -lt $a.Count) { [string]$a[$k + 1] } else { '' }
+                if ($tool -eq 'git-grep' -and $afterDD) {
+                    if ($x -match '^:(!|\^)(.*)$') { $excl += $Matches[2] } elseif ($x -match '^:\(exclude\)(.*)$') { $excl += $Matches[1] }
+                    else { $incl += $x; $pos += $x }
+                    continue
+                }
+                if ($tool -in @('grep', 'egrep', 'fgrep') -and $x -cin @('-M', '-j', '-t', '-T')) { continue }   # flags in grep; they take a value only in rg
+                switch -Regex -CaseSensitive ($x) {
+                    '^--$' { $afterDD = $true; continue }
+                    '^--exclude=(.+)$' { $excl += $Matches[1]; continue }
+                    '^--exclude$' { $excl += $next; $k++; continue }
+                    '^--include=(.+)$' { $incl += $Matches[1]; continue }
+                    '^--include$' { $incl += $next; $k++; continue }
+                    '^--exclude-dir(=.*)?$' { if ($x -notmatch '=') { $k++ }; continue }
+                    '^(-g|--glob|--iglob)$' { if ($next.StartsWith('!')) { $excl += $next.Substring(1) } else { $incl += $next }; $k++; continue }
+                    '^--i?glob=(.+)$' { $v = $Matches[1]; if ($v.StartsWith('!')) { $excl += $v.Substring(1) } else { $incl += $v }; continue }
+                    '^(-e|--regexp|-f|--file|(?i:-Pattern))$' { $patGiven = $true; $k++; continue }
+                    '^(--regexp|--file)=' { $patGiven = $true; continue }
+                    '^(?i:-Path|-LiteralPath)$' { $pos += $next; $k++; continue }
+                    '^(?i:-Include)$' { $incl += @($next -split ','); $k++; continue }
+                    '^(?i:-Exclude)$' { $excl += @($next -split ','); $k++; continue }
+                    '^(-A|-B|-C|-m|-M|-j|-t|-T|-d|--type|--type-not|--max-depth|--max-count|--encoding|--threads|--directories|--replace)$' {
+                        if ($tool -match 'grep$' -and $x -eq '-d' -and $next -eq 'recurse') { $recursive = $true }
+                        if ($tool -eq 'rg' -and $x -eq '-r') { }   # rg -r is --replace (handled below)
+                        $k++; continue
+                    }
+                    '^(--recursive|--dereference-recursive|--directories=recurse)$' { $recursive = $true; continue }
+                    '^/[sS]$' { if ($tool -eq 'findstr') { $recursive = $true }; continue }
+                    '^-' {
+                        if ($tool -in @('grep', 'egrep', 'fgrep') -and $x -cmatch '^-[A-Za-z]*[rR][A-Za-z]*$') { $recursive = $true }
+                        if ($tool -eq 'rg' -and $x -eq '-r') { $k++ }
+                        continue
+                    }
+                    '^/' { if ($tool -eq 'findstr') { continue } }
+                    default { $pos += $x }
+                }
+                if ($x -match '^/' -and $tool -ne 'findstr') { $pos += $x }
+            }
+            if (-not $patGiven -and $tool -ne 'select-string' -and $tool -ne 'sls' -and $pos.Count -gt 0 -and -not ($tool -eq 'git-grep' -and $afterDD -and $pos.Count -eq $incl.Count)) {
+                $pos = @($pos | Select-Object -Skip 1)            # first positional is the pattern
+            }
+            if ($tool -eq 'git-grep') { $pos = @($pos | Where-Object { $incl -contains $_ -or (Test-Path -LiteralPath $_) }) }  # drop revisions
+            if ($tool -in @('select-string', 'sls')) { $recursive = $psRecurse -and $seg.Piped; $incl += $pos | Where-Object { $_ -match '[\*\?]' } }
+            if ($external) { $incl += @(Get-ListFilters $s) }                                      # the file list it is fed
+
+            $tree = $recursive -or $external -or ($tool -in @('rg', 'git-grep'))
+            if ($tool -eq 'rg' -and $pos.Count -eq 0 -and $seg.Piped) { $tree = $false }            # rg reading a pipe
+            if ($tree -and -not $external -and $pos.Count -gt 0 -and -not ($pos | Where-Object { $_ -match '[\*\?\[]' -or -not (Test-Path -LiteralPath $_ -PathType Leaf) })) {
+                $tree = $false                                                                       # only named files
+            }
+            $wild = [bool]($pos | Where-Object { $_ -match '[\*\?\[]' -and (Test-GlobHitsConfig $_) })
+            if (($tree -or $wild) -and -not (Test-SearchSafe $excl $incl ($tool -eq 'git-grep'))) { return $true }
+            break                                                                                    # one search per segment
+        }
+    }
+    return $false
+}
+
+# Hook input with System.Text.Json (loads about 150 ms faster than ConvertFrom-Json). Only string fields are read.
+function Read-HookInput {
+    $r = [System.Text.Json.JsonDocument]::Parse([Console]::In.ReadToEnd()).RootElement
+    function Get-Text($El, [string[]]$Path) {
+        foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
+        if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
+    }
+    $in = [ordered]@{}; foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
+    return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
+                              tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
+}
+
+try {
+    $evt = Read-HookInput
+    $cmd = [string]$evt.tool_input.command
+    if (-not $cmd) { throw 'no command in tool input' }
+    $tool = [string]$evt.tool_name
+    $proj = if ($env:CLAUDE_PROJECT_DIR) { $env:CLAUDE_PROJECT_DIR } else { [string]$evt.cwd }
+    if (-not $proj) { throw 'no project directory' }
+    if ($evt.cwd -and (Test-Path -LiteralPath ([string]$evt.cwd))) { Set-Location -LiteralPath ([string]$evt.cwd) }
+
+    $script:branchState = $null
+    function Test-ProtectedBranch {
+        if ($null -eq $script:branchState) {
+            $b = & git -C $proj symbolic-ref --short -q HEAD 2>$null
+            $code = $LASTEXITCODE
+            if ($code -eq 1) { $b = '' }                   # detached HEAD: treated as protected
+            elseif ($code -ne 0) { throw 'git failed' }
+            $script:branchState = ($b -eq '') -or ([string]$b -match "(?i)$ProtectedBranch")
+        }
+        return $script:branchState
+    }
+
+    # The command with commit messages and search patterns blanked (item 7), and with quotes and escapes removed.
+    $scan = Get-ScanText $cmd
+    $flat = $scan -replace '["''`]', ''
+    $flatAll = $flat -replace '\\', ''
+    $writes = $scan -match $WriteVerb
+
+    # RULE database
+    if ($cmd -match $DbTool -and -not ($cmd -match $PlainSearch -and $cmd -notmatch $Chained)) {
+        Stop-Call 'database' 'Claude never connects to a database. Write the SQL in your reply for the developer to review and run.'
+    }
+    # RULE packages
+    if ($cmd -match $Package) {
+        Stop-Call 'packages' 'package versions are not changed by Claude. Report it with /compat-check; Ketan decides.'
+    }
+    # RULE config (names)
+    foreach ($t in @($scan, $flat, $flatAll)) {
+        if ([regex]::Replace($t, $ExclusionText, ' ') -match $SecretFile) { Stop-Call 'config' $ConfigMsg }
+    }
+    # RULE config (reads)
+    if (Test-UnsafeRead $scan $tool) { Stop-Call 'config' $ReadMsg }
+    # RULE config (searches)
+    if (Test-UnsafeSearch $cmd) { Stop-Call 'config' $SearchMsg }
+
+    # RULE push-force / push-protected
+    foreach ($text in @($cmd, $flatAll)) {
+        foreach ($m in [regex]::Matches($text, $GitPush)) {
+            $tokens = @(($m.Groups[1].Value -replace '["''`]', ' ') -split '\s+' | Where-Object { $_ })
+            if ($tokens | Where-Object { $_ -match '[$%(){}*?]' }) { Stop-Call 'git-indirect' $IndirectMsg }
+            $flags  = @($tokens | Where-Object { $_.StartsWith('-') })
+            $pos    = @($tokens | Where-Object { -not $_.StartsWith('-') })
+            foreach ($f in $flags) {
+                if ($f -match '^--(force|force-with-lease|force-if-includes|mirror)(=|$)' -or $f -cmatch '^-[A-Za-z]*f[A-Za-z]*$') {
+                    Stop-Call 'push-force' 'Claude never force-pushes. Say what needs pushing; the developer decides.'
+                }
+            }
+            $protectedMsg = 'Claude never pushes to main, Development, QA, Staging or Production. Push a feature branch and open a pull request.'
+            if ($flags -contains '--all') { Stop-Call 'push-protected' $protectedMsg }
+            $needCurrent = ($pos.Count -le 1)                  # no refspec: pushes the current branch
+            foreach ($p in $pos) {
+                if ($p.StartsWith('+')) { Stop-Call 'push-force' 'Claude never force-pushes. Say what needs pushing; the developer decides.' }
+                foreach ($part in ($p -split ':')) {
+                    $ref = $part -replace '^refs/heads/', ''
+                    if ($ref -match "(?i)$ProtectedBranch") { Stop-Call 'push-protected' $protectedMsg }
+                    if ($ref -ieq 'HEAD' -or $ref -eq '@') { $needCurrent = $true }
+                }
+            }
+            if ($needCurrent -and (Test-ProtectedBranch)) { Stop-Call 'push-protected' $protectedMsg }
+        }
+    }
+
+    # RULE git-config
+    if ($cmd -match $GitConfigSet -or $flat -match $GitConfigSet -or ($writes -and $scan -match $GitConfigFile)) {
+        Stop-Call 'git-config' 'Claude does not change git aliases, includes or push settings: they can hide a push. Ask the developer.'
+    }
+    # RULE git-pager
+    if ($cmd -match $GitGrepPager -or $flat -match $GitGrepPager) {
+        Stop-Call 'git-pager' 'git grep -O runs another program. Search without it (git grep -n ... -- ''*.cs'').'
+    }
+    # RULE git-indirect
+    if ($scan -match $GitIndirect -or ($scan -match $ShellAliasDef -and $flatAll -match '(?i)\bpush\b')) {
+        Stop-Call 'git-indirect' $IndirectMsg
+    }
+    # RULE kit-files
+    if ($writes -and $scan -match $KitPath) {
+        Stop-Call 'kit-files' '.claude/ and eval/ change only through a reviewed pull request. Put the proposed change in your reply.'
+    }
+    # RULE protected-branch
+    if (($writes -or $cmd -match $CommitLike) -and (Test-ProtectedBranch)) {
+        Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
+    }
+    exit 0
+}
+catch {
+    [Console]::Error.WriteLine('[kit] guard-error: the command guard could not check this call, so it is blocked. See .claude/docs/install.md (PowerShell 7 and git are required).')
+    exit 2
+}

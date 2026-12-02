@@ -1,0 +1,142 @@
+# Installing the Phoenix Claude Code kit
+
+## Requirements
+
+- **PowerShell 7 (`pwsh`) on the PATH of the shell that starts Claude Code.** The guard hooks are PowerShell 7 scripts. Check with `pwsh -v` (7.x).
+  - Windows: install PowerShell 7; the installer adds `pwsh` to PATH. Windows PowerShell 5.1 (`powershell.exe`) is not enough.
+  - WSL/Linux: if `pwsh` is installed as a snap, `/snap/bin` is often missing from PATH in zsh. Add it to PATH, or link it once: `sudo ln -s /snap/bin/pwsh /usr/local/bin/pwsh`.
+  - **If `pwsh` is missing, or a guard script crashes, Claude is blocked from reading files, editing files and running commands.** Every hook has `"onFailure": "block"`: a hook that can't start, or exits with any code other than 0 or 2, blocks the action. The guards' own errors say "guard-error". Fix PATH; do not remove the hooks.
+- `git` on PATH (the guards read the current branch).
+- **Git for Windows is recommended, not required.** On Windows, Claude Code runs hook commands in Git Bash if it is installed, otherwise in PowerShell. The kit's hooks don't depend on either: each hook starts `pwsh` directly (`"command": "pwsh"` with its arguments in `"args"`, no shell), and Claude Code fills in `${CLAUDE_PROJECT_DIR}` itself. To check on a Windows PC, run the first check (below) twice: with Git Bash installed, and with it removed from PATH.
+- **Trust the repo folder once.** On the first `claude` start in the clone, accept the workspace-trust prompt. Until a folder is trusted, Claude Code ignores the kit's allow list, so safe work asks every time. Blocks and asks still apply.
+  - This also affects headless runs (`claude -p`) in a folder nobody has trusted, such as an evaluation snapshot: Claude Code logs "Ignoring … permissions.allow entries … this workspace has not been trusted".
+
+**First check on a new PC:** in the clone, start `claude` and ask it to run `git status`, then to read `PhoenixWin/Program.cs`. Both should work without a "guard-error". Then rename `pwsh` out of PATH for a moment and repeat: both must be blocked. On the Windows PC (2 Dec), also measure the hook time per Bash call (see Speed).
+
+## What the guards do
+
+The kit has three guard layers and an end-of-task check in `.claude/settings.json`. All of them work in the shipped mode and in auto mode.
+
+1. **Permission rules.** Claude Code applies these itself.
+   - **Blocked:**
+     - reading or changing `appsettings*.json`, `App.config`, `*.pubxml`, `*.pfx` and `*.publishsettings`;
+     - reading evaluation answer keys and hidden tests;
+     - editing `.claude/`, `eval/`, the EF Core compiled model and the released database scripts;
+     - `sqlcmd`, `Invoke-Sqlcmd`, `bcp`, `osql` and `dotnet ef`;
+     - adding, removing or updating packages;
+     - force pushes, and pushes to `main`, `Development`, `QA`, `Staging`, `Staging/…`, `Production` and `Production/…`;
+     - defining git aliases or config includes (`git -c alias.…`, `git config … alias.…`);
+     - bypass-permissions mode.
+   - **Asks you first:**
+     - `git push` (until GitHub branch protection is on);
+     - `dotnet run`;
+     - edits to `*.Designer.cs`, `*.resx`, `*.csproj` and `*.props`;
+     - a web fetch outside `learn.microsoft.com` and `docs.devexpress.com`.
+   - **Runs without asking:**
+     - edits inside the repo;
+     - `dotnet build`, `dotnet test` and `dotnet list package`;
+     - read-only git;
+     - `git switch -c` / `git checkout -b`, `git add`, and `git commit` on a feature branch;
+     - `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `rg` and `iconv`.
+2. **Guard hooks before each action** (`.claude/hooks/guard-paths.ps1` for file tools, `guard-commands.ps1` for shell commands). They catch what the rules can't:
+   - a shell read of a config file (`cat`, `Get-Content`, `type` …), also when the name is split by quotes or escapes (`cat app""settings.json`);
+   - a read through a wildcard or a file list that could include a config file:
+     - a wildcard: `head *.json`, `cat PhoenixWin/*`, `Get-Content *.config`;
+     - a list the reader can't see: `xargs cat`, `find … -exec cat`, `cat $(…)`, `cat "$f"` in a loop, `Get-ChildItem | Get-Content`;
+     - such a list is fine when it is limited to code: `find . -name '*.cs' -exec cat {} \;`, `git ls-files '*.cs' | xargs wc -l`;
+   - a search that could print a config file, unless it is limited to code or excludes the config files:
+     - which searches: `grep -r`, `rg`, `git grep`, `findstr /s`, `Select-String` over a recursive listing, a search fed by `find`/`xargs`, and a wildcard path such as `grep x PhoenixWin/*`;
+     - how to limit it to code: `--include='*.cs'`, `rg -g '*.cs'`, `git grep … -- '*.cs'`;
+     - how to exclude the config files instead: `appsettings*.json`, `App.config`, `*.pubxml`, `*.pfx` and `*.publishsettings`, using `--exclude=…`, `-g '!…'` or `':!…'`;
+     - a search of one named file (`grep x src/a.cs`) runs as normal;
+   - a database tool behind a wrapper (`bash -c`, `env`, `xargs` …);
+   - a push worded differently (`HEAD:main`, `refs/heads/QA`, `-uf`, `--all`, `git -C`, `git.exe`, `send-pack`, `subtree push`, `git pu""sh`);
+   - a push the guard can't read: `git $x`, a push target in a variable or `$(…)`, a wildcard refspec, or a shell alias or function that pushes;
+   - git settings that can hide or redirect a push: aliases, includes, `push.default`, `remote.*.push`, `GIT_CONFIG_*` variables, and writes to `.git/config` or `.gitconfig`;
+   - `git grep -O` (it runs another program);
+   - a shell write into `.claude/` or `eval/` (`sed -i`, `>`, `tee`, `mv`, `rm`, `git diff --output=…`, `Set-Content` …);
+   - edits to an existing released script or a generated EF Core file;
+   - **any file edit, shell write or commit while the current branch is `main`, `Development`, `QA`, `Staging`, `Staging/…`, `Production` or `Production/…` (any case), or a detached HEAD.** Shell writes include `git reset --hard`, `git clean`, `git restore` and `git checkout -- <file>`. Branches that only start with those words, such as `staging-fix-x`, are not protected. The hook reads the branch with `git symbolic-ref --short -q HEAD` in the project folder.
+   - Text that is not a command is ignored by the name, kit-path and redirect checks: a quoted commit message (`-m "…"`, or the `"$(cat <<'EOF' … EOF)"` form) and a search pattern. So `git grep -n appsettings -- '*.cs'` runs.
+3. **Outcome check after each shell command** (`.claude/hooks/kit-outcome.ps1`). The text guards can miss a differently worded write (`python -c`, `node -e`, a script file). So the kit also checks the result:
+   - before each shell command it records a SHA-256 of every file under `.claude/` and `eval/` (untracked and ignored files too, such as `.claude/settings.local.json`) and of the git alias, include and push settings;
+   - after the command it compares. If the command changed a kit file, Claude is told to stop and tell you before continuing, with each changed file and its undo, for example:
+     ```
+     [kit] kit-files: your last command changed files in .claude/ or eval/. Stop and tell the user before continuing: ...
+       modified  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'
+       new  .claude/x.txt  undo: rm -- '.claude/x.txt'
+     ```
+     The undo commands work in bash and PowerShell. A file that was never in git can't be restored from git, and the message says so. `git checkout HEAD` puts back the committed version, not edits you had not committed. The hook never undoes anything itself. Changed git settings get a `[kit] git-config` message;
+   - your own earlier edits to `.claude/` don't trigger it, because they are in both records. Neither does `git add`, or switching to a branch whose kit files differ;
+   - the record is kept in the temp folder, keyed by session and tool call, and holds only file paths and hashes, never contents or values. Records older than a day are deleted.
+4. **End-of-task check** (`.claude/hooks/stop-check.ps1`, a Stop hook). When Claude is about to finish, it checks whether `.claude/` or `eval/` differ from the last commit (staged, unstaged or untracked; ignored files such as `.claude/settings.local.json` are left out). If they do, Claude is stopped once and told to list each file with its undo in its end-of-task report (see the handbook), for example:
+   ```
+   [kit] stop-check: .claude/ or eval/ differ from the last commit. Before you finish, list these files for the user with the undo for each, ...
+     modified  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'
+     new  eval/x.md  undo: rm -- 'eval/x.md'
+   ```
+   - The second stop is always allowed (`stop_hook_active`), so it can't loop.
+   - It blocks again only when the list changes. The last list is kept as a hash in the temp folder, named by session (`claude-kit-check/<session>/stop-check.txt`), outside the repo.
+   - Your own uncommitted kit edits count too: the check can't tell who made them, so Claude lists them once.
+
+Each block shows a `[kit] <rule>:` message that says what to do instead, for example:
+- `[kit] protected-branch: this branch is protected. Create a feature branch first: git switch -c <name>`
+- `[kit] packages: package versions are not changed by Claude. Report it with /compat-check; Ketan decides.`
+
+The messages never repeat the command, a file's contents or a value.
+
+## What the guards can't stop
+
+- **The before-each-action guards match text.** A command worded in a way the patterns don't know can get through. Examples: a script file that runs `sqlcmd`, a config file name built in a variable, or a symlink. For `.claude/`, `eval/` and git settings the outcome check catches the result; for reads and pushes nothing can be undone afterwards, which is why the text rules for them are strict.
+- **Git aliases and settings that already exist can't be seen.** If a developer's own git config already has an alias such as `p = push`, or `push.default = matching`, the guard can't know that `git p` pushes. The outcome check only sees settings that change during a session.
+- **Pushes through the GitHub CLI or API** (`gh`, `gh api`, a web request) don't use `git push`, so the guards don't see them. GitHub branch protection is the real control for these.
+- **The outcome check reports, it doesn't undo.** The change has already happened when Claude is told. It also does not see a write made later by a command left running in the background, and a change you make yourself while Claude's command runs is reported as Claude's.
+- **Scripts run by an interpreter can write into the kit folders in auto mode** (for example `python3 -c "open('.claude/x.txt','w')"`); this is detected right after, not prevented; branch protection plus CODEOWNERS on `.claude/` is the real control.
+- **Git history can show config changes.** `git log -p`, `git show <commit>` and `git diff <a> <b>` print old versions of files, config files included. The real fix is to rotate the secrets and remove them from the repository.
+- **Writes outside the repo.** In auto mode, auto mode's own reviewer may allow a write to a temporary folder without asking. The kit does not block this, because it can be normal work.
+- **Secrets inside source files.** Claude must read source files to work, so a secret written into a `.cs` file is visible to it. The fix is to rotate those secrets and move them out of source.
+- **A person can approve an "ask" prompt** without reading it.
+- **The end-of-task check is a reporting aid, not a safety gate.** It has no `onFailure`, so if `pwsh` can't start, Claude simply stops (the guards before each action already block everything in that case). An error inside the check stops Claude once; without a session id it always lets Claude stop. It can't check that the report is true or complete. `.claude/settings.local.json` is left out by name.
+- **The end-of-task check assumes the project folder is the repository root.** It checks `.claude/` and `eval/` at the top of the git work tree that holds the project folder. If Claude Code is opened in a subfolder of the repository, that subfolder's own `.claude/` is not checked.
+- **Generated EF Core files are protected by the path guard only, except `CompiledModel/`.** The guard spots them by their `<auto-generated>` header. Outside `Phoenix.EFCore*/CompiledModel/` they share folders with hand-written partial files, and a settings deny rule can't tell the two apart, so `settings.json` has a deny rule for `CompiledModel/` only. If `pwsh` is missing, the guard blocks every file tool anyway.
+
+**The real controls are outside Claude Code:**
+- **GitHub branch protection** with a required reviewer on `Development` and above, plus CODEOWNERS on `.claude/` and `eval/`. This is the real control for pushes: it holds whatever the command looks like.
+- No database login on any developer machine (a masked test database only).
+
+The guards are an extra layer on top of these, not a replacement for them.
+
+## Permission mode
+
+The kit sets `"defaultMode": "default"`. Safe work runs without prompts because of the allow list above. Project settings cannot turn on auto mode or bypass-permissions mode.
+
+**Use the shipped mode, not auto mode,** until GitHub branch protection is on and Evaluation B has passed (decision 32). In the shipped mode every push asks you first; in auto mode a push the guards don't recognise could run without a prompt.
+
+When auto mode is allowed:
+- every block above still applies;
+- the "asks you first" items still ask;
+- auto mode's own reviewer decides on actions outside the repo, such as writing to `/tmp`, without asking.
+
+Do not add broad allow rules for `Bash`, or for paths outside the repo, in your own settings.
+
+## Speed
+
+Each shell command starts PowerShell 7 three times: the guard and the "before" record in parallel, then the "after" check. Most of the cost is PowerShell's start-up (about 0.4 s each), not the checks.
+
+The outcome check adds about 1 to 1.5 s to each shell command in WSL. Measured on the WSL test machine (30 Nov), hook time for one `git status`:
+- repo on the Linux file system: about 0.9 s before the outcome check was added, about 1.9 s after;
+- repo on `/mnt/c` (slow file access from WSL): about 1.5 s before, about 3.0 s after.
+
+The end-of-task check runs once each time Claude finishes, not per command: one PowerShell start and one `git status`. Measured on the WSL test machine (1 Dec), median of 10 runs: about 1.0 s with the repo on the Linux file system and about 1.5 s with the repo on `/mnt/c` (PowerShell's start-up alone is about 0.45 s; `git status` on `/mnt/c` about 0.25 s). The test run prints this figure for the test repo.
+
+Windows: measure the hook time per Bash call (and per stop) at the first check on the Windows PC (2 Dec). File tools (Read, Edit) run only `guard-paths.ps1` and are not slowed by the outcome check.
+
+## Changing a guard rule
+
+Each script starts with a table that maps each `[kit]` rule to the line of its `# RULE` marker. After a change, run the direct tests (fake inputs, a throwaway repo in the temp folder, no model):
+
+```
+pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
+```
+
+It prints pass/fail counts, and lists any failing case (`-ShowAll` lists every case). Add a case to `.claude/hooks/tests/cases.ps1` for each rule you change: one that must be blocked and one near miss that must run.

@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Read(**/appsettings*.json)",
+      "Read(**/App.config)",
+      "Read(**/*.pubxml)",
+      "Read(**/*.pfx)",
+      "Read(**/*.publishsettings)",
+      "Edit(**/appsettings*.json)",
+      "Edit(**/App.config)",
+      "Edit(**/*.pubxml)",
+      "Edit(**/*.pfx)",
+      "Edit(**/*.publishsettings)",
+      "Read(/eval/**/answers/**)",
+      "Read(/eval/tasks/**/hidden/**)",
+      "Edit(/.claude/**)",
+      "Edit(/eval/**)",
+      "Edit(/Phoenix.EFCore*/CompiledModel/**)",
+      "Edit(/PhoenixRepository/Assets/DB/1_DBObjects.sql)",
+      "Edit(/PhoenixRepository/Assets/DB/2_DBObjects.Log.SQL)",
+      "Edit(/PhoenixRepository/Assets/DB/3.1.DataSeed_MasterDB.sql)",
+      "Edit(/PhoenixRepository/Assets/DB/3.2_DataSeed.sql)",
+      "Bash(sqlcmd *)",
+      "Bash(Invoke-Sqlcmd *)",
+      "Bash(bcp *)",
+      "Bash(osql *)",
+      "Bash(dotnet ef *)",
+      "Bash(dotnet add package *)",
+      "Bash(dotnet add * package *)",
+      "Bash(dotnet remove package *)",
+      "Bash(dotnet remove * package *)",
+      "Bash(dotnet package add *)",
+      "Bash(dotnet package remove *)",
+      "Bash(dotnet package update *)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * main)",
+      "Bash(git push *:main)",
+      "Bash(git push * Development)",
+      "Bash(git push *:Development)",
+      "Bash(git push * QA)",
+      "Bash(git push *:QA)",
+      "Bash(git push * Staging)",
+      "Bash(git push * Staging/*)",
+      "Bash(git push *:Staging)",
+      "Bash(git push *:Staging/*)",
+      "Bash(git push * Production)",
+      "Bash(git push * Production/*)",
+      "Bash(git push *:Production)",
+      "Bash(git push *:Production/*)",
+      "Bash(git -c alias.*)",
+      "Bash(git -c include*)",
+      "Bash(git config *alias.*)",
+      "Bash(git config *include*)"
+    ],
+    "ask": [
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Bash(dotnet run)",
+      "Bash(dotnet run *)",
+      "Edit(**/*.Designer.cs)",
+      "Edit(**/*.resx)",
+      "Edit(**/*.csproj)",
+      "Edit(**/*.props)"
+    ],
+    "allow": [
+      "Edit(./**)",
+      "Bash(dotnet build)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet test)",
+      "Bash(dotnet test *)",
+      "Bash(dotnet list * package)",
+      "Bash(dotnet list package)",
+      "Bash(dotnet list package *)",
+      "Bash(dotnet list * package *)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git log)",
+      "Bash(git log *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git show *)",
+      "Bash(git blame *)",
+      "Bash(git grep *)",
+      "Bash(git ls-files)",
+      "Bash(git ls-files *)",
+      "Bash(git rev-parse *)",
+      "Bash(git branch --show-current)",
+      "Bash(git branch -a)",
+      "Bash(git switch -c *)",
+      "Bash(git checkout -b *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(ls)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(grep *)",
+      "Bash(rg *)",
+      "Bash(iconv *)",
+      "WebFetch(domain:learn.microsoft.com)",
+      "WebFetch(domain:docs.devexpress.com)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-paths.ps1"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-commands.ps1"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/kit-outcome.ps1",
+              "pre"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/kit-outcome.ps1",
+              "post"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-check.ps1"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/kit-outcome.ps1",
+              "post"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
