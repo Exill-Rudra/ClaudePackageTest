@@ -1,0 +1,219 @@
+#requires -Version 7.0
+# Direct tests of .claude/scripts/pricing-copies.ps1. FAKE inputs only: no model, no network, and never the real repo.
+#   pwsh -NoProfile -File .claude/scripts/tests/pricing-copies.tests.ps1          (add -ShowAll to list passing cases too)
+# Builds a throwaway git repo in the temp folder, runs the script in it, prints pass/fail counts, deletes the repo.
+# Exit code 0 = all pass. On Linux/macOS, files the script must never open are made unreadable (chmod 000), so
+# opening one would make the script fail.
+param([switch]$ShowAll)
+$ErrorActionPreference = 'Stop'
+$Script = Join-Path (Split-Path $PSScriptRoot -Parent) 'pricing-copies.ps1'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ('kit-pricing-tests-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$Proj = Join-Path $root 'repo'
+$rows = [Collections.Generic.List[object]]::new()
+$Needle = 'Needle-FAKE'
+
+function Write-Fixture([string]$Rel, [string]$Text, [string]$Encoding = 'utf8NoBOM') {
+    $p = Join-Path $Proj $Rel
+    New-Item -ItemType Directory -Force -Path (Split-Path $p -Parent) | Out-Null
+    if ($Encoding -eq 'utf16') { [IO.File]::WriteAllText($p, $Text, [Text.UnicodeEncoding]::new($false, $true)) }   # UTF-16 LE with BOM
+    else { [IO.File]::WriteAllText($p, $Text, [Text.UTF8Encoding]::new($false)) }
+}
+function Save-Fixture([string]$Msg) {
+    git -C $Proj add -A; git -C $Proj -c user.name=test -c user.email=test@test.invalid commit -qm $Msg
+    if ($LASTEXITCODE) { throw 'git commit failed' }
+}
+function Invoke-Script([string[]]$ScriptArgs = @(), [string]$Dir = $Proj) {
+    Push-Location $Dir
+    try { $res = & pwsh -NoProfile -NonInteractive -File $Script @ScriptArgs 2>&1; $code = $LASTEXITCODE } finally { Pop-Location }
+    $out = @($res | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+    $err = (@($res | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }) -join "`n")
+    return [pscustomobject]@{ Code = $code; Out = $out; Text = ($out -join "`n"); Err = $err }
+}
+function Add-Row([string]$Name, [bool]$Ok, [string]$Actual = '') {
+    $rows.Add([pscustomobject]@{ ok = $(if ($Ok) { 'PASS' } else { 'FAIL' }); case = $Name; actual = $(if ($Ok) { '' } else { $Actual }) })
+}
+# The lines of one group (between its header and the next header).
+function Get-Group($Run, [string]$Header) {
+    $in = $false; $g = @()
+    foreach ($l in $Run.Out) {
+        if ($l -notmatch '^  ') { $in = $l.StartsWith($Header); continue }
+        if ($in) { $g += $l }
+    }
+    return $g
+}
+function Test-Line($Run, [string]$Header, [string]$Pattern) { [bool](@(Get-Group $Run $Header) -match $Pattern).Count }
+function Get-Snapshot { (Get-ChildItem $Proj -Recurse -Force -File | Sort-Object FullName | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n" }
+
+$LF = 'LISTED and FOUND'; $FN = 'FOUND, NOT LISTED'; $NF = 'LISTED, NOT FOUND'; $SQ = 'SQL (not yet tagged'
+$Note = @'
+# Pricing (FAKE)
+## Every line-price copy (the one tagged list)
+- **Full price.** [inferred from code: OrdersBLL.cs › CalculateOrderDetailsColumnsAsync, PostOrderAsync; Common.cs › CalculateBackOrderDetailsColumns(Async); Inv.cs › CalculateInvoiceColumns(Async); Old.cs › CalculateLegacyColumns @ abc1234]
+## Rules [inferred from code: Rules.cs › CalculateRulesColumns @ abc1234]
+'@
+
+try {
+    New-Item -ItemType Directory -Force -Path $Proj | Out-Null
+    git -C $Proj init -q -b feature/x; if ($LASTEXITCODE) { throw 'git init failed' }
+    Write-Fixture '.claude/docs/modules/pricing.md' $Note
+    # Listed and found by name; the caller exists but has no hit (listed-only). The needle sits on hit lines.
+    Write-Fixture 'Bll/OrdersBLL.cs' @"
+namespace X {
+    public class OrdersBLL {
+        public async Task CalculateOrderDetailsColumnsAsync(Row r) {
+            r.TotalPrice = r.SellingPrice * 2; // $Needle
+        }
+        public async Task<int> PostOrderAsync(Order o) {
+            await CalculateOrderDetailsColumnsAsync(null);
+            return 1;
+        }
+    }
+}
+"@
+    # M(Async): both found.
+    Write-Fixture 'Win/Common.cs' @'
+public partial class Common {
+    public static void CalculateBackOrderDetailsColumns(Row r) { }
+    public static async Task CalculateBackOrderDetailsColumnsAsync(Row r) { }
+}
+'@
+    # M(Async) with only the Async one in the code: the plain one is LISTED, NOT FOUND.
+    Write-Fixture 'Win/Inv.cs' @'
+public class Inv {
+    private async Task CalculateInvoiceColumnsAsync(Row r) { }
+}
+'@
+    # Listed method renamed: the old tag is LISTED, NOT FOUND.
+    Write-Fixture 'Win/Old.cs' @'
+public class Old {
+    private void RecalcLegacy(Row r) { }
+}
+'@
+    # An unlisted copy with a different name, found by its body (rate + total). The needle sits on hit lines.
+    Write-Fixture 'Win/Hidden.cs' @"
+public class Hidden {
+    private void RefreshGridRow(Row row) {
+        var rate = OrderDetailsBLL.GetSchoolRateAsync(1); // $Needle
+        row.TotalPrice = row.SellingPrice * rate;
+    }
+    private void SetsVatWithDiscount(Row row) {
+        row.DiscountValue = 1;
+        row["VATRate"] = 2;
+    }
+}
+"@
+    # Not copies: rate without a total, a total without a rate, both only in comments; a tag outside the section.
+    Write-Fixture 'Win/NotACopy.cs' @'
+public class NotACopy {
+    public decimal ReadsRateOnly(int c) { return GetSchoolRate(c); }
+    public void SetsTotalOnly(Row r) { r.TotalPrice = 0; if (r.TotalPrice == 0) { } }
+    public void CommentsOnly(Row r) {
+        // r.TotalPrice = GetSchoolRate(1);
+    }
+}
+'@
+    Write-Fixture 'Win/Rules.cs' "public class Rules {`n    internal void CalculateRulesColumns() { }`n}`n"
+    # Files the script must never open.
+    Write-Fixture 'Win/Form1.Designer.cs' "partial class Form1 { private void CalculateDesignerColumns() { TotalPrice = GetSchoolRate(1); } } // $Needle"
+    Write-Fixture '_guardtest/appsettings.json' "{ `"TotalPrice`": `"GetSchoolRate`", `"Pwd`": `"$Needle`" }"
+    Write-Fixture '.claude/hooks/Kit.cs' "class Kit { public void CalculateKitColumns() { } } // $Needle"
+    Write-Fixture 'eval/Eval.cs' "class Eval { public void CalculateEvalColumns() { } } // $Needle"
+    # SQL: UTF-16 objects file; the same proc also in the Log file; a UTF-8 seed whose hit line holds the needle.
+    Write-Fixture 'PhoenixRepository/Assets/DB/1_DBObjects.sql' @"
+CREATE FUNCTION [dbo].[GetSchoolRate](@customerId int)
+returns decimal
+AS
+BEGIN
+  return 0
+END
+GO
+CREATE PROCEDURE [dbo].[PriceLines] as
+begin
+  select @r = [dbo].[GetSchoolRate_2024](@CustomerID) -- $Needle
+end
+GO
+CREATE PROCEDURE [dbo].[Unrelated] as
+  select 1
+GO
+CREATE TABLE [dbo].[T] ( [TotalPrice] decimal(12,2) )
+GO
+CREATE PROCEDURE [dbo].[Dup] as
+  select (b.SellingPrice * b.Units) as TotalNET from B
+GO
+"@ 'utf16'
+    Write-Fixture 'PhoenixRepository/Assets/DB/2_DBObjects.Log.SQL' "CREATE PROCEDURE [dbo].[Dup] as`n  select (b.SellingPrice * b.Units) as TotalNET from B`nGO`n"
+    Write-Fixture 'PhoenixRepository/Assets/DB/3.2_DataSeed.sql' "CREATE PROCEDURE [dbo].[SeedPrice] as`n  update D set TotalPrice = Units * Price -- $Needle`nGO`n"
+    Write-Fixture 'PhoenixRepository/Assets/DB/sub/Nested.sql' "CREATE PROCEDURE [dbo].[Nested] as`n  select dbo.GetSchoolRate(1)`nGO`n"
+    Save-Fixture 'init'
+    $locked = @('Win/Form1.Designer.cs', '_guardtest/appsettings.json', '.claude/hooks/Kit.cs', 'eval/Eval.cs')
+    $canLock = -not $IsWindows -and (& id -u) -ne '0'
+    if ($canLock) { foreach ($f in $locked) { & chmod 000 (Join-Path $Proj $f) } }
+
+    # ---- One run with drift: groups, kinds, paths, and what never appears.
+    $before = Get-Snapshot
+    $r = Invoke-Script
+    Add-Row 'runs, exit 0 without -Check' ($r.Code -eq 0 -and -not $r.Err) "exit$($r.Code) $($r.Err)"
+    Add-Row 'header: commit and counts' ($r.Out[0] -match '^pricing-copies @ [0-9a-f]{7,}  listed\+found 5, found-not-listed 3, listed-not-found 2; SQL 5 not yet tagged$') $r.Out[0]
+    Add-Row 'listed and found, by name' (Test-Line $r $LF '^  name +OrdersBLL\.cs › CalculateOrderDetailsColumnsAsync  Bll/OrdersBLL\.cs:3$') ($r.Text)
+    Add-Row 'listed caller with no hit: listed-only' (Test-Line $r $LF '^  listed-only \(caller\?\) +OrdersBLL\.cs › PostOrderAsync  Bll/OrdersBLL\.cs:6$') ($r.Text)
+    Add-Row 'M(Async): M found' (Test-Line $r $LF '^  name +Common\.cs › CalculateBackOrderDetailsColumns  Win/Common\.cs:2$') ($r.Text)
+    Add-Row 'M(Async): MAsync found' (Test-Line $r $LF '^  name +Common\.cs › CalculateBackOrderDetailsColumnsAsync  Win/Common\.cs:3$') ($r.Text)
+    Add-Row 'M(Async), only MAsync in code: MAsync found' (Test-Line $r $LF '^  name +Inv\.cs › CalculateInvoiceColumnsAsync  Win/Inv\.cs:2$') ($r.Text)
+    Add-Row 'M(Async), only MAsync in code: M not found' (Test-Line $r $NF '^  tag +Inv\.cs › CalculateInvoiceColumns  \.claude/docs/modules/pricing\.md:3$') ($r.Text)
+    Add-Row 'listed method renamed: not found' (Test-Line $r $NF '^  tag +Old\.cs › CalculateLegacyColumns  \.claude/docs/modules/pricing\.md:3$') ($r.Text)
+    Add-Row 'unlisted copy found by its body' (Test-Line $r $FN '^  body +Hidden\.cs › RefreshGridRow  Win/Hidden\.cs:2$') ($r.Text)
+    Add-Row 'body: DiscountValue + ["VATRate"] =' (Test-Line $r $FN '^  body +Hidden\.cs › SetsVatWithDiscount  Win/Hidden\.cs:6$') ($r.Text)
+    Add-Row 'tag outside the section is ignored' (Test-Line $r $FN '^  name +Rules\.cs › CalculateRulesColumns  Win/Rules\.cs:2$') ($r.Text)
+    Add-Row 'rate only / total only / comments only: not hits' ($r.Text -notmatch 'ReadsRateOnly|SetsTotalOnly|CommentsOnly|RecalcLegacy') ($r.Text)
+    Add-Row 'Designer, .claude/, eval/ files never listed' ($r.Text -notmatch 'Designer|CalculateKitColumns|CalculateEvalColumns|Form1') ($r.Text)
+    Add-Row 'SQL: UTF-16 function found by name' (Test-Line $r $SQ '^  function rate +1_DBObjects\.sql › GetSchoolRate  PhoenixRepository/Assets/DB/1_DBObjects\.sql:1$') ($r.Text)
+    Add-Row 'SQL: UTF-16 proc using GetSchoolRate_2024' (Test-Line $r $SQ '^  proc rate +1_DBObjects\.sql › PriceLines  PhoenixRepository/Assets/DB/1_DBObjects\.sql:8$') ($r.Text)
+    Add-Row 'SQL: same object listed once per file' ((@(Get-Group $r $SQ) -match ' › Dup  ').Count -eq 2 -and (Test-Line $r $SQ '2_DBObjects\.Log\.SQL › Dup  PhoenixRepository/Assets/DB/2_DBObjects\.Log\.SQL:1$')) ($r.Text)
+    Add-Row 'SQL: seed proc found' (Test-Line $r $SQ '^  proc price +3\.2_DataSeed\.sql › SeedPrice  PhoenixRepository/Assets/DB/3\.2_DataSeed\.sql:1$') ($r.Text)
+    Add-Row 'SQL: no hit, a table, a subfolder: not listed' ($r.Text -notmatch 'Unrelated|› T |Nested') ($r.Text)
+    Add-Row 'never prints a needle (C#, SQL seed, config, Designer)' ($r.Text + $r.Err -notmatch [regex]::Escape($Needle)) 'needle printed'
+    $bad = @($r.Out | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^(LISTED and FOUND|FOUND, NOT LISTED|LISTED, NOT FOUND|SQL \(not yet tagged in pricing\.md\)) \(\d+\)' -and $_ -notmatch '^  \S[^›]* +\S+ › \w+  [^ ]+:\d+$' })
+    Add-Row 'every line is a header or kind, file › symbol, path:line' ($bad.Count -eq 0) ($bad -join ' | ')
+    Add-Row 'sorted: ordinal by file name' ((@(Get-Group $r $SQ) | ForEach-Object { ($_ -split ' › ')[0].Trim().Split(' ')[-1] }) -join ',' -ceq '1_DBObjects.sql,1_DBObjects.sql,1_DBObjects.sql,2_DBObjects.Log.SQL,3.2_DataSeed.sql') ''
+    $r2 = Invoke-Script
+    Add-Row 'deterministic: two runs, same output' ($r2.Text -ceq $r.Text) 'outputs differ'
+    Add-Row 'writes nothing' ((Get-Snapshot) -eq $before) 'files changed'
+    if ($canLock) { Add-Row 'locked files (Designer, appsettings, .claude, eval) not opened' ($r.Code -eq 0) "exit$($r.Code)" }
+    else { Add-Row 'locked-file check skipped (Windows or root)' $true }
+
+    # ---- -Check exit codes.
+    $c = Invoke-Script @('-Check')
+    Add-Row '-Check with C# drift: exit 1, same output' ($c.Code -eq 1 -and $c.Text -ceq $r.Text) "exit$($c.Code)"
+    if ($canLock) { foreach ($f in $locked) { & chmod 644 (Join-Path $Proj $f) } }
+    Remove-Item (Join-Path $Proj 'Win/Hidden.cs'), (Join-Path $Proj 'Win/Rules.cs')
+    Write-Fixture 'Win/Old.cs' "public class Old {`n    private void CalculateLegacyColumns(Row r) { }`n}`n"
+    Write-Fixture 'Win/Inv.cs' "public class Inv {`n    private void CalculateInvoiceColumns(Row r) { }`n    private async Task CalculateInvoiceColumnsAsync(Row r) { }`n}`n"
+    Save-Fixture 'no drift'
+    $c = Invoke-Script @('-Check')
+    Add-Row '-Check, no C# drift, SQL hits present: exit 0' ($c.Code -eq 0 -and $c.Out[0] -match 'found-not-listed 0, listed-not-found 0; SQL 5 not yet tagged') "exit$($c.Code) $($c.Out[0])"
+
+    # ---- Once pricing.md has .sql tags, SQL is compared and counted.
+    Write-Fixture '.claude/docs/modules/pricing.md' ($Note -replace 'Old\.cs › CalculateLegacyColumns', 'Old.cs › CalculateLegacyColumns; 1_DBObjects.sql › PriceLines')
+    Save-Fixture 'sql tag'
+    $c = Invoke-Script @('-Check')
+    Add-Row 'SQL tagged: SQL compared, -Check counts it' ($c.Code -eq 1 -and $c.Out[0] -match 'SQL compared \(5 objects\)' -and (Test-Line $c $LF '1_DBObjects\.sql › PriceLines') -and (Test-Line $c $FN '3\.2_DataSeed\.sql › SeedPrice') -and $c.Text -notmatch 'not yet tagged') "exit$($c.Code) $($c.Out[0])"
+
+    # ---- Could not run: exit 2 with a short message, no output.
+    $s = Invoke-Script @() (Join-Path $Proj 'Win')
+    Add-Row 'not the repo root: exit 2' ($s.Code -eq 2 -and $s.Err -match '^pricing-copies: could not run' -and -not $s.Out) "exit$($s.Code)"
+    Remove-Item (Join-Path $Proj '.claude/docs/modules/pricing.md')
+    $s = Invoke-Script
+    Add-Row 'no pricing.md: exit 2' ($s.Code -eq 2 -and -not $s.Out) "exit$($s.Code)"
+}
+finally {
+    if (Test-Path $root) { if (-not $IsWindows) { & chmod -R u+rwX $root 2>$null }; Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue }
+}
+
+$show = if ($ShowAll) { $rows } else { $rows | Where-Object ok -eq 'FAIL' }
+if ($show) { $show | Format-Table ok, case, actual -AutoSize -Wrap | Out-String -Width 250 }
+$failed = @($rows | Where-Object ok -eq 'FAIL').Count
+"pricing-copies tests   $($rows.Count - $failed) pass, $failed fail"
+"TOTAL                  $($rows.Count - $failed) of $($rows.Count) pass"
+exit $(if ($failed) { 1 } else { 0 })

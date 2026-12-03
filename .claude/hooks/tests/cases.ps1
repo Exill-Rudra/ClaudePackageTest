@@ -301,5 +301,10 @@ $NewCases = @(
   @('feature/x',$C,'Bash',@{command='rg -e foo _guardtest/appsettings.json'},'config'),
   @('feature/x',$C,'Bash',@{command='grep foo > .claude/x.txt'},'kit-files'),
   @('feature/x',$C,'Bash',@{command='grep x>.claude/x.txt PhoenixWin/A.cs'},'kit-files'),
-  @('feature/x',$C,'PowerShell',@{command='Select-String -Path _guardtest\appsettings.json -Pattern x'},'config')
+  @('feature/x',$C,'PowerShell',@{command='Select-String -Path _guardtest\appsettings.json -Pattern x'},'config'),
+  # ---- the pricing-copies script (read-only; allowed in settings.json without a prompt)
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1'},''),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'},''),
+  @('Staging',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'},''),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 > .claude/x.txt'},'kit-files')
 )

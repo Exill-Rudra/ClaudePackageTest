@@ -140,3 +140,26 @@ pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 ```
 
 It prints pass/fail counts, and lists any failing case (`-ShowAll` lists every case). Add a case to `.claude/hooks/tests/cases.ps1` for each rule you change: one that must be blocked and one near miss that must run.
+
+## Scripts
+
+**`pricing-copies.ps1`** lists every line-price copy in Phoenix and compares it with the tagged list in `.claude/docs/modules/pricing.md` ("Every line-price copy"). Run it from the repo root:
+
+```
+pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1          # always exits 0
+pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check   # exits 1 on C# drift (for CI later)
+```
+
+Both commands are in the allow list, so Claude runs them without a prompt. The script is read-only: it writes nothing and opens only `pricing.md`, tracked `*.cs` files (never `*.Designer.cs`, nothing under `.claude/` or `eval/`) and tracked `PhoenixRepository/Assets/DB/*.sql`. It prints only a kind, `file › symbol` and `path:line`, never a line of source. About 10 s on the WSL test machine with the repo on `/mnt/c`.
+
+It prints three groups for C#:
+- **LISTED and FOUND**: in the note and in the code. A listed method with no hit, such as the API entry point, shows as `listed-only (caller?)`.
+- **FOUND, NOT LISTED**: read the method; if it prices a line, propose /kit-update.
+- **LISTED, NOT FOUND**: renamed or removed; the note is stale.
+
+SQL hits are listed in a fourth group, "SQL (not yet tagged in pricing.md)". **`-Check` covers C# drift only** until `pricing.md` has `.sql` tags; from then on SQL is compared and counted like C#.
+
+Limits:
+- **It is a text heuristic, not a parser.** C#: a hit is a method named `Calculate*Columns*`, or a method that mentions a rate (`GetSchoolRate*`, `GetDiscountRate*`, `SchoolPrice`, `DiscountValue`) and assigns `TotalPrice`, `VAT` or `VATRate`. A line belongs to the nearest method declaration above it, so code in a constructor, a lambda field or a method declared on one line with its class is counted to the wrong method or missed. A copy that uses other names (for example a new rate function) is not found.
+- SQL: an object runs from its `CREATE`/`ALTER` line to the next `GO`. "Computes a selling price" means `SellingPrice` multiplied, or `TotalPrice =`, so report procedures that total a line for display are listed too.
+- Tags are matched by file name and method name, so two files with the same name share their tags.
