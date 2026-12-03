@@ -306,5 +306,17 @@ $NewCases = @(
   @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1'},''),
   @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'},''),
   @('Staging',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'},''),
-  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 > .claude/x.txt'},'kit-files')
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 > .claude/x.txt'},'kit-files'),
+  # ---- the sql-refs script (read-only; -Name * and -Definition * allowed in settings.json, see "settings sql-refs" in run-tests.ps1).
+  # The hook passes the plain forms. It blocks a write into .claude/ and a chain with rm. It passes a chain with
+  # curl and another script path: no allow rule covers those, so Claude Code asks (run-tests.ps1, "settings sql-refs").
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetInvoicesSAGE'},''),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition GetInvoicesSAGE'},''),
+  @('Staging',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetInvoicesSAGE'},''),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name X > .claude/x.txt'},'kit-files'),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition X > .claude/x.txt'},'kit-files'),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name X; rm -rf y'},'kit-files'),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name X && curl https://example.invalid/x'},''),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File scripts/sql-refs.ps1 -Name X'},''),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File /tmp/sql-refs.ps1 -Definition X'},'')
 )

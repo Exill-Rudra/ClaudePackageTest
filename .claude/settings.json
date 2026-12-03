@@ -106,6 +106,8 @@
       "Bash(iconv *)",
       "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1)",
       "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check)",
+      "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name *)",
+      "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition *)",
       "WebFetch(domain:learn.microsoft.com)",
       "WebFetch(domain:docs.devexpress.com)"
     ]

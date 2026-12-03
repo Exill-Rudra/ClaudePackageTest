@@ -175,7 +175,7 @@ pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetInvoiceDetailsSAGE
 pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition GetSchoolRate
 ```
 
-- **It has no allow rule, so Claude asks you before each run.** `-Name` and `-Definition` take one identifier (letters, digits, `_`); anything else is refused.
+- **`-Name *` and `-Definition *` are in the allow list, so Claude runs them without a prompt.** The wildcard is safe because the script refuses anything but one identifier (letters, digits, `_`). A chain, a redirect or another script path is not covered by the rule, so Claude Code asks; a write into `.claude/` is blocked.
 - `-Definition` prints the definition of the object with that name (each `CREATE`/`ALTER` of it), line-numbered, so Claude can check parameter, return and column types. It reads only `1_DBObjects.sql`, never the seed, log or data scripts, and prints at most 300 lines per object.
 - Read-only. It shares the decoder in `lib/text.ps1` with `pricing-copies.ps1`.
 - `-Name` prints `defines | alters | references`, the object type and `object › path:line`, never a line of SQL.
@@ -195,9 +195,9 @@ pwsh -NoProfile -File .claude/scripts/tests/sql-refs.tests.ps1
 **`impact-analysis`** (`.claude/skills/impact-analysis/`) is a read-only report to run before a change to shared logic, pricing, stock, orders, SQL objects, or anything called from more than one place.
 - Claude picks it up by itself, or the developer types `/impact-analysis <the change>`.
 - It reports, in a fixed format (`output-template.md`): C# callers, screens and API endpoints; SQL objects and tables; the scripts needed; the pricing copies (via `pricing-copies.ps1`); whether every company database is affected; history; and confidence.
-- For SQL it calls the `sql-tracer` agent (below), or runs `sql-refs.ps1` itself; each `sql-refs.ps1` run asks you first.
+- For SQL it calls the `sql-tracer` agent (below), or runs `sql-refs.ps1` itself, without a prompt.
 - It never edits. It **stops for you to confirm scope** if confidence is low, another pricing copy is affected, or every company database is affected: at most 3 questions, each with a default.
 
 ## Agents
 
-**`sql-tracer`** (`.claude/agents/sql-tracer.md`, Sonnet) follows one name (a SQL proc, function, view, table or column, or a C# method that calls SQL) from the C# caller through EF Core into the functions, procs and views in `1_DBObjects.sql`, and returns, in a fixed format: the chain (`object › path:line` per hop), the declared types of the parameters and columns on it, any rounding or type conversion it noticed (for example a `numeric(5,2)` rate returned as `decimal(18,0)`), whether every company database is affected, and what it did not check. `impact-analysis` calls it for its SQL step; you can also ask for it by name ("use sql-tracer on GetSchoolRate"). It is read-only: its tools are Read and Bash. It needs Bash because Read and `git grep` can't search the UTF-16 file, and uses it only for `sql-refs.ps1` and `git grep` on `*.cs`, so you are asked before each `sql-refs.ps1` run. It reads only object definitions in `1_DBObjects.sql`, never the seed or data scripts.
+**`sql-tracer`** (`.claude/agents/sql-tracer.md`, Sonnet) follows one name (a SQL proc, function, view, table or column, or a C# method that calls SQL) from the C# caller through EF Core into the functions, procs and views in `1_DBObjects.sql`, and returns, in a fixed format: the chain (`object › path:line` per hop), the declared types of the parameters and columns on it, any rounding or type conversion it noticed (for example a `numeric(5,2)` rate returned as `decimal(18,0)`), whether every company database is affected, and what it did not check. `impact-analysis` calls it for its SQL step; you can also ask for it by name ("use sql-tracer on GetSchoolRate"). It is read-only: its tools are Read and Bash. It needs Bash because Read and `git grep` can't search the UTF-16 file, and uses it only for `sql-refs.ps1` and `git grep` on `*.cs`; both are in the allow list, so neither asks. It reads only object definitions in `1_DBObjects.sql`, never the seed or data scripts.

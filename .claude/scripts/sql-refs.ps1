@@ -5,7 +5,7 @@
 #
 # Read-only. Runs git only for "ls-files" and "rev-parse", writes nothing, and opens only tracked
 # PhoenixRepository/Assets/DB/*.sql (top level; 1_DBObjects.sql is UTF-16), decoded by byte-order mark through
-# lib/text.ps1. A path that is a symbolic link is skipped. It has no allow rule, so Claude Code asks before each run.
+# lib/text.ps1. A path that is a symbolic link is skipped. settings.json allows -Name * and -Definition *: safe only because of the check below.
 # -Name: one SQL identifier (letters, digits, _; up to 128), e.g. a proc, function, view, table or column. Anything
 # else exits 2. Matching is whole-word and case-insensitive, so [dbo].[Name] and dbo.Name match; "--" comment lines and
 # PRINT lines are skipped (block comments are not); @variables and #temp names do not match.
