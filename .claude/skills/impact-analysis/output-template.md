@@ -1,7 +1,9 @@
 # impact-analysis: report format
 
-Use these headings in this order (Build Plan §5). Rows are `kind  file › symbol  path:line` plus a short reason.
-Write "none: <why>" for an empty section; never leave one out. SQL: `object › path:line` only, never SQL text.
+Copy this exactly: these headings, in this order (Build Plan §5), and no extra blocks. Extra findings go under
+History or What was not checked. Rows are `kind  file › symbol  path:line` plus a short reason.
+Write "none: <why>" for an empty section; never leave one out. SQL: `object › path:line` and declared types only,
+never SQL text.
 
 ```
 ## Impact: <the change in one line>
@@ -20,6 +22,7 @@ Write "none: <why>" for an empty section; never leave one out. SQL: `object › 
 
 **SQL functions / procs / views**
 - <defines|alters|references> <type> <object> › <path:line>  (<touched | called from file › method>)
+- types: <object>: <@param type; RETURNS type; table.column type>; conversion: <from → to: effect> | none
 
 **Tables**
 - <table>: <read | written | schema change>; triggers: <trigger › path:line, or none>

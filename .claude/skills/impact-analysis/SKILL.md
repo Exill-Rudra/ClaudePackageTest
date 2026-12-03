@@ -5,9 +5,11 @@ description: Read-only impact report for Phoenix, run BEFORE planning or editing
 
 # impact-analysis
 
-Read-only. **Never edit, write or create a file in this skill**, and run no script except the two below.
-Report in the exact format of `output-template.md` (beside this file), section by section, in that order.
-Each fact gets evidence: `file › symbol  path:line` (or a commit). If a search wasn't run, say so; never guess.
+Read-only. **Never edit, write or create a file in this skill**, and run no script except `pricing-copies.ps1` and `sql-refs.ps1`.
+Copy the format of `output-template.md` (beside this file) exactly: its sections, in that order, and no extra
+blocks. Extra findings go under History or What was not checked.
+Each fact gets evidence: `file › symbol  path:line` (or a commit). Cite a line only after `git grep -n`,
+sql-refs or sql-tracer gave it. If a search wasn't run, say so; never guess.
 Search C# with a file filter (`-- '*.cs'`); never open config files.
 
 ## 1. Change and starting symbols
@@ -22,6 +24,8 @@ Search C# with a file filter (`-- '*.cs'`); never open config files.
   - an API endpoint: `Phoneix.API/Controllers/**`: verb + route from `[Route]`/`[Http*]` (ASP.NET Core drops
     the `Async` suffix from `[action]` names).
 - List every caller, not only the first one. A BLL method can have a desktop caller and an API caller at once.
+- For an export, report or integration, trace **every** BLL/DAL method and proc it calls, not only the first
+  (the SAGE export uses `InvoicesBLL` → GetInvoicesSAGE **and** `InvoiceDetailsBLL` → GetInvoiceDetailsSAGE).
 
 ## 3. Pricing copies (if the change is near pricing)
 Near pricing means: a price, rate, discount, school band, VAT, line total, or a method or proc that
@@ -35,10 +39,16 @@ pricing" and why, but still note any touched symbol that the script lists.
 ## 4. SQL objects and tables
 - C# → SQL: in each touched DAL/BLL method, note the procs and functions it calls (`GetProcedures().<Proc>Async`,
   `FromSqlRaw`, function names); EF maps them in `Phoenix.EFCore/Innovation2EntitiesProcedures.cs` and `*Result.cs`.
-- `1_DBObjects.sql` is UTF-16, so `git grep` can't see it. For each SQL name (proc, function, view, table, column) run:
-  `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name <identifier>`
-  It asks for permission each time; one identifier per run. If it is refused, say so under "what was not checked".
-- Report SQL only as `object › path:line`. **Never print or quote a SQL line's text.**
+- **Use the `sql-tracer` agent when it is available** (Agent tool, one starting name per call: each proc, function
+  or SQL-calling method from the step above; calls can run in parallel). It returns the chain, the declared types
+  and any rounding or conversion. Copy its rows into the SQL, Tables and History sections.
+- Otherwise (or to check one fact): `1_DBObjects.sql` is UTF-16, so `git grep` can't see it. Run, one name per
+  command, never a loop or a chain: `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name <identifier>`
+  It asks for permission each time. If it is refused, say so under "what was not checked".
+- Reading a definition to check parameter, return and column types is expected (`sql-refs.ps1 -Definition
+  <identifier>` prints one object from `1_DBObjects.sql`); report the types and any
+  narrowing (e.g. a `numeric(5,2)` value through `RETURNS decimal`, which is `decimal(18,0)`).
+  **"Never print SQL text" is about the report**: SQL appears there only as `object › path:line` and declared types.
 - Tables: the tables the touched procs, views and C# entities read or write. Check triggers on them (sql-refs lists
   them as `references trigger`); stock is kept by triggers (`stock.md`).
 
@@ -56,12 +66,12 @@ company tables reaches every company database), **master only**, or **no** (C# o
 
 ## 7. History
 For each touched method: `git log -L :<Method>:<path> --oneline` (or `git log -S'<Name>' --oneline -- <path>`),
-and `git blame -L <start>,<end> <path>` on the lines that would change. Cite the commits that explain why it is
+and `git blame -L <start>,<end> <path>` on the lines that would change; only on `*.cs` paths (never on the SQL files). Cite the commits that explain why it is
 like this. For pricing: for each commit that changed one copy's rate or total logic, run
 `git show --stat <sha> -- '*.cs'` and flag it if it changed one pricing copy but not the others.
 
 ## 8. Confidence and what was not checked
-- **high**: every caller traced to an entry point, SQL checked with sql-refs, no unsure rows.
+- **high**: every caller traced to an entry point, SQL checked with sql-tracer or sql-refs, no unsure rows.
 - **medium**: traced, but some rows are unsure or one search was skipped.
 - **low**: a starting symbol wasn't found, SQL couldn't be checked, or the request is ambiguous.
 List what was not checked: e.g. dynamic SQL strings, reflection, `*.Designer.cs` wiring, other repos, live data.
@@ -72,4 +82,5 @@ STOP and ask the developer to confirm scope if **any** of these holds:
 - a pricing copy other than the one asked about is affected or unsure;
 - every company database is affected.
 Ask at most 3 questions, each with your proposed default ("Default: …"). Then end your turn. Do not plan the edit
-and do not edit until the developer answers. If none holds, write "No stop: <reason>" and the report ends there.
+and do not edit until the developer answers. If none holds, write "No stop: <reason>".
+The STOP block (or "No stop") ends your reply: no end-of-task report after it; nothing was edited.

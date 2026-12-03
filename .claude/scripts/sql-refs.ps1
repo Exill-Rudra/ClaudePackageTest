@@ -1,6 +1,7 @@
 #requires -Version 7.0
 # SQL references: where a SQL name is defined, and which SQL objects mention it, in the tracked database scripts.
 #   pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name <identifier>        (run from the repo root)
+#   pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <identifier>  (one object's definition)
 #
 # Read-only. Runs git only for "ls-files" and "rev-parse", writes nothing, and opens only tracked
 # PhoenixRepository/Assets/DB/*.sql (top level; 1_DBObjects.sql is UTF-16), decoded by byte-order mark through
@@ -12,16 +13,25 @@
 # the next CREATE/ALTER (a #temp table created inside a proc stays part of the proc). A match outside any object is
 # reported as "(script)".
 # Output: header, then one row per object: defines (CREATE of the name) | alters (ALTER of it) | references, type, object › path:line (first matching line) and
-# the number of matching lines. It never prints the text of a SQL line.
+# the number of matching lines. -Name never prints the text of a SQL line.
+# -Definition: prints the definition of the object(s) with that name (each CREATE/ALTER of it), line-numbered, to
+# check parameter, return and column types. It reads ONLY PhoenixRepository/Assets/DB/1_DBObjects.sql, never the
+# seed, log or data scripts. Same object boundaries; at most 300 lines per object (the rest is counted, not printed).
+# Give -Name or -Definition, not both.
 # Exit: 0 (also when nothing is found); 2 for a bad name or if the script could not run.
-param([string]$Name = '')
+param([string]$Name = '', [string]$Definition = '')
 
 $ErrorActionPreference = 'Stop'
 $DbDir = 'PhoenixRepository/Assets/DB/'
+$ObjectsFile = 'PhoenixRepository/Assets/DB/1_DBObjects.sql'
+$MaxLines = 300
 $SqlObj = [regex]'(?i)^\s*(CREATE|ALTER)\s+(?:OR\s+ALTER\s+)?(?:UNIQUE\s+)?(?:(?:NON)?CLUSTERED\s+)?(PROC|PROCEDURE|FUNCTION|TRIGGER|VIEW|TABLE|TYPE|INDEX)\s+([^\s(]+)'
 
 try {
-    if ($Name -cnotmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { throw 'give -Name one SQL identifier: letters, digits and _ only' }
+    if ($Name -and $Definition) { throw 'give -Name or -Definition, not both' }
+    $mode = if ($Definition) { 'Definition' } else { 'Name' }
+    if ($Definition) { $Name = $Definition }
+    if ($Name -cnotmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { throw "give -$mode one SQL identifier: letters, digits and _ only" }
     . (Join-Path $PSScriptRoot 'lib/text.ps1')
     $top = & git rev-parse --show-toplevel 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'not in a git repository' }
@@ -31,6 +41,34 @@ try {
     $files = & git ls-files -z -- "$DbDir*"
     if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed' }
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+
+    if ($mode -eq 'Definition') {
+        $out = [Collections.Generic.List[string]]::new()
+        $n = 0
+        if (@((@($files) -join "`n") -split "`0") -ccontains $ObjectsFile -and (Test-Openable $ObjectsFile)) {
+            $lines = (Read-Text $ObjectsFile) -split '\r?\n'
+            $in = $false; $shown = 0; $more = 0
+            $end = { if ($in -and $more) { $out.Add("  … $more more lines not shown") } }
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                $t = $lines[$i]
+                $m = $SqlObj.Match($t)
+                if ($m.Success -and $m.Groups[3].Value -match '^\[?[#@]') { $m = [Text.RegularExpressions.Match]::Empty }
+                if ($m.Success -or $t -match '(?i)^\s*GO\s*$') {
+                    & $end; $in = $false
+                    if ($m.Success -and (($m.Groups[3].Value -split '\.')[-1].Trim('[', ']', '"') -ieq $Name)) {
+                        $in = $true; $shown = 0; $more = 0; $n++
+                        $out.Add("--- $ObjectsFile`:$($i + 1)")
+                    }
+                }
+                if (-not $in) { continue }
+                if ($shown -lt $MaxLines) { $out.Add(('{0,6}  {1}' -f ($i + 1), $t)); $shown++ } else { $more++ }
+            }
+            & $end
+        }
+        [Console]::Out.WriteLine("sql-refs -Definition $Name @ $commit  objects $n ($ObjectsFile only; at most $MaxLines lines each)")
+        $out | ForEach-Object { [Console]::Out.WriteLine($_) }
+        exit 0
+    }
 
     $word = [regex]('(?i)(?<![\w@#$])' + $Name + '(?![\w$#])')
     $rows = [Collections.Generic.List[object]]::new()

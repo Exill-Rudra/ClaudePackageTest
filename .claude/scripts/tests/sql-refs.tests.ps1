@@ -62,6 +62,9 @@ CREATE PROCEDURE [dbo].[WithTemp] as
 GO
 sp_rename 'Invoices.Old', 'Tracking'
 GO
+CREATE PROCEDURE [dbo].[LongProc] as
+$((1..305 | ForEach-Object { '  select 1' }) -join "`n")
+GO
 "@ 'utf16'
     Write-Fixture "$Db/3.2_DataSeed.sql" "CREATE VIEW [dbo].[vInv] as`n  select ID from Invoices -- $Needle`nGO`n"
     Write-Fixture "$Db/sub/Nested.sql" "CREATE VIEW [dbo].[vNested] as select ID from Invoices`nGO`n"
@@ -99,6 +102,25 @@ GO
     Add-Row 'column, case ignored; @variable does not match' ($c.Out[0] -match 'defines 0, alters 0, references 3 ' -and (Test-Row $c "^  references proc +GetSage › $Db/1_DBObjects\.sql:14  \(1 line\)$")) $c.Text
     $n = Invoke-Script @('-Name', 'NoSuchThing')
     Add-Row 'nothing found: exit 0, header only' ($n.Code -eq 0 -and $n.Out.Count -eq 1 -and $n.Out[0] -match 'defines 0, alters 0, references 0') "exit$($n.Code) $($n.Text)"
+
+    # -Definition: one object's text, 1_DBObjects.sql only
+    $d = Invoke-Script @('-Definition', 'GetSage')
+    $body = @($d.Out | Select-Object -Skip 2)
+    Add-Row 'definition: header, one object, from its CREATE line' ($d.Code -eq 0 -and $d.Out[0] -match '^sql-refs -Definition GetSage @ [0-9a-f]{7,}  objects 1 ' -and $d.Out[1] -eq "--- $Db/1_DBObjects.sql:11") $d.Text
+    Add-Row 'definition: line-numbered, ends before GO (UTF-16)' ($body.Count -eq 6 -and $body[0] -match '^ +11  CREATE PROCEDURE \[dbo\]\.\[GetSage\] @Tracking nvarchar\(50\) as$' -and $body[-1] -match '^ +16  end$') $d.Text
+    $d = Invoke-Script @('-Definition', 'invoices')
+    Add-Row 'definition: CREATE and ALTER of a table, not its index' ($d.Out[0] -match 'objects 2 ' -and ($d.Out -ccontains "--- $Db/1_DBObjects.sql:1") -and ($d.Out -ccontains "--- $Db/1_DBObjects.sql:3") -and $d.Text -notmatch 'IX_Invoices') $d.Text
+    $d = Invoke-Script @('-Definition', 'WithTemp')
+    Add-Row 'definition: #temp table stays inside the proc' ($d.Text -match '(?m)^ +22  +CREATE TABLE #t' -and $d.Text -match '(?m)^ +23  +insert #t') $d.Text
+    $d = Invoke-Script @('-Definition', 'vInv')
+    Add-Row 'definition: never read from seed or other files' ($d.Code -eq 0 -and $d.Out.Count -eq 1 -and $d.Out[0] -match 'objects 0 ' -and $d.Text -notmatch $Needle) $d.Text
+    $d = Invoke-Script @('-Definition', 'LongProc')
+    Add-Row 'definition: at most 300 lines, rest counted' (@($d.Out | Where-Object { $_ -match '^ +\d+  ' }).Count -eq 300 -and $d.Out[-1] -eq '  … 6 more lines not shown') "$($d.Out.Count) $($d.Out[-1])"
+    $d = Invoke-Script @('-Name', 'Invoices', '-Definition', 'Invoices')
+    Add-Row 'both -Name and -Definition: exit 2' ($d.Code -eq 2 -and -not $d.Out) "exit$($d.Code)"
+    $d = Invoke-Script @('-Definition', 'a;b')
+    Add-Row 'definition, bad name: exit 2, no output' ($d.Code -eq 2 -and -not $d.Out) "exit$($d.Code)"
+    Add-Row 'definition writes nothing' ((Get-Snapshot) -eq $before) 'files changed'
 
     foreach ($bn in @('a;b', 'x y', 'a--b', 'dbo.Invoices', '1abc', "Inv`nx", ('a' * 129))) {
         $b = Invoke-Script @('-Name', $bn)
