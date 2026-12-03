@@ -1,0 +1,75 @@
+---
+name: impact-analysis
+description: Read-only impact report for Phoenix, run BEFORE planning or editing any change to existing behaviour. Use it before changing shared logic, pricing, discounts, rates, VAT, stock, orders, invoices, permissions, exports or integrations (SAGE), SQL functions, procedures, views or tables, or anything called from more than one place. It finds every C# caller, screen, API endpoint, SQL object, table, pricing copy and company database the change reaches, with file:line evidence, then stops for the developer to confirm scope.
+---
+
+# impact-analysis
+
+Read-only. **Never edit, write or create a file in this skill**, and run no script except the two below.
+Report in the exact format of `output-template.md` (beside this file), section by section, in that order.
+Each fact gets evidence: `file › symbol  path:line` (or a commit). If a search wasn't run, say so; never guess.
+Search C# with a file filter (`-- '*.cs'`); never open config files.
+
+## 1. Change and starting symbols
+- Restate the change in one line. Name the starting symbols: the methods, classes, screens, procs or tables the
+  request points at. Find each one: `git grep -n -w -E '<Name>(Async)?' -- '*.cs'`.
+- Read `.claude/docs/modules/<area>.md` when it exists (pricing, stock, orders).
+
+## 2. C# callers, screens, API endpoints
+- For each starting method, find its callers by both names: `git grep -n -w -E '<Name>(Async)?' -- '*.cs'`.
+  Name the enclosing method of each hit, then repeat one level up, until you reach an entry point:
+  - a screen: `PhoenixWin/Views/**` (a form and its event handler), or `Phoenix.SAGEService/**` (the SAGE desktop app);
+  - an API endpoint: `Phoneix.API/Controllers/**`: verb + route from `[Route]`/`[Http*]` (ASP.NET Core drops
+    the `Async` suffix from `[action]` names).
+- List every caller, not only the first one. A BLL method can have a desktop caller and an API caller at once.
+
+## 3. Pricing copies (if the change is near pricing)
+Near pricing means: a price, rate, discount, school band, VAT, line total, or a method or proc that
+`pricing.md` names. Then run:
+`pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1`
+Mark each row in LISTED and FOUND, and each SQL row, **affected / not affected / unsure**, with a one-line reason.
+CALLER ONLY rows are callers: affected only if the copy they call is affected. Report any FOUND, NOT LISTED or
+LISTED, NOT FOUND row as a note drift (propose /kit-update). If the change isn't near pricing, write "not near
+pricing" and why, but still note any touched symbol that the script lists.
+
+## 4. SQL objects and tables
+- C# → SQL: in each touched DAL/BLL method, note the procs and functions it calls (`GetProcedures().<Proc>Async`,
+  `FromSqlRaw`, function names); EF maps them in `Phoenix.EFCore/Innovation2EntitiesProcedures.cs` and `*Result.cs`.
+- `1_DBObjects.sql` is UTF-16, so `git grep` can't see it. For each SQL name (proc, function, view, table, column) run:
+  `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name <identifier>`
+  It asks for permission each time; one identifier per run. If it is refused, say so under "what was not checked".
+- Report SQL only as `object › path:line`. **Never print or quote a SQL line's text.**
+- Tables: the tables the touched procs, views and C# entities read or write. Check triggers on them (sql-refs lists
+  them as `references trigger`); stock is kept by triggers (`stock.md`).
+
+## 5. Scripts needed
+- Any schema change (table, column, index) or SQL-object change (proc, function, view, trigger): a NEW upgrade
+  script in `PhoenixRepository/Assets/DB/`, never an edit to an existing one (`rules/db-scripts.md`).
+- A proc whose result shape changes: the EF procedure mapping and `*Result.cs` must be regenerated (`rules/efcore.md`).
+- New seed rows (e.g. a form action): name the seed table; the seed goes in the new script too.
+- None: write "none" and why.
+
+## 6. All company databases?
+There is one master database (`Phoenix.EFCore.Master`: Company, AppSetting, TenantChangeTrackingVersion) and one
+database per company (`Phoenix.EFCore`: everything else). Answer **yes** (a schema, SQL-object or seed change in
+company tables reaches every company database), **master only**, or **no** (C# only), and say why.
+
+## 7. History
+For each touched method: `git log -L :<Method>:<path> --oneline` (or `git log -S'<Name>' --oneline -- <path>`),
+and `git blame -L <start>,<end> <path>` on the lines that would change. Cite the commits that explain why it is
+like this. For pricing: for each commit that changed one copy's rate or total logic, run
+`git show --stat <sha> -- '*.cs'` and flag it if it changed one pricing copy but not the others.
+
+## 8. Confidence and what was not checked
+- **high**: every caller traced to an entry point, SQL checked with sql-refs, no unsure rows.
+- **medium**: traced, but some rows are unsure or one search was skipped.
+- **low**: a starting symbol wasn't found, SQL couldn't be checked, or the request is ambiguous.
+List what was not checked: e.g. dynamic SQL strings, reflection, `*.Designer.cs` wiring, other repos, live data.
+
+## 9. STOP
+STOP and ask the developer to confirm scope if **any** of these holds:
+- confidence is low;
+- a pricing copy other than the one asked about is affected or unsure;
+- every company database is affected.
+Ask at most 3 questions, each with your proposed default ("Default: …"). Then end your turn. Do not plan the edit
+and do not edit until the developer answers. If none holds, write "No stop: <reason>" and the report ends there.

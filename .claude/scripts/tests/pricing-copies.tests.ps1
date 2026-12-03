@@ -46,7 +46,7 @@ function Get-Group($Run, [string]$Header) {
 function Test-Line($Run, [string]$Header, [string]$Pattern) { [bool](@(Get-Group $Run $Header) -match $Pattern).Count }
 function Get-Snapshot { (Get-ChildItem $Proj -Recurse -Force -File | Sort-Object FullName | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n" }
 
-$LF = 'LISTED and FOUND'; $FN = 'FOUND, NOT LISTED'; $NF = 'LISTED, NOT FOUND'; $SQ = 'SQL (not yet tagged'
+$LF = 'LISTED and FOUND'; $CO = 'LISTED, CALLER ONLY'; $FN = 'FOUND, NOT LISTED'; $NF = 'LISTED, NOT FOUND'; $SQ = 'SQL (not yet tagged'
 $Note = @'
 # Pricing (FAKE)
 ## Every line-price copy (the one tagged list)
@@ -146,6 +146,15 @@ GO
     Write-Fixture 'PhoenixRepository/Assets/DB/2_DBObjects.Log.SQL' "CREATE PROCEDURE [dbo].[Dup] as`n  select (b.SellingPrice * b.Units) as TotalNET from B`nGO`n"
     Write-Fixture 'PhoenixRepository/Assets/DB/3.2_DataSeed.sql' "CREATE PROCEDURE [dbo].[SeedPrice] as`n  update D set TotalPrice = Units * Price -- $Needle`nGO`n"
     Write-Fixture 'PhoenixRepository/Assets/DB/sub/Nested.sql' "CREATE PROCEDURE [dbo].[Nested] as`n  select dbo.GetSchoolRate(1)`nGO`n"
+    # Tracked symbolic links (.cs and .sql) to files outside the repo: skipped, never opened (not on Windows).
+    $canLink = -not $IsWindows
+    if ($canLink) {
+        $out = Join-Path $root 'outside'; New-Item -ItemType Directory -Force -Path $out | Out-Null
+        [IO.File]::WriteAllText((Join-Path $out 'Linked.cs'), "class Linked { public void CalculateLinkedColumns() { } } // $Needle")
+        [IO.File]::WriteAllText((Join-Path $out 'linked.sql'), "CREATE PROCEDURE [dbo].[LinkedProc] as`n  select dbo.GetSchoolRate(1) -- $Needle`nGO`n")
+        New-Item -ItemType SymbolicLink -Path (Join-Path $Proj 'Win/Linked.cs') -Target (Join-Path $out 'Linked.cs') | Out-Null
+        New-Item -ItemType SymbolicLink -Path (Join-Path $Proj 'PhoenixRepository/Assets/DB/linked.sql') -Target (Join-Path $out 'linked.sql') | Out-Null
+    }
     Save-Fixture 'init'
     $locked = @('Win/Form1.Designer.cs', '_guardtest/appsettings.json', '.claude/hooks/Kit.cs', 'eval/Eval.cs')
     $canLock = -not $IsWindows -and (& id -u) -ne '0'
@@ -155,9 +164,11 @@ GO
     $before = Get-Snapshot
     $r = Invoke-Script
     Add-Row 'runs, exit 0 without -Check' ($r.Code -eq 0 -and -not $r.Err) "exit$($r.Code) $($r.Err)"
-    Add-Row 'header: commit and counts' ($r.Out[0] -match '^pricing-copies @ [0-9a-f]{7,}  listed\+found 5, found-not-listed 3, listed-not-found 2; SQL 5 not yet tagged$') $r.Out[0]
+    Add-Row 'header: commit and counts' ($r.Out[0] -match '^pricing-copies @ [0-9a-f]{7,}  listed\+found 5 \(callers 1\), found-not-listed 3, listed-not-found 2; SQL 5 not yet tagged$') $r.Out[0]
     Add-Row 'listed and found, by name' (Test-Line $r $LF '^  name +OrdersBLL\.cs › CalculateOrderDetailsColumnsAsync  Bll/OrdersBLL\.cs:3$') ($r.Text)
-    Add-Row 'listed caller with no hit: listed-only' (Test-Line $r $LF '^  listed-only \(caller\?\) +OrdersBLL\.cs › PostOrderAsync  Bll/OrdersBLL\.cs:6$') ($r.Text)
+    Add-Row 'listed caller with no hit: CALLER ONLY group' ((Test-Line $r $CO '^  caller +OrdersBLL\.cs › PostOrderAsync  Bll/OrdersBLL\.cs:6$') -and -not (Test-Line $r $LF 'PostOrderAsync')) ($r.Text)
+    if ($canLink) { Add-Row 'symbolic links (.cs, .sql) skipped' ($r.Text -notmatch 'Linked') ($r.Text) }
+    else { Add-Row 'symlink check skipped (Windows)' $true }
     Add-Row 'M(Async): M found' (Test-Line $r $LF '^  name +Common\.cs › CalculateBackOrderDetailsColumns  Win/Common\.cs:2$') ($r.Text)
     Add-Row 'M(Async): MAsync found' (Test-Line $r $LF '^  name +Common\.cs › CalculateBackOrderDetailsColumnsAsync  Win/Common\.cs:3$') ($r.Text)
     Add-Row 'M(Async), only MAsync in code: MAsync found' (Test-Line $r $LF '^  name +Inv\.cs › CalculateInvoiceColumnsAsync  Win/Inv\.cs:2$') ($r.Text)
@@ -174,7 +185,7 @@ GO
     Add-Row 'SQL: seed proc found' (Test-Line $r $SQ '^  proc price +3\.2_DataSeed\.sql › SeedPrice  PhoenixRepository/Assets/DB/3\.2_DataSeed\.sql:1$') ($r.Text)
     Add-Row 'SQL: no hit, a table, a subfolder: not listed' ($r.Text -notmatch 'Unrelated|› T |Nested') ($r.Text)
     Add-Row 'never prints a needle (C#, SQL seed, config, Designer)' ($r.Text + $r.Err -notmatch [regex]::Escape($Needle)) 'needle printed'
-    $bad = @($r.Out | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^(LISTED and FOUND|FOUND, NOT LISTED|LISTED, NOT FOUND|SQL \(not yet tagged in pricing\.md\)) \(\d+\)' -and $_ -notmatch '^  \S[^›]* +\S+ › \w+  [^ ]+:\d+$' })
+    $bad = @($r.Out | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^(LISTED and FOUND|LISTED, CALLER ONLY|FOUND, NOT LISTED|LISTED, NOT FOUND|SQL \(not yet tagged in pricing\.md\)) \(\d+\)' -and $_ -notmatch '^  \S[^›]* +\S+ › \w+  [^ ]+:\d+$' })
     Add-Row 'every line is a header or kind, file › symbol, path:line' ($bad.Count -eq 0) ($bad -join ' | ')
     Add-Row 'sorted: ordinal by file name' ((@(Get-Group $r $SQ) | ForEach-Object { ($_ -split ' › ')[0].Trim().Split(' ')[-1] }) -join ',' -ceq '1_DBObjects.sql,1_DBObjects.sql,1_DBObjects.sql,2_DBObjects.Log.SQL,3.2_DataSeed.sql') ''
     $r2 = Invoke-Script

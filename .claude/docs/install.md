@@ -150,10 +150,11 @@ pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1          # always exits
 pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check   # exits 1 on C# drift (for CI later)
 ```
 
-Both commands are in the allow list, so Claude runs them without a prompt. The script is read-only: it writes nothing and opens only `pricing.md`, tracked `*.cs` files (never `*.Designer.cs`, nothing under `.claude/` or `eval/`) and tracked `PhoenixRepository/Assets/DB/*.sql`. It prints only a kind, `file › symbol` and `path:line`, never a line of source. About 10 s on the WSL test machine with the repo on `/mnt/c`.
+Both commands are in the allow list, so Claude runs them without a prompt. The script is read-only: it writes nothing and opens only `pricing.md`, tracked `*.cs` files (never `*.Designer.cs`, nothing under `.claude/` or `eval/`) and tracked `PhoenixRepository/Assets/DB/*.sql`. A tracked path that is a symbolic link is skipped. It prints only a kind, `file › symbol` and `path:line`, never a line of source. About 10 s on the WSL test machine with the repo on `/mnt/c`.
 
-It prints three groups for C#:
-- **LISTED and FOUND**: in the note and in the code. A listed method with no hit, such as the API entry point, shows as `listed-only (caller?)`.
+It prints four groups for C#:
+- **LISTED and FOUND**: in the note and in the code.
+- **LISTED, CALLER ONLY**: in the note, no pricing hit: a caller of a copy (such as the API entry point), not a copy. The first line counts these in `listed+found` and shows how many (`callers n`).
 - **FOUND, NOT LISTED**: read the method; if it prices a line, propose /kit-update.
 - **LISTED, NOT FOUND**: renamed or removed; the note is stale.
 
@@ -163,3 +164,31 @@ Limits:
 - **It is a text heuristic, not a parser.** C#: a hit is a method named `Calculate*Columns*`, or a method that mentions a rate (`GetSchoolRate*`, `GetDiscountRate*`, `SchoolPrice`, `DiscountValue`) and assigns `TotalPrice`, `VAT` or `VATRate`. A line belongs to the nearest method declaration above it, so code in a constructor, a lambda field or a method declared on one line with its class is counted to the wrong method or missed. A copy that uses other names (for example a new rate function) is not found.
 - SQL: an object runs from its `CREATE`/`ALTER` line to the next `GO`. "Computes a selling price" means `SellingPrice` multiplied, or `TotalPrice =`, so report procedures that total a line for display are listed too.
 - Tags are matched by file name and method name, so two files with the same name share their tags.
+
+**`sql-refs.ps1`** shows where one SQL name (proc, function, view, table, index or column) is defined, altered and referenced in the tracked database scripts. `1_DBObjects.sql` is UTF-16, which `git grep` can't read.
+
+```
+pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetInvoiceDetailsSAGE
+```
+
+- **It has no allow rule, so Claude asks you before each run.** `-Name` must be one identifier (letters, digits, `_`); anything else is refused.
+- Read-only. It shares the decoder in `lib/text.ps1` with `pricing-copies.ps1`.
+- It prints `defines | alters | references`, the object type and `object › path:line`, never a line of SQL.
+- Matching is whole-word and ignores case; `--` comment lines and `PRINT` lines are skipped.
+- An object runs from its `CREATE`/`ALTER` line to the next `GO`.
+- About 2 s on `/mnt/c`.
+
+Tests for both scripts (fake repo in the temp folder, no model):
+
+```
+pwsh -NoProfile -File .claude/scripts/tests/pricing-copies.tests.ps1
+pwsh -NoProfile -File .claude/scripts/tests/sql-refs.tests.ps1
+```
+
+## Skills
+
+**`impact-analysis`** (`.claude/skills/impact-analysis/`) is a read-only report to run before a change to shared logic, pricing, stock, orders, SQL objects, or anything called from more than one place.
+- Claude picks it up by itself, or the developer types `/impact-analysis <the change>`.
+- It reports, in a fixed format (`output-template.md`): C# callers, screens and API endpoints; SQL objects and tables; the scripts needed; the pricing copies (via `pricing-copies.ps1`); whether every company database is affected; history; and confidence.
+- It asks before each `sql-refs.ps1` run.
+- It never edits. It **stops for you to confirm scope** if confidence is low, another pricing copy is affected, or every company database is affected: at most 3 questions, each with a default.

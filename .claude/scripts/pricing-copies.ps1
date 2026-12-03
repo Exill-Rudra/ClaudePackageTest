@@ -6,7 +6,8 @@
 # Read-only. Runs git only for "ls-files" and "rev-parse", writes nothing, and opens only:
 #   - .claude/docs/modules/pricing.md;
 #   - tracked *.cs files (git ls-files), never *.Designer.cs and nothing under .claude/ or eval/;
-#   - tracked PhoenixRepository/Assets/DB/*.sql, decoded by byte-order mark (1_DBObjects.sql is UTF-16).
+#   - tracked PhoenixRepository/Assets/DB/*.sql, decoded by byte-order mark (1_DBObjects.sql is UTF-16);
+#   - lib/text.ps1 (dot-sourced). A tracked path that is a symbolic link is skipped, never opened.
 # Output is kind, file › symbol and path:line only; it never prints the text of a source line.
 #
 # C# hits (a heuristic, not a parser):
@@ -18,8 +19,9 @@
 # SQL hits: a CREATE/ALTER of a proc, function, trigger or view (up to the next GO) that references GetSchoolRate or
 #   GetDiscountRate, or a name starting with either, such as GetSchoolRate_2024 (rate), or computes a selling price: SellingPrice multiplied, or TotalPrice assigned (price).
 #
-# Groups: LISTED and FOUND; FOUND, NOT LISTED; LISTED, NOT FOUND. A tag whose method still exists in that file but
-# has no hit (a caller, such as an API entry point) is LISTED and FOUND as "listed-only (caller?)", not drift.
+# Groups: LISTED and FOUND; LISTED, CALLER ONLY; FOUND, NOT LISTED; LISTED, NOT FOUND. A tag whose method still
+# exists in that file but has no hit (a caller, such as an API entry point) is CALLER ONLY, not drift; the first
+# line counts it in listed+found ("callers n").
 # SQL: while pricing.md has no .sql tags, SQL hits are listed in their own group and do not count toward -Check
 # (C# drift only). Once it has .sql tags, SQL is compared and counted like C#.
 # Exit: 0; with -Check, 1 if FOUND, NOT LISTED or LISTED, NOT FOUND is not empty; 2 if the script could not run.
@@ -63,11 +65,11 @@ $Decl = [regex]'^\s*(?:(?:public|private|protected|internal|static|async|overrid
 $Rate = [regex]'\b(GetSchoolRate|GetDiscountRate)\w*|\b(SchoolPrice|DiscountValue)\b'     # GetSchoolRateAsync too
 $Sets = [regex]'\b(TotalPrice|VAT|VATRate)\s*=(?!=)|\[\s*"(TotalPrice|VAT|VATRate)"\s*\]\s*=(?!=)'
 
-# C#: every method declaration (for listed-only callers) and every hit.
+# C#: every method declaration (for callers) and every hit.
 function Get-CsMethods {
     $all = [Collections.Generic.List[object]]::new()
     foreach ($p in Get-Tracked '*.cs') {
-        if ($p -match '(?i)\.designer\.cs$|^(\.claude|eval)/') { continue }
+        if ($p -match '(?i)\.designer\.cs$|^(\.claude|eval)/' -or -not (Test-Openable $p)) { continue }
         $lines = [IO.File]::ReadAllLines((Join-Path $PWD $p))
         $cur = $null
         for ($i = 0; $i -le $lines.Count; $i++) {
@@ -94,14 +96,6 @@ function Get-CsMethods {
     return $all.ToArray()
 }
 
-function Read-Text([string]$Path) {
-    $b = [IO.File]::ReadAllBytes((Join-Path $PWD $Path))
-    if ($b.Length -ge 2 -and $b[0] -eq 0xFF -and $b[1] -eq 0xFE) { return [Text.Encoding]::Unicode.GetString($b, 2, $b.Length - 2) }
-    if ($b.Length -ge 2 -and $b[0] -eq 0xFE -and $b[1] -eq 0xFF) { return [Text.Encoding]::BigEndianUnicode.GetString($b, 2, $b.Length - 2) }
-    if ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) { return [Text.Encoding]::UTF8.GetString($b, 3, $b.Length - 3) }
-    return [Text.Encoding]::UTF8.GetString($b)
-}
-
 $SqlObj   = [regex]'(?i)^\s*(?:CREATE|ALTER)\s+(?:OR\s+ALTER\s+)?(PROC|PROCEDURE|FUNCTION|TRIGGER|VIEW)\s+([^\s(]+)'
 $SqlRate  = [regex]'(?i)\b(GetSchoolRate|GetDiscountRate)\w*'        # GetSchoolRate_2024 too
 $SqlPrice = [regex]'(?i)\bSellingPrice\b[^,;]*\*|\*[^,;]*\bSellingPrice\b|\bTotalPrice\b\s*=(?!=)'
@@ -110,7 +104,7 @@ $SqlPrice = [regex]'(?i)\bSellingPrice\b[^,;]*\*|\*[^,;]*\bSellingPrice\b|\bTota
 function Get-SqlHits {
     $hits = @()
     foreach ($p in Get-Tracked "$DbDir*") {
-        if ($p.Substring($DbDir.Length) -notmatch '(?i)^[^/]+\.sql$') { continue }
+        if ($p.Substring($DbDir.Length) -notmatch '(?i)^[^/]+\.sql$' -or -not (Test-Openable $p)) { continue }
         $lines = (Read-Text $p) -split '\r?\n'
         $cur = $null
         for ($i = 0; $i -le $lines.Count; $i++) {
@@ -149,11 +143,11 @@ function Sort-Rows($Items) {                                         # ordinal: 
     return @($l | ForEach-Object V)
 }
 
-# Compare hits with tags (matched by file name and symbol). Methods = every declaration, for listed-only callers.
+# Compare hits with tags (matched by file name and symbol). Methods = every declaration, for callers.
 function Compare-Tags($Hits, $Methods, $Tags) {
     $tagSet = [Collections.Generic.HashSet[string]]::new($Ord)
     foreach ($t in $Tags) { [void]$tagSet.Add("$($t.File)`0$($t.Symbol)") }
-    $listed = @(); $unlisted = @(); $missing = @()
+    $listed = @(); $callers = @(); $unlisted = @(); $missing = @()
     foreach ($h in $Hits) { if ($tagSet.Contains("$($h.File)`0$($h.Symbol)")) { $listed += $h } else { $unlisted += $h } }
     $seen = [Collections.Generic.HashSet[string]]::new($Ord)
     foreach ($t in $Tags) {
@@ -161,13 +155,14 @@ function Compare-Tags($Hits, $Methods, $Tags) {
         if (-not $seen.Add($k)) { continue }
         if (@($Hits | Where-Object { $_.File -ceq $t.File -and $_.Symbol -ceq $t.Symbol }).Count) { continue }
         $decl = @($Methods | Where-Object { $_.File -ceq $t.File -and $_.Symbol -ceq $t.Symbol })
-        if ($decl.Count) { foreach ($d in $decl) { $listed += [pscustomobject]@{ Kind = 'listed-only (caller?)'; File = $d.File; Symbol = $d.Symbol; Path = $d.Path; Line = $d.Line } } }
+        if ($decl.Count) { foreach ($d in $decl) { $callers += [pscustomobject]@{ Kind = 'caller'; File = $d.File; Symbol = $d.Symbol; Path = $d.Path; Line = $d.Line } } }
         else { $missing += [pscustomobject]@{ Kind = 'tag'; File = $t.File; Symbol = $t.Symbol; Path = $Note; Line = $t.Line } }
     }
-    return [pscustomobject]@{ Listed = @(Sort-Rows $listed); Unlisted = @(Sort-Rows $unlisted); Missing = @(Sort-Rows $missing) }
+    return [pscustomobject]@{ Listed = @(Sort-Rows $listed); Callers = @(Sort-Rows $callers); Unlisted = @(Sort-Rows $unlisted); Missing = @(Sort-Rows $missing) }
 }
 
 try {
+    . (Join-Path $PSScriptRoot 'lib/text.ps1')
     $top = & git rev-parse --show-toplevel 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'not in a git repository' }
     if ([IO.Path]::GetFullPath($top).TrimEnd('/', '\') -ne [IO.Path]::GetFullPath($PWD.Path).TrimEnd('/', '\')) { throw 'run it from the repo root' }
@@ -184,13 +179,15 @@ try {
     $sqlHits = @(Get-SqlHits)
     $sql = if ($sqlTags.Count) { Compare-Tags $sqlHits $sqlHits $sqlTags } else { $null }
 
-    $listed = @($cs.Listed); $unlisted = @($cs.Unlisted); $missing = @($cs.Missing)
-    if ($sql) { $listed += $sql.Listed; $unlisted += $sql.Unlisted; $missing += $sql.Missing }
+    $listed = @($cs.Listed); $callers = @($cs.Callers); $unlisted = @($cs.Unlisted); $missing = @($cs.Missing)
+    if ($sql) { $listed += $sql.Listed; $callers += $sql.Callers; $unlisted += $sql.Unlisted; $missing += $sql.Missing }
     $drift = $unlisted.Count + $missing.Count
     $sqlNote = if ($sql) { "SQL compared ($($sqlHits.Count) objects)" } else { "SQL $($sqlHits.Count) not yet tagged" }
-    $out = @("pricing-copies @ $commit  listed+found $($listed.Count), found-not-listed $($unlisted.Count), listed-not-found $($missing.Count); $sqlNote")
+    $out = @("pricing-copies @ $commit  listed+found $($listed.Count + $callers.Count) (callers $($callers.Count)), found-not-listed $($unlisted.Count), listed-not-found $($missing.Count); $sqlNote")
     $out += "LISTED and FOUND ($($listed.Count))"
     $out += @($listed | ForEach-Object { Format-Row $_ })
+    $out += "LISTED, CALLER ONLY ($($callers.Count)): in the note, no pricing hit; a caller of a copy, not a copy"
+    $out += @($callers | ForEach-Object { Format-Row $_ })
     $out += "FOUND, NOT LISTED ($($unlisted.Count)): read it; if it prices a line, propose /kit-update"
     $out += @($unlisted | ForEach-Object { Format-Row $_ })
     $out += "LISTED, NOT FOUND ($($missing.Count)): renamed or removed; the note is stale"
