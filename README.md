@@ -1,5 +1,7 @@
 # Phoenix Claude Code kit: package source
 
+**New here? Read [KIT-EXPLAINER.md](KIT-EXPLAINER.md) first.** It explains every feature, skill and guard in plain language, with diagrams and a Built / Next / Idea status for each.
+
 This folder is the master copy of the Claude Code kit for Phoenix ERP. It was recreated on 23 Nov 2026 and replaces the 30 Oct starter, which was deleted. The layout was changed the same day so that the kit stays inside folders it owns (decision 19, proposed).
 
 ## Footprint in the client repo
