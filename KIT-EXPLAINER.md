@@ -1,6 +1,6 @@
 # The Phoenix Claude Code kit: how it works
 
-*Living document, kept beside the kit so its features can be checked quickly from Git. *
+*Living document, kept beside the kit so its features can be checked quickly from Git.*
 
 **Labels:** ✅ **Built** = done and tested · 🔜 **Next** = in the plan, with a date · 💡 **Idea** = possible later, not promised.
 
