@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(echo *)",
+      "PowerShell(echo *)",
+      "Read(./**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/kit-run.ps1",
+              "${CLAUDE_PROJECT_DIR}/probe.ps1",
+              "A-launcher"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/probe.ps1",
+              "D-ps51"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "& \"$env:CLAUDE_PROJECT_DIR\\probe.ps1\" B-shell-powershell",
+            "shell": "powershell",
+            "timeout": 30,
+            "onFailure": "continue"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/probe.ps1",
+              "C-pwsh-today"
+            ],
+            "timeout": 30,
+            "onFailure": "block",
+            "if": "Bash(echo SPIKE-PWSH)"
+          },
+          {
+            "type": "command",
+            "command": "kit-no-such-interpreter",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/probe.ps1",
+              "X-missing-exe"
+            ],
+            "timeout": 30,
+            "onFailure": "block",
+            "if": "Bash(echo SPIKE-NOEXE)"
+          },
+          {
+            "type": "command",
+            "command": "powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/probe.ps1",
+              "E-no-bypass"
+            ],
+            "timeout": 30,
+            "onFailure": "block",
+            "if": "Bash(echo SPIKE-EP)"
+          },
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -NonInteractive -File \"$CLAUDE_PROJECT_DIR/probe.ps1\" B2-fallback-string || powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/probe.ps1\" B2-fallback-string",
+            "timeout": 30,
+            "onFailure": "block",
+            "if": "Bash(echo SPIKE-B2)"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/probe.ps1",
+              "C-pwsh-today"
+            ],
+            "timeout": 30,
+            "onFailure": "block",
+            "if": "PowerShell(echo SPIKE-PWSH)"
+          },
+          {
+            "type": "command",
+            "command": "kit-no-such-interpreter",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/probe.ps1",
+              "X-missing-exe"
+            ],
+            "timeout": 30,
+            "onFailure": "block",
+            "if": "PowerShell(echo SPIKE-NOEXE)"
+          },
+          {
+            "type": "command",
+            "command": "powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/probe.ps1",
+              "E-no-bypass"
+            ],
+            "timeout": 30,
+            "onFailure": "block",
+            "if": "PowerShell(echo SPIKE-EP)"
+          },
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -NonInteractive -File \"$CLAUDE_PROJECT_DIR/probe.ps1\" B2-fallback-string || powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/probe.ps1\" B2-fallback-string",
+            "timeout": 30,
+            "onFailure": "block",
+            "if": "PowerShell(echo SPIKE-B2)"
+          }
+        ]
+      }
+    ]
+  }
+}
