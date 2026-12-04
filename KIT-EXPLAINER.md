@@ -24,49 +24,67 @@
 
 ```mermaid
 flowchart TB
-    DEV["👩‍💻 Developer or Samuel<br/>asks for a change or a question"]
+    DEV["Developer<br/>asks for a change or pastes an error"]
+    SAM["Samuel<br/>asks how Phoenix works, or has an idea"]
 
-    subgraph CC["Claude Code (Desktop Code tab · terminal · VS Code)"]
+    subgraph CC["Claude Code: Desktop Code tab, terminal, VS Code, or a cloud session for Samuel"]
+        START["Session start: kit status line<br/>which guards are live, .NET found, branch protected<br/>offers PowerShell 7 or .NET if missing"]
         CLAUDE["Claude"]
     end
 
-    subgraph KIT["THE KIT: the .claude/ folder inside the Phoenix repo"]
+    subgraph KIT["THE KIT: the .claude folder inside the Phoenix repo"]
         direction TB
-        subgraph K1["① Knowledge (what Claude knows)"]
-            H["Handbook<br/>(loaded every session)"]
-            R["5 area rules<br/>(load per folder)"]
-            N["Module notes<br/>pricing · stock · orders"]
+        subgraph K1["1. Knowledge: what Claude knows"]
+            H["Handbook, loaded every session"]
+            R["5 area rules, loaded per folder"]
+            N["Module notes: pricing, stock, orders<br/>next: CRM, purchasing"]
         end
-        subgraph K2["② Workflows (how Claude works)"]
-            S["impact-analysis skill"]
-            A["sql-tracer agent"]
-            SC["Scripts: pricing-copies · sql-refs"]
+        subgraph K2["2. Workflows: how Claude works"]
+            S1["Developer skills: impact-analysis, error-fix,<br/>write-tests, review, logic-summary,<br/>compat-check, upgrade-script, kit-update"]
+            S2["Samuel skills: explain-logic, feature-spec,<br/>status-check, guided tour, flag it"]
+            A["Agents: sql-tracer, independent-reviewer"]
+            SC["Scripts: pricing-copies, sql-refs,<br/>co-change, team-digest, check-stale"]
         end
-        subgraph K3["③ Guards (what Claude can't do)"]
-            ST["Settings: block / ask / allow"]
-            GH["Guard checks before EVERY action"]
+        subgraph K3["3. Guards: what Claude cannot do"]
+            ST["Settings: block, ask, allow"]
+            LN["Launcher: PowerShell 7 if present,<br/>else the built-in 5.1"]
+            GH["Guard checks before EVERY action<br/>incl. ask-first for destructive commands"]
             OC["Kit-file check after every command"]
-            EC["End-of-task check"]
+            EC["End-of-task check: build, tests,<br/>honest report with proof"]
         end
     end
 
-    PHX[("Phoenix code<br/>C# + SQL<br/>(Claude works on a feature branch)")]
+    PHX[("Phoenix code: C# and SQL<br/>Claude works on a feature branch")]
     PR["Pull request<br/>a person reviews and merges"]
-    EVAL["④ Proof: Evaluations A · B · C<br/>plain Claude vs Claude + kit"]
-    LOOP["/kit-update<br/>a correction becomes a reviewed kit change"]
+    JIRA["Jira ticket<br/>spec with numbered acceptance criteria"]
+    LOOP["kit-update<br/>a correction becomes a reviewed kit change"]
+    CI["CI on every pull request<br/>pricing-copies, check-stale"]
+    EVAL["4. Proof: Evaluations A, B, C<br/>plain Claude vs Claude with the kit"]
 
-    DEV --> CLAUDE
+    DEV --> START
+    SAM --> START
+    START --> CLAUDE
     CLAUDE -- reads --> K1
     CLAUDE -- follows --> K2
     K3 -- checks every action --> CLAUDE
     CLAUDE -- guarded edits --> PHX
+    CLAUDE -- "feature-spec" --> JIRA
     PHX --> PR
+    PR --> CI
     PR -- "reviewer finds a mistake" --> LOOP
+    SAM -- "flag it" --> LOOP
     LOOP -- updates --> KIT
+    CI -. "flags stale notes" .-> LOOP
     EVAL -. measures .-> KIT
 ```
 
-**How to read it:** the developer talks to Claude. Claude **reads** the knowledge, **follows** the workflows, and **every action passes through the guards** before it happens. Claude's work goes into a pull request that a person approves. Mistakes found in review flow back into the kit through `/kit-update`, so every developer's Claude learns them. The evaluations measure whether the kit really helps.
+**How to read it:**
+- **Who uses it:** developers and Samuel both start in Claude Code. The first thing the kit does is say which protections are live, and offer anything missing.
+- **How Claude works:** Claude **reads** the knowledge, **follows** the workflows, and **every action passes through the guards** before it happens.
+- **Where the work goes:** a developer's work becomes a pull request that a person approves. Samuel's ideas become Jira specs.
+- **How the kit learns:** corrections flow back into the kit through `kit-update`. They come from a reviewer, from Samuel's "flag it", or from CI noticing a stale note. From then on, every developer's Claude knows the fix.
+- **How we prove it:** the evaluations measure whether the kit really helps.
+- **Status:** the diagram shows the whole kit, built and planned together. Sections 4–9 give each part's status.
 
 *(The diagrams render in GitHub and in VS Code's Markdown preview with Mermaid support.)*
 
@@ -81,18 +99,23 @@ sequenceDiagram
     participant G as Guards
     participant P as Phoenix code
 
-    Dev->>C: "Discount rates must allow 7.5%"
-    C->>C: Reads the handbook + pricing note
-    C->>P: impact-analysis: finds every caller, screen, SQL object,<br/>pricing copy and company database
-    C-->>Dev: Report + STOP: "This touches 19 pricing copies and every<br/>company DB. Confirm the scope?" (3 questions with defaults)
+    Note over Dev,C: Session start: kit status line (guards live, .NET found, branch protected)
+    Dev->>C: Discount rates must allow 7.5 percent
+    C->>C: Reads the handbook and the pricing note
+    C->>P: impact-analysis finds every caller, screen, SQL object,<br/>pricing copy, company database and past fix
+    C-->>Dev: Report and STOP: this touches 19 pricing copies and every<br/>company DB. Confirm the scope? (3 questions with defaults)
     Dev->>C: Confirms
-    C->>G: Each edit / command
-    G-->>C: Allowed (feature branch) or Blocked (secrets, DB, Staging...)
-    C->>P: Edits on the feature branch
-    C->>C: End-of-task check: build + tests
-    C-->>Dev: Report: files changed, build result, what wasn't checked
-    Dev->>Dev: Opens a pull request; a person reviews and merges
+    C-->>Dev: Plan written into the draft pull request, then a fresh session builds it
+    C->>G: Each edit or command
+    G-->>C: Allowed on the feature branch, or Blocked (secrets, DB, Staging)
+    G-->>Dev: Destructive command? Asks first and says what would be lost
+    C->>P: Writes the failing test first, then edits on the feature branch
+    C->>C: End-of-task check: build and tests (offers .NET if missing)
+    C-->>Dev: Report with proof: files changed, build result, what was not checked
+    Dev->>Dev: Opens a pull request, a person reviews and merges
 ```
+
+**The 14 steps behind this picture** are in the Build Plan (§10.1). This diagram shows the ones a developer notices. Some steps are still 🔜 **Next**: the status line, the destructive-command ask, failing-test-first and the plan hand-over (see sections 5–7).
 
 ---
 
@@ -102,7 +125,8 @@ sequenceDiagram
 |---|---|---|---|
 | **Handbook** (`CLAUDE.md`) | What Phoenix is, how to build it, its **4 big traps**, the "never" and "ask first" lists, and the format of the end-of-task report | Automatically, at the start of **every** session | ✅ Built |
 | **5 area rules** | Extra rules for the API, the business/data layer, EF Core, database scripts and desktop screens | Only when Claude works in that folder, which keeps it focused and cheap | ✅ Built |
-| **Module notes** | How pricing, stock and orders really work, with worked £ examples | When a task touches that area | ✅ Built (3 of the 5 planned notes) |
+| **Module notes** | How pricing, stock and orders really work, with worked £ examples | When a task touches that area | ✅ Built (pricing, stock, orders) |
+| **CRM and purchasing notes** | The other two module notes the SOW promises, written the same way and checked by Ketan | When a task touches CRM or purchasing | 🔜 After 10 Dec (decision 47) |
 | **Pinned facts** | Every fact names `file › method` and the code version it was checked at | Always | ✅ Built |
 | **"Trust the code"** | If the code disagrees with a note, Claude follows the code and proposes a note fix | Always | ✅ Built |
 
@@ -119,17 +143,25 @@ sequenceDiagram
 | **pricing-copies** | Script | Finds every copy of the line-price calculation (19 copies in C#, plus 10 related SQL objects) in about 10 seconds, and flags a new or missing copy | ✅ Built (3 Dec), reviewed |
 | **sql-refs** | Script | Reads Phoenix's main SQL file (2.2 MB, in a format normal search can't read). It finds where a SQL object is defined and used, or prints its definition | ✅ Built (3 Dec) |
 | **kit-update** | Skill | Turns a correction ("the note is wrong here") into a small, evidenced kit change for Ketan's team to review. This is the team's shared memory | 🔜 Mon 7 Dec |
-| **error-fix** | Skill | From an error message: reproduce it, find the root cause, fix it on a branch, prove the fix | 🔜 Mon 7 Dec (a lean version, if the task evaluation needs it) |
+| **error-fix** | Skill | From an error message: reproduce it, find the root cause, fix it on a branch, prove the fix. It **never says "fixed" without showing the proof** (the failing test now passing) | 🔜 Mon 7 Dec (a lean version, if the task evaluation needs it) |
+| **co-change** | Script | Looks at the code history: which files usually change together, and whether a past fix reached one pricing copy but missed another. It feeds impact-analysis | 🔜 After 10 Dec |
 | **review** + **independent-reviewer** | Skill + agent | Reviews a pull request against the team's checklist | 🔜 8–10 Dec |
 | **compat-check** | Skill | Before a .NET or library upgrade, lists what would break in Phoenix, for Ketan to decide | 🔜 8–10 Dec |
-| **write-tests** | Skill | Writes and runs tests for a change | 🔜 After 10 Dec (needs Ketan's OK for a test project) |
+| **write-tests** | Skill | Writes the test **first** (it must fail), then the change, then runs the tests | 🔜 After 10 Dec (needs Ketan's OK for a test project) |
 | **logic-summary** | Skill | A plain-English summary of what a change does | 🔜 After 10 Dec |
-| **explain-logic** | Skill | Answers "how does X work?" by tracing screen → C# → SQL → table | 🔜 After 10 Dec |
+| **explain-logic** | Skill | Answers "how does X work?" by tracing screen → C# → SQL → table. **Answer first**, then how it works in 3 steps, where it is in the code, and how sure it is. Ends with "say *flag it* if this looks wrong" | 🔜 After 10 Dec |
 | **upgrade-script** | Skill | Drafts a SQL upgrade script as a file for the team to run (never runs it) | 🔜 After 10 Dec |
-| **feature-spec** | Skill (Samuel) | Turns an idea into a specification checked against the real code, then a Jira ticket | 🔜 14–18 Dec |
-| **status-check** | Skill (Samuel) | "Has PHX-123 been built?": compares the ticket with the code | 🔜 14–18 Dec |
+| **feature-spec** | Skill (Samuel) | Turns an idea into a specification checked against the real code, with **numbered acceptance criteria**, then a Jira ticket | 🔜 14–18 Dec |
+| **status-check** | Skill (Samuel) | "Has PHX-123 been built?": marks each acceptance criterion **built / partly built / not found**, with where in the code | 🔜 14–18 Dec |
+| **Guided tour** | Start page (Samuel) | A short tour of Phoenix: orders → pricing → stock, from checked notes, with questions to try | 🔜 14–18 Dec |
+| **flag it** | Part of explain-logic (Samuel) | When an answer looks wrong, Samuel says "flag it". Claude writes a ready-to-send correction with its evidence, and a developer turns it into a kit update | 🔜 14–18 Dec |
+| **team-digest** | Script | Who's doing what: open branches, pull requests and recent changes per area of Phoenix. It feeds Samuel's status check | 🔜 8–10 Dec |
+| **Plan hand-over** | Way of working | For long tasks, the approved plan is written into the draft pull request, then a **fresh** Claude session builds it. Long sessions get sloppy, and this keeps them sharp | 🔜 After 10 Dec |
+| **Picture mode** | Output option | impact-analysis and explain-logic can also draw a one-page diagram (screen → C# → SQL → table), each box pinned to its code | 💡 After handover |
 
 **Why only some skills come first:** we build what the measured task run (8–10 Dec) needs, and test it properly. The rest follow after it, so the numbers come from a kit that was tested properly rather than rushed (decision 38).
+
+**Good ideas borrowed, not installed (decision 42).** We studied a dozen popular open-source add-ons for Claude Code and rebuilt their best ideas inside the kit: prove a fix before calling it done, write the failing test first, hand a finished plan to a fresh session, specs with numbered acceptance criteria, answers that start with the answer, and a guided tour. We don't install the add-ons themselves: several update themselves from the internet without review, some send code to outside services, and a second set of guards would compete with ours.
 
 ---
 
@@ -140,7 +172,7 @@ The guards work in **four layers**. Each one catches what the one before might m
 | Layer | What it does, simply | Status |
 |---|---|---|
 | **1. Settings** | A list of actions that are **blocked**, need a person's **OK** (ask), or are **allowed** freely. "Bypass mode", which skips all prompts, is switched off | ✅ Built |
-| **2. Guard checks** | Small scripts that check **every** file read, edit and command *before* it happens | ✅ Built |
+| **2. Guard checks** | Small scripts that check **every** file read, edit and command *before* it happens | ✅ Built. 🔜 Before 7 Dec: a small launcher runs them on PowerShell 7 if present, otherwise on the built-in Windows PowerShell 5.1 (tested: all guard cases pass on both) |
 | **3. Kit-file check** | After every command, it checks that the kit's own files weren't changed in some unexpected way | ✅ Built |
 | **4. End-of-task check** | Makes sure Claude finishes with an honest report: files changed, commands run, build/test result, what wasn't checked | ✅ Built. 🔜 Before 7 Dec: it will also build the code when a C# file changed |
 
@@ -155,6 +187,7 @@ The guards work in **four layers**. Each one catches what the one before might m
 | Released SQL upgrade scripts | 🚫 Never edited. New scripts are drafted as files |
 | The kit's own files (`.claude/`, `eval/`) | 🚫 Claude can't change its own rules |
 | Commits, pushes, project files (`.csproj`), designer files | ✋ Ask a person first |
+| Commands that would throw away a developer's unsaved work (hard reset, clean, force-delete a branch, delete a folder) | ✋ 🔜 Before 7 Dec: on a feature branch Claude asks first and says what would be lost; on a protected branch they stay blocked |
 | Websites | ✅ Microsoft and DevExpress documentation is allowed. ✋ Other sites ask first |
 | Reading code, searching, building, testing on a feature branch | ✅ Free: no pop-ups for safe work |
 
@@ -173,6 +206,9 @@ The guards work in **four layers**. Each one catches what the one before might m
 - **Works on first open.** The guards run on the PowerShell that ships with every Windows PC. If the faster PowerShell 7 is missing, Claude **first offers to install it**: it explains why, shows the exact command, and installs it only if you agree. If you say no, it tells you it will continue with the built-in one.
 - **Missing tools are offered, not demanded.** If the .NET SDK is missing, Claude explains it needs it to prove the code compiles, shows the command, installs it once you approve, then builds.
 - **Never stuck.** If something on the PC stops the guards from running at all (for example, IT has disabled PowerShell), Claude says in plain words what's wrong, why it has paused, and how to fix it.
+- **You can see what's switched on.** At the start of each session the kit tells Claude which protections are live (which PowerShell, whether .NET is there, whether the branch is protected), and Claude mentions it when it matters.
+- **The principle (decision 41):** Claude does as much as it safely can by itself, and always says what it is doing and why. People decide scope, installs, anything destructive, merges and business rules.
+- **Samuel's cloud sessions:** they run on Linux, which has no built-in PowerShell. So before Track 2 we test a cloud setup that prepares PowerShell automatically, and Samuel gets the same safety checks without doing anything (🔜 before 14 Dec, decision 45). His GitHub account is read-only anyway, so he can't push code.
 - **Today:** PowerShell 7 must be installed first (✅ install guide written). Git is needed anyway to get the code.
 
 It works the same in **Claude Desktop's Code tab, the terminal and VS Code**, because all of them read the same `.claude/` folder.
@@ -212,6 +248,7 @@ It works the same in **Claude Desktop's Code tab, the terminal and VS Code**, be
 
 - **How Phoenix works = the repo.** The handbook, notes and findings live in the repo. When one developer's Claude learns something true, it becomes a reviewed kit update, and **every** developer's Claude knows it from then on. ✅ The knowledge is built. 🔜 `kit-update` 7 Dec.
 - **Who is doing what = Git and Jira.** A `team-digest` script gathers branches, open pull requests and recent changes per area (🔜 8–10 Dec). Samuel's **status check** uses it to give a plain-English progress summary (🔜 14–18 Dec).
+- **Samuel's corrections count too.** Samuel can't change the repo, so when an answer looks wrong he says "flag it": Claude writes a ready-to-send correction with its evidence, a developer turns it into a kit update, and everyone's next answer improves (🔜 14–18 Dec).
 - **No separate memory database:** one reviewed source of truth is safer than a store nobody checks.
 
 ---
@@ -227,6 +264,7 @@ It works the same in **Claude Desktop's Code tab, the terminal and VS Code**, be
 | 5 | **Keeps itself current** | Notes go stale silently | Scripts and CI flag drift as Phoenix changes | Pricing check built, staleness check next |
 | 6 | **Self-sufficient and transparent** | Setup is left to the user | Works on first open; offers missing tools with the exact command and your OK | 🔜 VM demo before 7 Dec |
 | 7 | **Owned by your team** | — | Lives in your repo, reviewed by Ketan, with no Exillar lock-in | The kit is in your repo |
+| 8 | **Best community ideas, none of the risk** | Popular add-ons auto-update from the internet or send code to outside services | We rebuilt their best ideas inside the kit (proof before "done", failing test first, answer first, numbered acceptance criteria) and installed none of them | Decision 42; every idea goes through the same review and tests |
 
 ---
 
@@ -250,7 +288,7 @@ It works the same in **Claude Desktop's Code tab, the terminal and VS Code**, be
   - `.claude/docs/install.md` is the install guide and the list of known limits;
   - `.claude/skills/impact-analysis/` holds the skill and its report template;
   - `.claude/agents/sql-tracer.md` is the agent;
-  - `.claude/scripts/` holds pricing-copies, sql-refs and a shared text decoder;
+  - `.claude/scripts/` holds pricing-copies, sql-refs and a shared text decoder (co-change, team-digest and check-stale are planned);
   - `.claude/hooks/` holds the guards, the kit-file check, the end-of-task check and their tests;
   - `.claude/settings.json` holds the permissions and the hook wiring.
 - **Guard layers:**
