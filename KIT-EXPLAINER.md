@@ -1,12 +1,12 @@
 # The Phoenix Claude Code kit: how it works
 
-*Living document, kept beside the kit so its features can be checked quickly from Git. Last updated: Fri 4 Dec 2026. This is the master copy: update it whenever the kit or the plan changes.*
+*Living document, kept beside the kit so its features can be checked quickly from Git. *
 
 **Labels:** ✅ **Built** = done and tested · 🔜 **Next** = in the plan, with a date · 💡 **Idea** = possible later, not promised.
 
 ---
 
-## 1. The two-minute version (say this first)
+## 1. The two-minute version 
 
 > Claude Code on its own is like a very capable developer on their first day. They're fast and clever, but they've never seen Phoenix, don't know its traps, and nothing stops them from making a risky change.
 >
