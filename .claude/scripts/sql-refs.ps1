@@ -16,7 +16,8 @@
 # the number of matching lines. -Name never prints the text of a SQL line.
 # -Definition: prints the definition of the object(s) with that name (each CREATE/ALTER of it), line-numbered, to
 # check parameter, return and column types. It reads ONLY PhoenixRepository/Assets/DB/1_DBObjects.sql, never the
-# seed, log or data scripts. Same object boundaries; at most 300 lines per object (the rest is counted, not printed).
+# seed, log or data scripts. Same object boundaries; at most 300 lines per object and 600 lines in total (the rest is
+# counted, not printed; past 600 the output ends with "narrow the name").
 # Give -Name or -Definition, not both.
 # Exit: 0 (also when nothing is found); 2 for a bad name or if the script could not run.
 param([string]$Name = '', [string]$Definition = '')
@@ -25,13 +26,14 @@ $ErrorActionPreference = 'Stop'
 $DbDir = 'PhoenixRepository/Assets/DB/'
 $ObjectsFile = 'PhoenixRepository/Assets/DB/1_DBObjects.sql'
 $MaxLines = 300
+$MaxTotal = 600
 $SqlObj = [regex]'(?i)^\s*(CREATE|ALTER)\s+(?:OR\s+ALTER\s+)?(?:UNIQUE\s+)?(?:(?:NON)?CLUSTERED\s+)?(PROC|PROCEDURE|FUNCTION|TRIGGER|VIEW|TABLE|TYPE|INDEX)\s+([^\s(]+)'
 
 try {
     if ($Name -and $Definition) { throw 'give -Name or -Definition, not both' }
     $mode = if ($Definition) { 'Definition' } else { 'Name' }
     if ($Definition) { $Name = $Definition }
-    if ($Name -cnotmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { throw "give -$mode one SQL identifier: letters, digits and _ only" }
+    if ($Name -cnotmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}\z') { throw "give -$mode one SQL identifier: letters, digits and _ only" }
     . (Join-Path $PSScriptRoot 'lib/text.ps1')
     $top = & git rev-parse --show-toplevel 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'not in a git repository' }
@@ -47,7 +49,7 @@ try {
         $n = 0
         if (@((@($files) -join "`n") -split "`0") -ccontains $ObjectsFile -and (Test-Openable $ObjectsFile)) {
             $lines = (Read-Text $ObjectsFile) -split '\r?\n'
-            $in = $false; $shown = 0; $more = 0
+            $in = $false; $shown = 0; $more = 0; $total = 0; $cut = 0
             $end = { if ($in -and $more) { $out.Add("  … $more more lines not shown") } }
             for ($i = 0; $i -lt $lines.Count; $i++) {
                 $t = $lines[$i]
@@ -61,11 +63,13 @@ try {
                     }
                 }
                 if (-not $in) { continue }
-                if ($shown -lt $MaxLines) { $out.Add(('{0,6}  {1}' -f ($i + 1), $t)); $shown++ } else { $more++ }
+                if ($total -ge $MaxTotal) { $cut++ }
+                elseif ($shown -lt $MaxLines) { $out.Add(('{0,6}  {1}' -f ($i + 1), $t)); $shown++; $total++ } else { $more++ }
             }
             & $end
+            if ($cut) { $out.Add("  … stopped at $MaxTotal lines in total; $cut more lines of $Name not shown. Narrow the name (one object per call), or read the file at the --- lines above.") }
         }
-        [Console]::Out.WriteLine("sql-refs -Definition $Name @ $commit  objects $n ($ObjectsFile only; at most $MaxLines lines each)")
+        [Console]::Out.WriteLine("sql-refs -Definition $Name @ $commit  objects $n ($ObjectsFile only; at most $MaxLines lines each, $MaxTotal in total)")
         $out | ForEach-Object { [Console]::Out.WriteLine($_) }
         exit 0
     }

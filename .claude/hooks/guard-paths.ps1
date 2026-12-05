@@ -1,16 +1,16 @@
-#requires -Version 7.0
 # PreToolUse guard for Claude's file tools (Read, Grep, Edit, Write, MultiEdit, NotebookEdit).
 # Reads the hook JSON from stdin. Exit 0 = no objection (the permission rules still apply).
 # Exit 2 = blocked; the stderr line is shown to Claude.
 # Fail closed: any unexpected error exits 2. Never prints file contents, values or full paths.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   config                 65    a config or secret file, by name or by a Grep glob
-#   eval-answers           94    evaluation answer keys and hidden tests
-#   kit-files              101   an edit inside .claude/ or eval/
-#   released-script        105   an edit to an existing script in PhoenixRepository/Assets/DB/
-#   ef-generated           109   an edit to a generated EF Core file
-#   protected-branch       117  any edit while on a protected branch or a detached HEAD
+#   config                 76    a config or secret file, by name or by a Grep glob
+#   eval-answers           105    evaluation answer keys and hidden tests
+#   kit-files              112   an edit inside .claude/ or eval/
+#   git-dir                116   an edit inside .git/ (config and hooks make git run programs)
+#   released-script        120   an edit to an existing script in PhoenixRepository/Assets/DB/
+#   ef-generated           124   an edit to a generated EF Core file
+#   protected-branch       132  any edit while on a protected branch or a detached HEAD
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -26,16 +26,27 @@ $ProtectedBranch = '^(main|development|qa|staging|staging/.+|production|producti
 $SecretName      = '^(appsettings.*\.json|app\.config)$|\.(pubxml|pubxml\.user|pfx|publishsettings)$'
 $WriteTools      = @('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
 
-# Hook input with System.Text.Json (loads about 150 ms faster than ConvertFrom-Json). Only string fields are read.
+# Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
+# non-ASCII name such as a cafe-with-accent .sql would not match). On PowerShell 7 it is parsed with System.Text.Json (about 150 ms faster than
+# ConvertFrom-Json); on 5.1 with ConvertFrom-Json. Only string fields are read.
 function Read-HookInput {
-    $r = [System.Text.Json.JsonDocument]::Parse([Console]::In.ReadToEnd()).RootElement
-    function Get-Text($El, [string[]]$Path) {
-        foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
-        if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
+    $raw = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false)).ReadToEnd()
+    $in = [ordered]@{}
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
+        function Get-Text($El, [string[]]$Path) {
+            foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
+            if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
+        }
+        foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
+        return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
+                                  tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
     }
-    $in = [ordered]@{}; foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
-    return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
-                              tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
+    $r = $raw | ConvertFrom-Json
+    function Get-Str($v) { if ($v -is [string]) { return $v }; return $null }
+    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
+    return [pscustomobject]@{ tool_name = (Get-Str $r.tool_name); cwd = (Get-Str $r.cwd); session_id = (Get-Str $r.session_id)
+                              tool_use_id = (Get-Str $r.tool_use_id); tool_input = [pscustomobject]$in }
 }
 
 try {
@@ -102,6 +113,10 @@ try {
         if ($rel -match '(?i)^(\.claude|eval)(/|$)') {
             Stop-Call 'kit-files' '.claude/ and eval/ change only through a reviewed pull request. Put the proposed change in your reply.'
         }
+        # RULE git-dir
+        if ($rel -match '(?i)(^|/)\.git(/|$)') {
+            Stop-Call 'git-dir' 'files inside .git/ (config, hooks) make git run programs, so Claude does not edit them. Say what should change; the developer does it.'
+        }
         # RULE released-script
         if ($rel -match '(?i)^PhoenixRepository/Assets/DB/' -and (Test-Path -LiteralPath $full -PathType Leaf)) {
             Stop-Call 'released-script' 'released scripts are never edited. Draft a new script in your reply for the developer.'
@@ -116,8 +131,8 @@ try {
 
         # RULE protected-branch
         if (-not $branchChecked) {
-            $branch = & git -C $projFull symbolic-ref --short -q HEAD 2>$null
-            $code = $LASTEXITCODE
+            $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # 5.1: git's stderr would otherwise stop the script
+            try { $branch = & git -C $projFull symbolic-ref --short -q HEAD 2>$null; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
             if ($code -eq 1) { $branch = '' }              # detached HEAD: treated as protected
             elseif ($code -ne 0) { throw 'git failed' }
             $onProtected = ($branch -eq '') -or ([string]$branch -match "(?i)$ProtectedBranch")
@@ -130,6 +145,6 @@ try {
     exit 0
 }
 catch {
-    [Console]::Error.WriteLine('[kit] guard-error: the path guard could not check this call, so it is blocked. See .claude/docs/install.md (PowerShell 7 and git are required).')
+    [Console]::Error.WriteLine('[kit] guard-error: the path guard could not check this call, so it is blocked (the kit blocks when it is unsure). Next: tell the user; check that git is on PATH, and see .claude/docs/install.md (Requirements). Do not retry or work around it.')
     exit 2
 }

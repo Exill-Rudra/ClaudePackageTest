@@ -1,4 +1,3 @@
-#requires -Version 7.0
 # PreToolUse guard for shell commands (Bash, PowerShell).
 # Reads the hook JSON from stdin. Exit 0 = no objection (the permission rules still apply).
 # Exit 2 = blocked; the stderr line is shown to Claude.
@@ -7,17 +6,19 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database               425  a database tool, also behind a wrapper
-#   packages               429  adding, removing or updating a package
-#   config (names)         433  a config file named in the command
-#   config (reads)         437  a reader given a wildcard or a file list that could include a config file
-#   config (searches)      439  a search over a folder or the whole repo
-#   push-force/-protected  442  force pushes; pushes to protected branches
-#   git-config             469  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager              473  git grep -O (runs another program)
-#   git-indirect           477  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files              481  a shell write into .claude/ or eval/
-#   protected-branch       485  a write or commit while on a protected branch or a detached HEAD
+#   database               453  a database tool, also behind a wrapper
+#   packages               457  adding, removing or updating a package
+#   config (names)         461  a config file named in the command
+#   config (reads)         465  a reader given a wildcard or a file list that could include a config file
+#   config (searches)      467  a search over a folder or the whole repo
+#   push-force/-protected  470  force pushes; pushes to protected branches
+#   git-config             497  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager              501  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           505  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files              509  a shell write into .claude/ or eval/
+#   protected-branch       513  a write or commit while on a protected branch or a detached HEAD
+#   run-option             517  an option that runs a program or writes a file (git --output/--ext-diff/--textconv/-c program
+#                                settings, rg --pre, iconv -o, dotnet -p:Pre/PostBuildEvent)
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -64,7 +65,21 @@ $GitConfigSet = "(?i)$GitWord$GitGlobal\s+config\b[^;&|\n]*?(?:^|[\s""'])(?:$Git
                 "|(?:^|[\s;&|(""'])(?:-c\s*|--config-env[=\s]\s*)[""']?(?:$GitConfigKey)" +
                 '|\bGIT_CONFIG_(?:PARAMETERS|COUNT|KEY_\d+|GLOBAL|SYSTEM)\b'
 $GitConfigFile = '(?i)(?<![\w-])\.git[/\\]config\b|\.gitconfig\b|(?<![\w-])\.config[/\\]git[/\\]'
-$GitGrepPager  = "(?i)$GitWord$GitGlobal\s+grep\b[^;&|\n]*\s(?-i:-O|--open-files-in-pager)"
+# git grep -O<cmd> / --open-files-in-pager=<cmd> runs <cmd>: -O alone, glued to its value, inside a short-flag cluster
+# (-nO<cmd>, -iO<cmd>), quoted, or as any abbreviation git accepts (--open-files, --op).
+$GitGrepPager  = "(?i)$GitWord$GitGlobal\s+grep\b[^;&|\n]*\s[""']?(?:(?-i:-[A-Za-z0-9]*O)|--op[\w-]*)"
+# Options that make an allowed command run another program or write a file (R9 audit). Git: --output, --ext-diff,
+# --textconv, --exec-path=, a -c/--config-env or "git config" setting that names a program, or an environment
+# variable git runs (an editor, pager, diff or ssh program). Others: rg --pre, iconv -o, dotnet -p:Pre/PostBuildEvent.
+$GitRunKey = 'core\.(?:fsmonitor|pager|editor|sshcommand|hookspath|askpass|gitproxy|alternaterefscommand)|pager\.|diff\.external|diff\.[^\s=]+\.(?:textconv|command)|merge\.[^\s=]+\.driver|filter\.|sequence\.editor|gpg\.(?:[^\s=]+\.)?program|credential\.|uploadpack\.|receive\.procreceiverefs|interactive\.difffilter|remote\.[^\s=]+\.(?:uploadpack|receivepack|vcs)'
+$RunOption = "(?i)$GitWord[^;&|\n]*?\s[""']?(?:--output(?![\w-])|--ext-diff(?![\w-])|--textconv(?![\w-])|--exec-path=)" +
+             "|$GitWord$GitGlobal\s+config\b[^;&|\n]*?(?:^|[\s""'])(?:$GitRunKey)" +
+             "|(?:^|[\s;&|(""'])(?:-c\s*|--config-env[=\s]\s*)[""']?(?:$GitRunKey)" +
+             '|(?<![\w$])(?:\$env:)?(?:GIT_EXTERNAL_DIFF|GIT_PAGER|GIT_EDITOR|GIT_SEQUENCE_EDITOR|GIT_SSH_COMMAND|GIT_SSH|GIT_ASKPASS|SSH_ASKPASS|GIT_EXEC_PATH|GIT_TEMPLATE_DIR|GIT_PROXY_COMMAND)\b' +
+             '|(?<![\w$])(?:\$env:)?(?:PAGER|EDITOR|VISUAL)\s*=' +
+             '|(?<![\w.-])rg(?:\.exe)?[""'']?\s[^;&|\n]*?(?<![\w-])--pre(?:-glob)?(?![\w-])' +
+             '|(?<![\w.-])iconv(?:\.exe)?[""'']?\s[^;&|\n]*?\s(?:(?-i:-[cs]*o)|--o[\w-]*)' +
+             '|(?<![\w.-])dotnet(?:\.exe)?[""'']?\s[^;&|\n]*?[\s/-](?:p|property):[^\s;&|]*?\b(?:Pre|Post)BuildEvent\b' 
 # A git subcommand that is not a plain word: git $x, git "pu"sh, git pu\sh, git `cmd`.
 $GitIndirect   = "(?i)$GitWord$GitGlobal" + '\s+(?:["''\\]|[^\s;&|]*[`$%])'
 # A shell alias or function whose body pushes.
@@ -198,7 +213,7 @@ function Get-PatternSpans([string]$s) {
             foreach ($p in $pats) {
                 if (-not (Test-Literal $p.Value)) { continue }
                 $plain = Get-Plain $p.Value
-                if ($plain -and (Test-Path -LiteralPath $plain)) { continue }                   # it names a real file: keep it
+                if ($plain -and $plain.IndexOfAny([IO.Path]::GetInvalidPathChars()) -lt 0 -and (Test-Path -LiteralPath $plain)) { continue }                   # it names a real file: keep it
                 $spans += [pscustomobject]@{ Index = $p.Index; Length = $p.Value.Length }
             }
             break                                                                                # one search per segment
@@ -383,16 +398,27 @@ function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
     return $false
 }
 
-# Hook input with System.Text.Json (loads about 150 ms faster than ConvertFrom-Json). Only string fields are read.
+# Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
+# non-ASCII name such as a cafe-with-accent .sql would not match). On PowerShell 7 it is parsed with System.Text.Json (about 150 ms faster than
+# ConvertFrom-Json); on 5.1 with ConvertFrom-Json. Only string fields are read.
 function Read-HookInput {
-    $r = [System.Text.Json.JsonDocument]::Parse([Console]::In.ReadToEnd()).RootElement
-    function Get-Text($El, [string[]]$Path) {
-        foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
-        if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
+    $raw = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false)).ReadToEnd()
+    $in = [ordered]@{}
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
+        function Get-Text($El, [string[]]$Path) {
+            foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
+            if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
+        }
+        foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
+        return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
+                                  tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
     }
-    $in = [ordered]@{}; foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
-    return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
-                              tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
+    $r = $raw | ConvertFrom-Json
+    function Get-Str($v) { if ($v -is [string]) { return $v }; return $null }
+    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
+    return [pscustomobject]@{ tool_name = (Get-Str $r.tool_name); cwd = (Get-Str $r.cwd); session_id = (Get-Str $r.session_id)
+                              tool_use_id = (Get-Str $r.tool_use_id); tool_input = [pscustomobject]$in }
 }
 
 try {
@@ -407,8 +433,10 @@ try {
     $script:branchState = $null
     function Test-ProtectedBranch {
         if ($null -eq $script:branchState) {
+            $ErrorActionPreference = 'Continue'          # 5.1: git's stderr would otherwise stop the script (local to this function)
             $b = & git -C $proj symbolic-ref --short -q HEAD 2>$null
             $code = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
             if ($code -eq 1) { $b = '' }                   # detached HEAD: treated as protected
             elseif ($code -ne 0) { throw 'git failed' }
             $script:branchState = ($b -eq '') -or ([string]$b -match "(?i)$ProtectedBranch")
@@ -472,7 +500,7 @@ try {
     }
     # RULE git-pager
     if ($cmd -match $GitGrepPager -or $flat -match $GitGrepPager) {
-        Stop-Call 'git-pager' 'git grep -O runs another program. Search without it (git grep -n ... -- ''*.cs'').'
+        Stop-Call 'git-pager' 'git grep -O (also -nO..., --open-files-in-pager, --op...) runs another program, so it is blocked. Search without it: git grep -n ... -- ''*.cs''.'
     }
     # RULE git-indirect
     if ($scan -match $GitIndirect -or ($scan -match $ShellAliasDef -and $flatAll -match '(?i)\bpush\b')) {
@@ -486,9 +514,13 @@ try {
     if (($writes -or $cmd -match $CommitLike) -and (Test-ProtectedBranch)) {
         Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
     }
+    # RULE run-option
+    if ($scan -match $RunOption -or $flat -match $RunOption -or $flatAll -match $RunOption) {
+        Stop-Call 'run-option' 'this option makes the command run another program or write a file, which the allow list does not expect, so it is blocked. Run the command without it (print to the screen instead of --output/-o; no --pre, --ext-diff, --textconv, pager, editor or -c program settings). If the developer needs it, they run it themselves.'
+    }
     exit 0
 }
 catch {
-    [Console]::Error.WriteLine('[kit] guard-error: the command guard could not check this call, so it is blocked. See .claude/docs/install.md (PowerShell 7 and git are required).')
+    [Console]::Error.WriteLine('[kit] guard-error: the command guard could not check this call, so it is blocked (the kit blocks when it is unsure). Next: tell the user; check that git is on PATH, and see .claude/docs/install.md (Requirements). Do not retry or work around it.')
     exit 2
 }

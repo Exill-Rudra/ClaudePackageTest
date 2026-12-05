@@ -44,7 +44,8 @@ pricing" and why, but still note any touched symbol that the script lists.
   and any rounding or conversion. Copy its rows into the SQL, Tables and History sections.
 - Otherwise (or to check one fact): `1_DBObjects.sql` is UTF-16, so `git grep` can't see it. Run, one name per
   command, never a loop or a chain: `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name <identifier>`
-  It asks for permission each time. If it is refused, say so under "what was not checked".
+  It runs without a permission prompt (the kit allows `-Name *` and `-Definition *`). If it fails, say so under
+  "what was not checked".
 - Reading a definition to check parameter, return and column types is expected (`sql-refs.ps1 -Definition
   <identifier>` prints one object from `1_DBObjects.sql`); report the types and any
   narrowing (e.g. a `numeric(5,2)` value through `RETURNS decimal`, which is `decimal(18,0)`).

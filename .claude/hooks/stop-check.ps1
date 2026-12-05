@@ -1,16 +1,19 @@
-#requires -Version 7.0
 # Stop check: when Claude is about to finish, are .claude/ or eval/ different from the last commit (HEAD)?
 # If so, block the stop ONCE and tell Claude to list each file and its undo for the user. A reporting aid, not a safety
-# gate. An error inside the script blocks once (stop-check-error); if pwsh is missing or can't start, the settings give
+# gate. An error inside the script blocks once (stop-check-error); if PowerShell is missing or can't start, the settings give
 # this hook no "onFailure", so Claude simply stops (fail open). No session_id: always allowed (nowhere to keep state).
 #   - stop_hook_active (Claude is already continuing because of a stop hook): always allowed, so it can't loop.
 #   - Counts staged, unstaged and untracked files; ignored files, and .claude/settings.local.json by name, are left out.
 #   - Blocks again only when the list changes: the last list reported is kept as a hash in the temp folder, named by
 #     session (claude-kit-check/<session>/stop-check.txt), outside the repo. Never file contents.
 #   - One git process per stop (~120 ms on /mnt/c), plus PowerShell's start-up.
+#   - .NET SDK missing (decision 40): if C# or project files differ from HEAD and no dotnet is found on PATH, block once
+#     per list and tell Claude to explain why a build can't prove the change compiles and to offer the .NET 10 SDK
+#     (winget on Windows; only after the user approves), then build. One more git process, only when dotnet is missing.
 #
 # Rule ([kit] tag)        line  what it reports
-#   stop-check             100   .claude/ or eval/ differ from HEAD; lists each file with its undo. Never reverts.
+#   stop-check             133   .claude/ or eval/ differ from HEAD; lists each file with its undo. Never reverts.
+#   dotnet-missing         149   C# or project files changed and no .NET SDK (dotnet) on PATH; offer the install.
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 
 $ErrorActionPreference = 'Stop'
@@ -28,19 +31,28 @@ function Find-RepoTop([string]$Start) {
     throw 'not in a git repository'
 }
 
-# Hook input with System.Text.Json (loads faster than ConvertFrom-Json). Text fields, and stop_hook_active as a boolean.
+# Hook input, read as UTF-8 on every version. PowerShell 7: System.Text.Json (loads faster than ConvertFrom-Json);
+# Windows PowerShell 5.1: ConvertFrom-Json. Text fields, and stop_hook_active as a boolean.
 function Read-HookInput {
-    $r = [System.Text.Json.JsonDocument]::Parse([Console]::In.ReadToEnd()).RootElement
-    function Get-Field($Name) {
-        $v = [System.Text.Json.JsonElement]::new()
-        if ($r.ValueKind -ne 'Object' -or -not $r.TryGetProperty($Name, [ref]$v)) { return $null }
-        switch ($v.ValueKind) { 'String' { return $v.GetString() } 'True' { return $true } 'False' { return $false } default { return $null } }
+    $raw = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false)).ReadToEnd()
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
+        function Get-Field($Name) {
+            $v = [System.Text.Json.JsonElement]::new()
+            if ($r.ValueKind -ne 'Object' -or -not $r.TryGetProperty($Name, [ref]$v)) { return $null }
+            switch ($v.ValueKind) { 'String' { return $v.GetString() } 'True' { return $true } 'False' { return $false } default { return $null } }
+        }
+        return [pscustomobject]@{ session_id = [string](Get-Field 'session_id'); cwd = [string](Get-Field 'cwd'); active = ((Get-Field 'stop_hook_active') -eq $true) }
     }
-    return [pscustomobject]@{ session_id = [string](Get-Field 'session_id'); cwd = [string](Get-Field 'cwd'); active = ((Get-Field 'stop_hook_active') -eq $true) }
+    $r = $raw | ConvertFrom-Json
+    $s = if ($r.session_id -is [string]) { $r.session_id } else { '' }
+    $c = if ($r.cwd -is [string]) { $r.cwd } else { '' }
+    return [pscustomobject]@{ session_id = $s; cwd = $c; active = ($r.stop_hook_active -is [bool] -and $r.stop_hook_active) }
 }
 
 # git status of the kit folders against HEAD: one entry per path, "XY path" (X = index vs HEAD, Y = work tree vs index).
 function Get-KitStatus([string]$Top) {
+    $ErrorActionPreference = 'Continue'              # 5.1: git's stderr would otherwise stop the script (local to this function)
     $out = & git --literal-pathspecs -C $Top status --porcelain=v1 -z --untracked-files=all --no-renames -- @KitDirs 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'git failed' }
     return @((@($out) -join "`n") -split "`0" | Where-Object { $_.Length -ge 4 -and $_.Substring(3) -ne $Skip })
@@ -68,10 +80,32 @@ function Format-Undo([string[]]$Entries) {
     return $lines
 }
 
-function Get-StatePath([string]$SessionId) {
+function Get-StatePath([string]$SessionId, [string]$Name = 'stop-check') {
     $sid = $SessionId -replace '[^\w-]', ''
     if (-not $sid) { throw 'no session id' }
-    return Join-Path ([IO.Path]::GetTempPath()) "claude-kit-check/$sid/stop-check.txt"
+    return Join-Path ([IO.Path]::GetTempPath()) "claude-kit-check/$sid/$Name.txt"
+}
+function Get-ListHash([string[]]$Entries) {
+    return ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Entries -join "`0"))) -replace '-', '')
+}
+# dotnet on PATH (or in Program Files\dotnet on Windows), found by looking at the folders: Get-Command costs ~1.7 s on 5.1.
+function Test-Dotnet {
+    $onWindows = ($env:OS -eq 'Windows_NT')
+    $file = if ($onWindows) { 'dotnet.exe' } else { 'dotnet' }
+    $dirs = @(([string]$env:PATH) -split [IO.Path]::PathSeparator)
+    if ($onWindows -and $env:ProgramFiles) { $dirs += (Join-Path $env:ProgramFiles 'dotnet') }
+    foreach ($d in $dirs) {
+        if (-not $d -or $d.IndexOfAny([IO.Path]::GetInvalidPathChars()) -ge 0) { continue }
+        if ([IO.File]::Exists([IO.Path]::Combine($d, $file))) { return $true }
+    }
+    return $false
+}
+# C# and project files that differ from HEAD (staged, unstaged or untracked).
+function Get-CodeStatus([string]$Top) {
+    $ErrorActionPreference = 'Continue'              # 5.1: git's stderr would otherwise stop the script (local to this function)
+    $out = & git -C $Top status --porcelain=v1 -z --untracked-files=all --no-renames -- '*.cs' '*.csproj' '*.sln' '*.props' '*.targets' 2>$null
+    if ($LASTEXITCODE -ne 0) { throw 'git failed' }
+    return @((@($out) -join "`n") -split "`0" | Where-Object { $_.Length -ge 4 })
 }
 
 $active = $false; $sid = ''
@@ -88,18 +122,38 @@ try {
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)     # git prints UTF-8 paths
 
     $entries = @(Get-KitStatus $top | Sort-Object -CaseSensitive)
+    $msg = @()
     if ($entries.Count -eq 0) {
         if ([IO.File]::Exists($state)) { [IO.File]::Delete($state) }  # clean again: a later change is new
-        exit 0
+    } else {
+        $hash = Get-ListHash $entries
+        if (-not ([IO.File]::Exists($state) -and [IO.File]::ReadAllText($state).Trim() -eq $hash)) {   # not reported yet
+            [void][IO.Directory]::CreateDirectory((Split-Path $state -Parent))
+            [IO.File]::WriteAllText($state, $hash)
+            # RULE stop-check
+            $msg += '[kit] stop-check: .claude/ or eval/ differ from the last commit. Before you finish, list these files for the user with the undo for each, and say which ones this task changed and why. Do not undo them yourself; the undo is for the user to run.'
+            $msg += Format-Undo $entries
+        }
     }
-    $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($entries -join "`0")))
-    if ([IO.File]::Exists($state) -and [IO.File]::ReadAllText($state).Trim() -eq $hash) { exit 0 }   # this list was already reported
-    [void][IO.Directory]::CreateDirectory((Split-Path $state -Parent))
-    [IO.File]::WriteAllText($state, $hash)
 
-    # RULE stop-check
-    $msg = @('[kit] stop-check: .claude/ or eval/ differ from the last commit. Before you finish, list these files for the user with the undo for each, and say which ones this task changed and why. Do not undo them yourself; the undo is for the user to run.')
-    $msg += Format-Undo $entries
+    if (-not (Test-Dotnet)) {
+        $dnState = Get-StatePath $sid 'dotnet-check'
+        $code = @(Get-CodeStatus $top | Sort-Object -CaseSensitive)
+        if ($code.Count -eq 0) {
+            if ([IO.File]::Exists($dnState)) { [IO.File]::Delete($dnState) }
+        } else {
+            $dnHash = Get-ListHash $code
+            if (-not ([IO.File]::Exists($dnState) -and [IO.File]::ReadAllText($dnState).Trim() -eq $dnHash)) {
+                [void][IO.Directory]::CreateDirectory((Split-Path $dnState -Parent))
+                [IO.File]::WriteAllText($dnState, $dnHash)
+                # RULE dotnet-missing
+                $how = if ($env:OS -eq 'Windows_NT') { 'offer to install it with exactly: winget install --id Microsoft.DotNet.SDK.10 -e --source winget .' }
+                       else { 'offer to install it with this system''s package manager (this is not Windows, so do not offer winget).' }
+                $msg += "[kit] dotnet-missing: $($code.Count) C# or project file(s) changed, but the .NET SDK (dotnet) was not found on this PC, so the change has not been proven to compile. Before you finish: tell the user that the .NET 10 SDK is needed to build and check this change, and $how Install it only after the user approves; then build (dotnet build) and report the result. If the user declines, say in your report that the change was not compiled."
+            }
+        }
+    }
+    if ($msg.Count -eq 0) { exit 0 }
     [Console]::Error.WriteLine(($msg -join "`n"))
     exit 2
 }

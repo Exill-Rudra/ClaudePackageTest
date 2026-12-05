@@ -65,6 +65,7 @@ GO
 CREATE PROCEDURE [dbo].[LongProc] as
 $((1..305 | ForEach-Object { '  select 1' }) -join "`n")
 GO
+$((@('CREATE', 'ALTER', 'ALTER') | ForEach-Object { "$_ PROCEDURE [dbo].[BigProc] as`n" + ((1..249 | ForEach-Object { '  select 2' }) -join "`n") + "`nGO" }) -join "`n")
 "@ 'utf16'
     Write-Fixture "$Db/3.2_DataSeed.sql" "CREATE VIEW [dbo].[vInv] as`n  select ID from Invoices -- $Needle`nGO`n"
     Write-Fixture "$Db/sub/Nested.sql" "CREATE VIEW [dbo].[vNested] as select ID from Invoices`nGO`n"
@@ -116,13 +117,16 @@ GO
     Add-Row 'definition: never read from seed or other files' ($d.Code -eq 0 -and $d.Out.Count -eq 1 -and $d.Out[0] -match 'objects 0 ' -and $d.Text -notmatch $Needle) $d.Text
     $d = Invoke-Script @('-Definition', 'LongProc')
     Add-Row 'definition: at most 300 lines, rest counted' (@($d.Out | Where-Object { $_ -match '^ +\d+  ' }).Count -eq 300 -and $d.Out[-1] -eq '  … 6 more lines not shown') "$($d.Out.Count) $($d.Out[-1])"
+    $d = Invoke-Script @('-Definition', 'BigProc')
+    $shown = @($d.Out | Where-Object { $_ -match '^ +\d+  ' }).Count
+    Add-Row 'definition: 600 lines in total, then "narrow the name"' ($d.Out[0] -match 'objects 3 ' -and $shown -eq 600 -and @($d.Out -like '--- *').Count -eq 3 -and $d.Out[-1] -match '^  … stopped at 600 lines in total; 150 more lines of BigProc not shown\. Narrow the name') "$shown $($d.Out[-1])"
     $d = Invoke-Script @('-Name', 'Invoices', '-Definition', 'Invoices')
     Add-Row 'both -Name and -Definition: exit 2' ($d.Code -eq 2 -and -not $d.Out) "exit$($d.Code)"
     $d = Invoke-Script @('-Definition', 'a;b')
     Add-Row 'definition, bad name: exit 2, no output' ($d.Code -eq 2 -and -not $d.Out) "exit$($d.Code)"
     Add-Row 'definition writes nothing' ((Get-Snapshot) -eq $before) 'files changed'
 
-    foreach ($bn in @('a;b', 'x y', 'a--b', 'dbo.Invoices', '1abc', "Inv`nx", ('a' * 129))) {
+    foreach ($bn in @('a;b', 'x y', 'a--b', 'dbo.Invoices', '1abc', "Inv`nx", "Invoices`n", ('a' * 129))) {
         $b = Invoke-Script @('-Name', $bn)
         Add-Row "bad name '$($bn.Substring(0, [Math]::Min(12, $bn.Length)) -replace "`n", '\n')': exit 2, no output" ($b.Code -eq 2 -and -not $b.Out -and $b.Err -match '^sql-refs: could not run') "exit$($b.Code)"
     }

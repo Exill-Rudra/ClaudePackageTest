@@ -2,16 +2,21 @@
 
 ## Requirements
 
-- **PowerShell 7 (`pwsh`) on the PATH of the shell that starts Claude Code.** The guard hooks are PowerShell 7 scripts. Check with `pwsh -v` (7.x).
-  - Windows: install PowerShell 7; the installer adds `pwsh` to PATH. Windows PowerShell 5.1 (`powershell.exe`) is not enough.
-  - WSL/Linux: if `pwsh` is installed as a snap, `/snap/bin` is often missing from PATH in zsh. Add it to PATH, or link it once: `sudo ln -s /snap/bin/pwsh /usr/local/bin/pwsh`.
-  - **If `pwsh` is missing, or a guard script crashes, Claude is blocked from reading files, editing files and running commands.** Every hook has `"onFailure": "block"`: a hook that can't start, or exits with any code other than 0 or 2, blocks the action. The guards' own errors say "guard-error". Fix PATH; do not remove the hooks.
+- **Windows: nothing to install.** The guard hooks run on Windows PowerShell 5.1 (`powershell.exe`), which is part of every Windows 10 and 11 PC. Each hook in `settings.json` is `"command": "powershell"` with `-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { & <project>/.claude/hooks/kit-run.ps1 <hook>; exit $LASTEXITCODE } catch { ...; exit 2 }"` in `"args"`: no shell, so Git Bash doesn't matter. The project folder comes from the `CLAUDE_PROJECT_DIR` variable Claude Code sets for hooks. `kit-run.ps1` runs the hook in the same PowerShell process, on 5.1 or 7 alike.
+  - Why `-Command` and not `-File`: Windows PowerShell 5.1 exits with code 0 when the `-File` script is missing, and Claude Code reads 0 as "no objection". With the `try`/`catch`, a missing launcher exits 2 and the action is blocked.
+  - `-ExecutionPolicy Bypass` is required: the Windows default refuses to run scripts ("running scripts is disabled on this system").
+  - **IT policy limit:** a Group Policy execution policy (MachinePolicy or UserPolicy) overrides `-ExecutionPolicy Bypass`. On such a PC every hook fails to start, so every action is blocked. IT must allow the kit's scripts; there is no workaround inside the kit.
+- **PowerShell 7 is optional on Windows.** The guards don't need it, and they keep running on 5.1 even when 7 is installed (handing over to 7 would cost a second PowerShell start, 0.6 to 1.0 s per call on the Windows VM). The kit's analysis scripts (`pricing-copies.ps1`, `sql-refs.ps1`) do need PowerShell 7: they are allowed as `pwsh -NoProfile -File ...`. At the start of a session without `pwsh`, Claude offers the install once (`winget install --id Microsoft.PowerShell -e --source winget`, only on a yes). If you say no, Claude records it in `%LOCALAPPDATA%\claude-kit\ps7-declined` (outside the repo) and doesn't ask again; delete that file to get the offer back.
+- **WSL and Linux: PowerShell 7 plus a one-time link**, so that `powershell` starts `pwsh`: `sudo ln -s "$(command -v pwsh)" /usr/local/bin/powershell`. Check with `powershell -v` (7.x). The launcher runs the hook in that same process: no second start, no loop. Cloud sessions get the same link from the environment's setup script. The PowerShell 7 offer is Windows-only.
+  - If `pwsh` is installed as a snap, `/snap/bin` is often missing from PATH in zsh: link `/snap/bin/pwsh` instead.
+- **If `powershell` can't start, or a guard fails, Claude is blocked from reading files, editing files and running commands.** Every guard hook has `"onFailure": "block"`: a hook that can't start, or exits with any code other than 0 or 2, blocks the action. The guards' own errors, and the launcher's (for example a missing hook script), say "guard-error". Fix the cause; do not remove the hooks.
 - `git` on PATH (the guards read the current branch).
-- **Git for Windows is recommended, not required.** On Windows, Claude Code runs hook commands in Git Bash if it is installed, otherwise in PowerShell. The kit's hooks don't depend on either: each hook starts `pwsh` directly (`"command": "pwsh"` with its arguments in `"args"`, no shell), and Claude Code fills in `${CLAUDE_PROJECT_DIR}` itself. To check on a Windows PC, run the first check (below) twice: with Git Bash installed, and with it removed from PATH.
+- **Session start:** a hook gives Claude one line, `Kit active: guards on PowerShell <version>; .NET SDK <found|not found>; branch <name> (protected: yes|no)`, which Claude mentions only when it matters. It never blocks a session and prints nothing if it fails.
+- **.NET 10 SDK for builds.** If C# or project files changed and `dotnet` is not found, the end-of-task check asks Claude to explain that a build is needed to prove the change compiles and to offer `winget install --id Microsoft.DotNet.SDK.10 -e --source winget` (Windows; only after you approve), then build.
 - **Trust the repo folder once.** On the first `claude` start in the clone, accept the workspace-trust prompt. Until a folder is trusted, Claude Code ignores the kit's allow list, so safe work asks every time. Blocks and asks still apply.
   - This also affects headless runs (`claude -p`) in a folder nobody has trusted, such as an evaluation snapshot: Claude Code logs "Ignoring … permissions.allow entries … this workspace has not been trusted".
 
-**First check on a new PC:** in the clone, start `claude` and ask it to run `git status`, then to read `PhoenixWin/Program.cs`. Both should work without a "guard-error". Then rename `pwsh` out of PATH for a moment and repeat: both must be blocked. On the Windows PC (2 Dec), also measure the hook time per Bash call (see Speed).
+**First check on a new PC:** in the clone, start `claude`. It should mention nothing unless it matters (on Windows without PowerShell 7 it first offers the install). Ask it to run `git status`, then to read `PhoenixWin/Program.cs`: both should work without a "guard-error". To prove the guards fail closed, rename `.claude/hooks/kit-run.ps1` for a moment and repeat: both must be blocked. Put it back afterwards.
 
 ## What the guards do
 
@@ -96,9 +101,9 @@ The messages never repeat the command, a file's contents or a value.
 - **Writes outside the repo.** In auto mode, auto mode's own reviewer may allow a write to a temporary folder without asking. The kit does not block this, because it can be normal work.
 - **Secrets inside source files.** Claude must read source files to work, so a secret written into a `.cs` file is visible to it. The fix is to rotate those secrets and move them out of source.
 - **A person can approve an "ask" prompt** without reading it.
-- **The end-of-task check is a reporting aid, not a safety gate.** It has no `onFailure`, so if `pwsh` can't start, Claude simply stops (the guards before each action already block everything in that case). An error inside the check stops Claude once; without a session id it always lets Claude stop. It can't check that the report is true or complete. `.claude/settings.local.json` is left out by name.
+- **The end-of-task check is a reporting aid, not a safety gate.** It has no `onFailure`, so if `powershell` can't start, Claude simply stops (the guards before each action already block everything in that case). An error inside the check stops Claude once; without a session id it always lets Claude stop. It can't check that the report is true or complete. `.claude/settings.local.json` is left out by name.
 - **The end-of-task check assumes the project folder is the repository root.** It checks `.claude/` and `eval/` at the top of the git work tree that holds the project folder. If Claude Code is opened in a subfolder of the repository, that subfolder's own `.claude/` is not checked.
-- **Generated EF Core files are protected by the path guard only, except `CompiledModel/`.** The guard spots them by their `<auto-generated>` header. Outside `Phoenix.EFCore*/CompiledModel/` they share folders with hand-written partial files, and a settings deny rule can't tell the two apart, so `settings.json` has a deny rule for `CompiledModel/` only. If `pwsh` is missing, the guard blocks every file tool anyway.
+- **Generated EF Core files are protected by the path guard only, except `CompiledModel/`.** The guard spots them by their `<auto-generated>` header. Outside `Phoenix.EFCore*/CompiledModel/` they share folders with hand-written partial files, and a settings deny rule can't tell the two apart, so `settings.json` has a deny rule for `CompiledModel/` only. If `powershell` can't start, the guard blocks every file tool anyway.
 
 **The real controls are outside Claude Code:**
 - **GitHub branch protection** with a required reviewer on `Development` and above, plus CODEOWNERS on `.claude/` and `eval/`. This is the real control for pushes: it holds whatever the command looks like.
@@ -121,13 +126,15 @@ Do not add broad allow rules for `Bash`, or for paths outside the repo, in your 
 
 ## Speed
 
-Each shell command starts PowerShell 7 three times: the guard and the "before" record in parallel, then the "after" check. Most of the cost is PowerShell's start-up (about 0.4 s each), not the checks.
+Each shell command starts PowerShell (5.1 on Windows, 7 on WSL and Linux) three times: the guard and the "before" record in parallel, then the "after" check. Most of the cost is PowerShell's start-up (about 0.4 s each), not the checks.
 
 The outcome check adds about 1 to 1.5 s to each shell command in WSL. Measured on the WSL test machine (30 Nov), hook time for one `git status`:
 - repo on the Linux file system: about 0.9 s before the outcome check was added, about 1.9 s after;
 - repo on `/mnt/c` (slow file access from WSL): about 1.5 s before, about 3.0 s after.
 
 The end-of-task check runs once each time Claude finishes, not per command: one PowerShell start and one `git status`. Measured on the WSL test machine (1 Dec), median of 10 runs: about 1.0 s with the repo on the Linux file system and about 1.5 s with the repo on `/mnt/c` (PowerShell's start-up alone is about 0.45 s; `git status` on `/mnt/c` about 0.25 s). The test run prints this figure for the test repo.
+
+Through the launcher (5 Dec, WSL test machine, median of 10, one guard call, repo on the Linux file system): `guard-commands` 840 ms before, 864 ms after on PowerShell 7; 889 ms on Windows PowerShell 5.1 (through WSL interop; 5.1's own start-up about 0.4 s). The launcher itself adds almost nothing: it uses .NET calls only, because loading a cmdlet module would cost 0.1 to 0.25 s per call. The session-start hook takes about 0.5 s once per session.
 
 Windows: measure the hook time per Bash call (and per stop) at the first check on the Windows PC (2 Dec). File tools (Read, Edit) run only `guard-paths.ps1` and are not slowed by the outcome check.
 
@@ -137,6 +144,7 @@ Each script starts with a table that maps each `[kit]` rule to the line of its `
 
 ```
 pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
+pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1 -Interp ps51   # WSL only: the same hooks on Windows PowerShell 5.1
 ```
 
 It prints pass/fail counts, and lists any failing case (`-ShowAll` lists every case). Add a case to `.claude/hooks/tests/cases.ps1` for each rule you change: one that must be blocked and one near miss that must run.

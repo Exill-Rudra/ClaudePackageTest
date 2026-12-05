@@ -1,4 +1,3 @@
-#requires -Version 7.0
 # Outcome check for shell commands (Bash, PowerShell): did THIS command change .claude/, eval/ or git's push settings?
 # Catches any wording (python -c, node -e, git diff --output, ...) because it compares the RESULT, not the text.
 #   pre  (PreToolUse):                     saves a fingerprint before the command runs.
@@ -9,9 +8,9 @@
 # Fail closed: if the "pre" step can't run, the command is blocked (exit 2).
 #
 # Rule ([kit] tag)        line  what it reports
-#   kit-files              201   the command changed a file under .claude/ or eval/ (tracked, untracked or ignored);
+#   kit-files              214   the command changed a file under .claude/ or eval/ (tracked, untracked or ignored);
 #                                lists each file with its undo (git checkout HEAD -- <path>, or delete if new). Never reverts.
-#   git-config             206  the command changed git aliases, includes or push settings
+#   git-config             219  the command changed git aliases, includes or push settings
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 param([Parameter(Mandatory)][ValidateSet('pre', 'post')][string]$Phase)
 
@@ -20,6 +19,7 @@ $KitDirs = @('.claude', 'eval')
 $CfgSections = @('alias', 'include', 'includeif', 'push', 'remote')   # git settings that can hide or redirect a push
 
 function Invoke-Git([string[]]$GitArgs) {
+    $ErrorActionPreference = 'Continue'              # 5.1: git's stderr would otherwise stop the script (local to this function)
     $out = & git --literal-pathspecs -c core.quotepath=off -C $script:top @GitArgs 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'git failed' }
     return @($out)
@@ -29,7 +29,7 @@ function Invoke-GitZ([string[]]$GitArgs) {
     $text = (Invoke-Git $GitArgs) -join "`n"
     return @($text -split "`0" | Where-Object { $_ -ne '' })
 }
-function Get-Hash([byte[]]$Bytes) { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes)) }
+function Get-Hash([byte[]]$Bytes) { return ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($Bytes)) -replace '-', '') }
 
 # The work tree that holds the project folder: the nearest folder with .git (a folder, or a file for a linked work tree).
 function Find-Repo([string]$Start) {
@@ -71,7 +71,7 @@ function Get-Fingerprint($Repo) {
         $dir = Join-Path $Repo.Top $k
         if (-not [IO.Directory]::Exists($dir)) { continue }
         foreach ($f in [IO.Directory]::EnumerateFiles($dir, '*', [IO.SearchOption]::AllDirectories)) {
-            $rel = [IO.Path]::GetRelativePath($Repo.Top, $f) -replace '\\', '/'
+            $rel = $f.Substring($Repo.Top.TrimEnd('\', '/').Length + 1) -replace '\\', '/'   # $f is under $Repo.Top (GetRelativePath is not in .NET Framework)
             $files[$rel] = Get-Hash ([IO.File]::ReadAllBytes($f))
         }
     }
@@ -108,7 +108,9 @@ function Get-StatusPaths([string[]]$Paths) {
 # Of these paths, the ones in the last commit (HEAD) and the ones in the index. No commit yet: none in HEAD.
 function Get-GitState([string[]]$Paths) {
     $inHead = @()
+    $ErrorActionPreference = 'Continue'              # 5.1: see Invoke-Git (local to this function)
     & git -C $script:top rev-parse -q --verify 'HEAD^{commit}' *> $null
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -eq 0) { $inHead = @(Invoke-GitZ (@('ls-tree', '-r', '-z', '--name-only', '--full-tree', 'HEAD', '--') + $Paths)) }
     $inIndex = @(Invoke-GitZ (@('ls-files', '-z', '--') + $Paths))
     return @{ Head = $inHead; Index = $inIndex }
@@ -145,16 +147,27 @@ function Get-StatePath($evt) {
     return @{ Dir = $dir; File = (Join-Path $dir "$tid.txt") }
 }
 
-# Hook input with System.Text.Json (loads about 150 ms faster than ConvertFrom-Json). Only string fields are read.
+# Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
+# non-ASCII name such as a cafe-with-accent .sql would not match). On PowerShell 7 it is parsed with System.Text.Json (about 150 ms faster than
+# ConvertFrom-Json); on 5.1 with ConvertFrom-Json. Only string fields are read.
 function Read-HookInput {
-    $r = [System.Text.Json.JsonDocument]::Parse([Console]::In.ReadToEnd()).RootElement
-    function Get-Text($El, [string[]]$Path) {
-        foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
-        if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
+    $raw = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false)).ReadToEnd()
+    $in = [ordered]@{}
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
+        function Get-Text($El, [string[]]$Path) {
+            foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
+            if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
+        }
+        foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
+        return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
+                                  tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
     }
-    $in = [ordered]@{}; foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
-    return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
-                              tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
+    $r = $raw | ConvertFrom-Json
+    function Get-Str($v) { if ($v -is [string]) { return $v }; return $null }
+    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
+    return [pscustomobject]@{ tool_name = (Get-Str $r.tool_name); cwd = (Get-Str $r.cwd); session_id = (Get-Str $r.session_id)
+                              tool_use_id = (Get-Str $r.tool_use_id); tool_input = [pscustomobject]$in }
 }
 
 $tag = 'guard-error'
@@ -212,7 +225,7 @@ try {
 }
 catch {
     if ($tag -eq 'guard-error') {
-        [Console]::Error.WriteLine('[kit] guard-error: the kit-file check could not run, so this command is blocked. See .claude/docs/install.md (PowerShell 7 and git are required).')
+        [Console]::Error.WriteLine('[kit] guard-error: the kit-file check could not run, so this command is blocked (the kit blocks when it is unsure). Next: tell the user; check that git is on PATH, and see .claude/docs/install.md (Requirements). Do not retry or work around it.')
     } else {
         [Console]::Error.WriteLine('[kit] kit-check-error: the kit-file check could not compare after your last command. Tell the developer; do not retry the command.')
     }

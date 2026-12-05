@@ -24,8 +24,9 @@ App.config, *.pubxml, *.pfx, *.publishsettings, NuGet.config) or `*.Designer.cs`
    `Phoenix.SAGEService`, `Phoneix.API/Controllers`).
 2. **Where a SQL name is defined and used** (one name per command):
    `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name <identifier>`
-   It prints `defines | alters | references`, the object type and `object › path:line`. Only rows in
-   `1_DBObjects.sql` matter here; ignore rows in other files.
+   It prints `defines | alters | references`, the object type and `object › path:line`. `-Name` also lists rows in
+   the seed and log scripts (`2_DBObjects.Log.SQL`, `3.*DataSeed*.sql`): ignore those rows; only rows in
+   `1_DBObjects.sql` matter here.
 3. **Read each definition on the chain** (it reads only `1_DBObjects.sql`, line-numbered, up to the next `GO`):
    `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <identifier>`
    Note: parameter types, `RETURNS` type, `DECLARE` types, and for each table the `CREATE TABLE` type of each column

@@ -108,23 +108,46 @@
       "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check)",
       "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name *)",
       "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition *)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline)",
       "WebFetch(domain:learn.microsoft.com)",
       "WebFetch(domain:docs.devexpress.com)"
     ]
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) session-start; exit $LASTEXITCODE } catch { exit 0 }"
+            ],
+            "timeout": 30,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Read|Grep|Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh",
+            "command": "powershell",
             "args": [
               "-NoProfile",
               "-NonInteractive",
-              "-File",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-paths.ps1"
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) guard-paths; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
             ],
             "timeout": 30,
             "onFailure": "block"
@@ -136,25 +159,28 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh",
+            "command": "powershell",
             "args": [
               "-NoProfile",
               "-NonInteractive",
-              "-File",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-commands.ps1"
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) guard-commands; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
             ],
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "pwsh",
+            "command": "powershell",
             "args": [
               "-NoProfile",
               "-NonInteractive",
-              "-File",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/kit-outcome.ps1",
-              "pre"
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) kit-outcome pre; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
             ],
             "timeout": 30,
             "onFailure": "block"
@@ -168,13 +194,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh",
+            "command": "powershell",
             "args": [
               "-NoProfile",
               "-NonInteractive",
-              "-File",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/kit-outcome.ps1",
-              "post"
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) kit-outcome post; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
             ],
             "timeout": 30,
             "onFailure": "block"
@@ -187,12 +214,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh",
+            "command": "powershell",
             "args": [
               "-NoProfile",
               "-NonInteractive",
-              "-File",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-check.ps1"
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) stop-check; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] stop-check-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so the end-of-task check did not run. Tell the user; see .claude/docs/install.md.'); exit 1 }"
             ],
             "timeout": 30
           }
@@ -205,13 +234,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh",
+            "command": "powershell",
             "args": [
               "-NoProfile",
               "-NonInteractive",
-              "-File",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/kit-outcome.ps1",
-              "post"
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) kit-outcome post; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
             ],
             "timeout": 30,
             "onFailure": "block"
