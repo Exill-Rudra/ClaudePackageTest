@@ -35,11 +35,11 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
    - **Asks you first:**
      - `git push` (until GitHub branch protection is on);
      - `dotnet run`;
-     - edits to `*.Designer.cs`, `*.resx`, `*.csproj` and `*.props`;
+     - edits to `*.Designer.cs`, `*.resx`, `*.csproj`, `*.props`, `*.targets` (such as `Directory.Build.targets`) and `Directory.Build.rsp`;
      - a web fetch outside `learn.microsoft.com` and `docs.devexpress.com`.
    - **Runs without asking:**
      - edits inside the repo;
-     - `dotnet build`, `dotnet test` and `dotnet list package`;
+     - `dotnet build`, `dotnet test` and `dotnet list package`. **`dotnet build` and `dotnet test` run project code by design**: build targets, source generators and the tests themselves. The kit does not try to filter their options (a `-p:` property, a logger). That is why edits to the files that define the build (`*.csproj`, `*.props`, `*.targets`, `Directory.Build.rsp`) ask you first;
      - read-only git;
      - `git switch -c` / `git checkout -b`, `git add`, and `git commit` on a feature branch;
      - `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `rg` and `iconv`.
@@ -49,6 +49,7 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
      - a wildcard: `head *.json`, `cat PhoenixWin/*`, `Get-Content *.config`;
      - a list the reader can't see: `xargs cat`, `find … -exec cat`, `cat $(…)`, `cat "$f"` in a loop, `Get-ChildItem | Get-Content`;
      - such a list is fine when it is limited to code: `find . -name '*.cs' -exec cat {} \;`, `git ls-files '*.cs' | xargs wc -l`;
+   - a Grep or Glob over a folder (not one file) that holds a config or secret file (tracked, untracked or git-ignored, such as a copy in `bin/`) and has no code-only filter. A filter is code-only when no config file could match it: a glob such as `*.cs`, or a type such as `cs`. `*`, `**`, `*.json` and `*.config` count as no filter. Any Grep or Glob into `eval/` is blocked. (Claude Code itself applies `Read` deny rules to Grep and Glob only on a best-effort basis, per its permissions page, so the kit checks this too. Glob is in the guard's matcher for this reason.);
    - a search that could print a config file, unless it is limited to code or excludes the config files:
      - which searches: `grep -r`, `rg`, `git grep`, `findstr /s`, `Select-String` over a recursive listing, a search fed by `find`/`xargs`, and a wildcard path such as `grep x PhoenixWin/*`;
      - how to limit it to code: `--include='*.cs'`, `rg -g '*.cs'`, `git grep … -- '*.cs'`;
@@ -59,10 +60,13 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
    - a push the guard can't read: `git $x`, a push target in a variable or `$(…)`, a wildcard refspec, or a shell alias or function that pushes;
    - git settings that can hide or redirect a push: aliases, includes, `push.default`, `remote.*.push`, `GIT_CONFIG_*` variables, and writes to `.git/config` or `.gitconfig`;
    - `git grep -O` (it runs another program);
+   - options that run a program or write a file: git `--output`, `--ext-diff`, `--textconv`, `-c` program settings, an editor or pager variable set in any form (`EDITOR=`, `$env:GIT_PAGER=`, `${PAGER:=…}`, `Set-Item Env:EDITOR`, `setx`), `rg --pre`, and `iconv -o`/`--output`;
    - a shell write into `.claude/` or `eval/` (`sed -i`, `>`, `tee`, `mv`, `rm`, `git diff --output=…`, `Set-Content` …);
    - edits to an existing released script or a generated EF Core file;
    - **any file edit, shell write or commit while the current branch is `main`, `Development`, `QA`, `Staging`, `Staging/…`, `Production` or `Production/…` (any case), or a detached HEAD.** Shell writes include `git reset --hard`, `git clean`, `git restore` and `git checkout -- <file>`. Branches that only start with those words, such as `staging-fix-x`, are not protected. The hook reads the branch with `git symbolic-ref --short -q HEAD` in the project folder.
-   - destructive git and file commands: asks on a feature branch, blocked on a protected branch. These are `git reset --hard`/`--merge`/`--keep`, `git clean -f`, `git checkout -- <paths>`/`.`/`-f`, `git restore` (working tree), `git stash drop`/`clear`, `git branch -D`, `git switch -f`/`--discard-changes`, `git worktree remove --force`, and recursive deletes (`rm -r`, `Remove-Item -Recurse`, `rmdir /s`). The question says what would be lost (uncommitted and untracked file counts; for `branch -D`, whether the branch is merged) and a safer option. It asks only in default, acceptEdits and plan mode; in any other mode or a headless run it blocks with the same message.
+   - every rule checks each part of a command on its own: after `;` `&` `|` `&&` `||` `)` `}` or a newline; inside `( )`, `$( )`, backticks, `{ }`, `sh -c '…'`, `bash -c "…"`, `pwsh -Command`/`-EncodedCommand`, `cmd /c`, `eval` or `Invoke-Expression`; and behind a wrapper (`VAR=x`, `env`, `xargs`, `nohup`, `time`, `command`, `builtin`, `exec`, `sudo`, `nice`, `timeout <n>`). Blocking wins over asking, and asking over allowing. Git options before the subcommand (`-C`, `-c`, `--git-dir <dir>`, `--work-tree`, `--namespace` …) can't hide it. Abbreviated options count as the full option (`--har`, `--forc`, `--disc`, `--rec`, `--out`);
+   - a command the guard can't split into its parts (an open quote or bracket, a heredoc with no end line, shells nested more than 3 deep) is treated like a destructive one: it asks on a feature branch in default, acceptEdits or plan mode, and is blocked otherwise;
+   - destructive git and file commands: asks on a feature branch, blocked on a protected branch. These are every `git reset` except `--soft`, `--mixed`, `-q`/`--quiet`, `--no-refresh`, a path reset or no option; `git clean` unless it is a dry run (`-n`); `git checkout -- <paths>`/`.`/`-f`, `git restore` (working tree), `git stash drop`/`clear`, `git branch -D`, `git switch -f`/`--discard-changes`, `git worktree remove --force`, and recursive deletes (`rm -r`, `Remove-Item -Recurse`, `rmdir /s`). The question says what would be lost (uncommitted and untracked file counts; for `branch -D`, whether the branch is merged) and a safer option. It asks only in default, acceptEdits and plan mode; in any other mode or a headless run it blocks with the same message.
    - Text that is not a command is ignored by the name, kit-path and redirect checks: a quoted commit message (`-m "…"`, or the `"$(cat <<'EOF' … EOF)"` form) and a search pattern. So `git grep -n appsettings -- '*.cs'` runs.
 3. **Outcome check after each shell command** (`.claude/hooks/kit-outcome.ps1`). The text guards can miss a differently worded write (`python -c`, `node -e`, a script file). So the kit also checks the result:
    - before each shell command it records a SHA-256 of every file under `.claude/` and `eval/` (untracked and ignored files too, such as `.claude/settings.local.json`) and of the git alias, include and push settings;

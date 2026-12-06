@@ -65,7 +65,9 @@
       "Edit(**/*.Designer.cs)",
       "Edit(**/*.resx)",
       "Edit(**/*.csproj)",
-      "Edit(**/*.props)"
+      "Edit(**/*.props)",
+      "Edit(**/*.targets)",
+      "Edit(**/Directory.Build.rsp)"
     ],
     "allow": [
       "Edit(./**)",
@@ -136,7 +138,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Read|Grep|Edit|Write|MultiEdit|NotebookEdit",
+        "matcher": "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",

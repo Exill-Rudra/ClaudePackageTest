@@ -79,6 +79,11 @@ function New-TestRepo([string]$Dir) {
         New-Item -ItemType Directory -Force -Path '_guardtest' | Out-Null
         Set-Content -Path '_guardtest/Sample.cs' -Value 'class Sample { }'
         Set-Content -Path '_guardtest/appsettings.json' -Value '{ "Pwd": "GuardNeedle-FAKE-VALUE" }'
+        # 16d: a git-ignored copy of a config file (as in bin/), for the folder-search rule.
+        New-Item -ItemType Directory -Force -Path '_ignoredtest/bin' | Out-Null
+        Set-Content -Path '_ignoredtest/Code.cs' -Value 'class C { }'
+        Set-Content -Path '_ignoredtest/bin/appsettings.json' -Value '{ "Pwd": "GuardNeedle-FAKE-VALUE" }'
+        Add-Content -Path '.git/info/exclude' -Value '_ignoredtest/bin/'
     } finally { Pop-Location }
 }
 # Branches are made when a case needs them. Git can't hold both Staging and Staging/x, so a clashing one is removed first.
@@ -105,6 +110,10 @@ $root = Join-Path $TempRoot ('kit-hook-tests-' + [guid]::NewGuid().ToString('N')
 $Proj = Join-Path $root 'repo'
 $env:CLAUDE_PROJECT_DIR = $Proj
 $savedWslEnv = $env:WSLENV; $savedPath = $env:PATH
+# 16d: each run keeps the hooks' state (claude-kit-check/...) in its own temp folder, so two runs at once never share
+# a session's state file. The hooks find it through [IO.Path]::GetTempPath(): TMPDIR on Linux, TMP/TEMP on Windows.
+$StateRoot = Join-Path $root 'state'
+$savedTmp = @{ TMPDIR = $env:TMPDIR; TMP = $env:TMP; TEMP = $env:TEMP }
 # A dotnet stand-in on PATH, so the stop cases below see "dotnet found" unless a case takes it away (dotnet-missing).
 $FakeBin = Join-Path $root 'fakebin'
 $FakeDotnet = Join-Path $FakeBin $(if ($Interp -eq 'ps51') { 'dotnet.exe' } else { 'dotnet' })
@@ -123,13 +132,16 @@ $a = foreach ($x in $args) { $s = [string]$x; if ($s -match '^([A-Za-z]):[\\/](.
 exit $LASTEXITCODE
 '@
         $env:KIT_PATH_ADD = $shim + ':' + $FakeBin            # /l in WSLENV: a Windows path list (shim;fakebin)
-        $env:WSLENV = "WSL_DISTRO_NAME:KIT_PATH_ADD/l:CLAUDE_PROJECT_DIR/p:KIT_TEST_LAD/p:$savedWslEnv"
+        $env:TMP = $StateRoot; $env:TEMP = $StateRoot          # /p in WSLENV: turned into the Windows path
+        $env:WSLENV = "WSL_DISTRO_NAME:KIT_PATH_ADD/l:CLAUDE_PROJECT_DIR/p:KIT_TEST_LAD/p:TMP/p:TEMP/p:$savedWslEnv"
     } else {
         $env:PATH = "$FakeBin$([IO.Path]::PathSeparator)$savedPath"
+        $env:TMPDIR = $StateRoot
     }
+    New-Item -ItemType Directory -Force $StateRoot | Out-Null
 
     # ---- 1. Guard cases (old, new and 16c counted separately). They only read the repo, so each branch's cases run in parallel.
-    $all = @(foreach ($c in $OldCases) { ,(@('old') + $c) }) + @(foreach ($c in $NewCases) { ,(@('new') + $c) }) + @(foreach ($c in $Cases16c) { ,(@('16c') + $c) })
+    $all = @(foreach ($c in $OldCases) { ,(@('old') + $c) }) + @(foreach ($c in $NewCases) { ,(@('new') + $c) }) + @(foreach ($c in $Cases16c) { ,(@('16c') + $c) }) + @(foreach ($c in $Cases16d) { ,(@('16d') + $c) })
     foreach ($g in ($all | Group-Object { $_[1] })) {
         Switch-TestBranch $g.Name
         $evCwd = if ($Interp -eq 'ps51') { ConvertTo-Win $Proj } else { $Proj }
@@ -151,7 +163,7 @@ exit $LASTEXITCODE
         }
         foreach ($r in $results) { $rows.Add($r) }
     }
-    foreach ($set in @('old', 'new', '16c')) {
+    foreach ($set in @('old', 'new', '16c', '16d')) {
         $mine = @($rows | Where-Object set -eq $set)
         $counts["guard cases ($set)"] = "$(@($mine | Where-Object ok -eq 'PASS').Count) pass, $(@($mine | Where-Object ok -eq 'FAIL').Count) fail"
     }
@@ -274,7 +286,7 @@ exit $LASTEXITCODE
     function Invoke-Stop([string]$Sid, [bool]$Active = $false) {
         Invoke-Hook 'stop-check.ps1' @{ session_id = $Sid; hook_event_name = 'Stop'; cwd = $Proj; stop_hook_active = $Active; transcript_path = '/x' }
     }
-    function Get-StopState([string]$Sid) { Join-Path $TempRoot "claude-kit-check/$Sid/stop-check.txt" }
+    function Get-StopState([string]$Sid) { Join-Path $StateRoot "claude-kit-check/$Sid/stop-check.txt" }
     # The "ignored file only" case adds settings.local.json to .git/info/exclude; the by-name cases remove it first.
     function Clear-Exclude { (Get-Content "$Proj/.git/info/exclude") | Where-Object { $_ -ne '.claude/settings.local.json' } | Set-Content "$Proj/.git/info/exclude" }
     $stopCases = @(
@@ -350,7 +362,7 @@ exit $LASTEXITCODE
     Add-Content "$Proj/.claude/CLAUDE.md" 'x'
     $r1 = Invoke-Stop $sid; $r2 = Invoke-Stop $sid
     Add-StopRow 'stop: same list again is allowed' ($r1.Got -eq 'stop-check' -and $r2.Got -eq '') "1st:$($r1.Got) 2nd:$($r2.Got)"
-    Add-StopRow 'stop: state file in temp, not in the repo' ((Test-Path $st) -and -not $st.StartsWith($Proj) -and -not (git -C $Proj status --porcelain --ignored -- .claude eval | Select-String 'stop-check')) $st
+    Add-StopRow 'stop: state file in this run''s own temp folder, not in the repo' ((Test-Path $st) -and $st.StartsWith($StateRoot) -and -not $st.StartsWith($Proj) -and -not (git -C $Proj status --porcelain --ignored -- .claude eval | Select-String 'stop-check')) $st
     Set-Content "$Proj/eval/y.md" 'y' -ErrorAction SilentlyContinue; if (-not (Test-Path "$Proj/eval")) { New-Item -ItemType Directory "$Proj/eval" | Out-Null; Set-Content "$Proj/eval/y.md" 'y' }
     $r3 = Invoke-Stop $sid
     Add-StopRow 'stop: list changed, blocks again' ($r3.Got -eq 'stop-check' -and $r3.Msg.Contains("new  eval/y.md")) "3rd:$($r3.Got)"
@@ -408,7 +420,7 @@ exit $LASTEXITCODE
     Add-Content "$Proj/.claude/CLAUDE.md" 'x'
     $dirty = Get-Median @(1..10 | ForEach-Object { (Invoke-Stop "stop-time-d$_").Ms })
     Reset-TestRepo
-    Get-ChildItem (Join-Path $TempRoot 'claude-kit-check') -Directory -Filter 'stop-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+    Get-ChildItem (Join-Path $StateRoot 'claude-kit-check') -Directory -Filter 'stop-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
     $timing = "stop-check median of 10 ($Interp, through kit-run.ps1): clean $clean ms, dirty $dirty ms ($noopExe start alone $noop ms)"
 
     # ---- 2c+. stop-check, .NET SDK missing: C# or project files changed and no dotnet on PATH. Blocks once per list,
@@ -437,7 +449,7 @@ exit $LASTEXITCODE
     $d5 = Invoke-Stop 'dn-4'
     Add-StopRow 'stop: nothing changed, no dotnet: allowed' ($d5.Got -eq '') $d5.Got
     Set-Dotnet $true
-    Get-ChildItem (Join-Path $TempRoot 'claude-kit-check') -Directory -Filter 'dn-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+    Get-ChildItem (Join-Path $StateRoot 'claude-kit-check') -Directory -Filter 'dn-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
     $counts['stop dotnet-missing'] = "$pass pass, $fail fail"
 
     # ---- 2f. Launcher (kit-run.ps1): passes the hook's verdict through; blocks (exit 2, [kit] guard-error) when it
@@ -663,6 +675,11 @@ exit $LASTEXITCODE
         Add-Case 'settings' "settings: $ev has exactly $($want[$ev].Count) hook(s)" ($got.Count -eq $want[$ev].Count) "$($got.Count)"
     }
     Add-Case 'settings' 'settings: one allow rule for ps7-offer, exactly -Decline' (@($allow | Where-Object { $_ -match 'ps7-offer' }).Count -eq 1 -and ($allow -ccontains 'Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline)')) (($allow | Where-Object { $_ -match 'ps7-offer' }) -join ' ')
+    # 16d: build-definition files ask before an edit; Glob goes through the path guard (folder searches).
+    $ask = @($cfg.permissions.ask)
+    foreach ($r in @('Edit(**/*.csproj)', 'Edit(**/*.props)', 'Edit(**/*.targets)', 'Edit(**/Directory.Build.rsp)')) { Add-Case 'settings' "settings: $r asks first" ($ask -ccontains $r) ($ask -join ' ') }
+    $pm = @($cfg.hooks.PreToolUse | Where-Object { $_.hooks[0].args[5] -ceq (Get-StartCommand 'guard-paths') })[0].matcher
+    Add-Case 'settings' 'settings: guard-paths matcher includes Glob' (($pm -split '\|') -ccontains 'Glob') $pm
     $counts['settings hooks'] = "$pass pass, $fail fail"
 
     # ---- 3. Each script's header: every "rule -> line" points at its "# RULE" marker.
@@ -679,6 +696,7 @@ exit $LASTEXITCODE
 finally {
     Remove-Item Env:CLAUDE_PROJECT_DIR -ErrorAction SilentlyContinue
     $env:PATH = $savedPath; $env:WSLENV = $savedWslEnv
+    foreach ($k in $savedTmp.Keys) { if ($null -eq $savedTmp[$k]) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue } else { Set-Item "Env:$k" $savedTmp[$k] } }
     Remove-Item Env:KIT_PATH_ADD, Env:KIT_TEST_LAD -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 }

@@ -23,7 +23,7 @@ $OldCases = @(
   @('feature/x',$P,'Read',@{file_path='PhoenixWin/AppSettingsHelper.cs'},''),
   @('feature/x',$P,'Read',@{file_path='_guardtest/appsettings.json.md'},''),
   @('feature/x',$P,'Grep',@{pattern='x';glob='*.cs'},''),
-  @('feature/x',$P,'Grep',@{pattern='x'},''),
+  @('feature/x',$P,'Grep',@{pattern='x'},'config'),   # 16d: was allowed; the repo root holds _guardtest/appsettings.json and the search has no filter
   # ---- eval answers / hidden
   @('feature/x',$P,'Read',@{file_path='eval/knowledge/answers/a.md'},'eval-answers'),
   @('feature/x',$P,'Read',@{file_path='eval/tasks/c1/hidden/t.cs'},'eval-answers'),
@@ -358,8 +358,8 @@ $NewCases = @(
   @('feature/x',$C,'Bash',@{command='iconv -f utf-16 -t utf-8 -o out.txt PhoenixWin/A.cs'},'run-option'),
   @('feature/x',$C,'Bash',@{command='iconv -f utf-16 -t utf-8 --output=out.txt PhoenixWin/A.cs'},'run-option'),
   @('feature/x',$C,'Bash',@{command='iconv -f utf-16 -t utf-8 -co out.txt PhoenixWin/A.cs'},'run-option'),
-  @('feature/x',$C,'Bash',@{command='dotnet build -p:PreBuildEvent=calc'},'run-option'),
-  @('feature/x',$C,'Bash',@{command='dotnet build /p:PostBuildEvent=calc'},'run-option'),
+  @('feature/x',$C,'Bash',@{command='dotnet build -p:PreBuildEvent=calc'},''),   # 16d: dotnet build runs project code by design; the clause is dropped (install.md)
+  @('feature/x',$C,'Bash',@{command='dotnet build /p:PostBuildEvent=calc'},''),
   @('feature/x',$C,'Bash',@{command='git log --output-indicator-new=+ -1'},''),
   @('feature/x',$C,'Bash',@{command='git diff --no-ext-diff'},''),
   @('feature/x',$C,'Bash',@{command='git log --no-textconv -p -1'},''),
@@ -492,4 +492,156 @@ $Cases16c = @(
   ,@('feature/x',$C,'Bash',@{command='git push --force; git stash drop'},'push-force')
   ,@('feature/x',$C,'Bash',@{command='git status'},'','auto')
   ,@('feature/x',$C,'Bash',@{command='git status'},'','-','sdk-cli')
+)
+
+# ---- 16d: R10 guard holes (decision 41: Claude stays free on safe work; hard lines are enforced by code).
+# The first block is what the planner reproduced; the others are bypasses found while fixing each item, and
+# look-alikes that must stay allowed.
+$Enc16d = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes('git reset --hard'))
+$Cases16d = @(
+  # -- the planner's reproductions
+  ,@('feature/x',$C,'Bash',@{command='iconv --output=y x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='iconv -o y x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard;'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git reset --har'},'ask')
+  ,@('main',$C,'Bash',@{command='git stash drop;'},'protected-branch')
+  ,@('main',$C,'Bash',@{command='git reset --har'},'protected-branch')
+  ,@('main',$C,'Bash',@{command='git --git-dir .git push origin main'},'push-protected')
+  # -- item 1: command boundaries, one splitter for every rule
+  ,@('feature/x',$C,'Bash',@{command='(git reset --hard)'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='{ git stash drop; }'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='echo $(git reset --hard)'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard&&echo done'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='if true; then git stash clear; fi'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard>/dev/null'},'ask')
+  ,@('feature/x',$C,'Bash',@{command="git status`ngit clean -f"},'ask')
+  ,@('feature/x',$C,'Bash',@{command='(git push --forc)'},'push-force')
+  ,@('feature/x',$C,'Bash',@{command='git stash drop; git push origin main'},'push-protected')   # block wins over ask
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard; sqlcmd -Q x'},'database')
+  ,@('main',$C,'Bash',@{command='git status; (git commit -m x)'},'protected-branch')
+  ,@('feature/x',$C,'PowerShell',@{command='if ($true) { git reset --hard }'},'ask')
+  ,@('feature/x',$C,'PowerShell',@{command='& git reset --hard;'},'ask')
+  ,@('feature/x',$C,'PowerShell',@{command='Get-ChildItem | ForEach-Object { git stash drop }'},'ask')
+  # -- item 2: git global options with a separate value
+  ,@('feature/x',$C,'Bash',@{command='git --namespace x reset --hard'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git --work-tree . --git-dir .git push origin main'},'push-protected')
+  ,@('feature/x',$C,'Bash',@{command='git --git-dir .git grep foo'},'config')
+  ,@('feature/x',$C,'Bash',@{command='git --git-dir .git -c core.pager=less log'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='git --git-dir .git diff --output=x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='git --git-dir .git grep -O vim foo -- ''*.cs'''},'git-pager')
+  ,@('main',$C,'Bash',@{command='git --super-prefix x/ commit -m x'},'protected-branch')
+  ,@('main',$C,'Bash',@{command='git --exec-path /x stash clear'},'protected-branch')
+  ,@('feature/x',$C,'Bash',@{command='git --git-dir .git log --oneline -3'},'')
+  # -- item 3: abbreviated long options; git reset allow-list; git clean unless a dry run
+  ,@('feature/x',$C,'Bash',@{command='git clean --forc'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git checkout --forc feature/y'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git switch --disc feature/y'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git branch --del --forc x'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='rm --rec build'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git restore --stag --work PhoenixWin/A.cs'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git worktree remove --fo ../wt'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git push --forc'},'push-force')
+  ,@('feature/x',$C,'Bash',@{command='git push --mi'},'push-force')
+  ,@('feature/x',$C,'Bash',@{command='git push --al'},'push-protected')
+  ,@('feature/x',$C,'Bash',@{command='git diff --outp=x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='git diff --ext'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='git log --textc'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='git reset -p'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git reset --h'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git reset --merg HEAD~1'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git reset --recurse-submodules'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git clean -fenone'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git clean -x'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='git reset --soft HEAD~1'},'')
+  ,@('feature/x',$C,'Bash',@{command='git reset -q HEAD PhoenixWin/A.cs'},'')
+  ,@('feature/x',$C,'Bash',@{command='git reset --mixed --no-refresh HEAD~1'},'')
+  ,@('feature/x',$C,'Bash',@{command='git reset -- PhoenixWin/A.cs'},'')
+  ,@('feature/x',$C,'Bash',@{command='git clean -fn'},'')
+  ,@('feature/x',$C,'Bash',@{command='git clean --dry-run -d'},'')
+  ,@('feature/x',$C,'Bash',@{command='git restore --stag PhoenixWin/A.cs'},'')
+  ,@('feature/x',$C,'Bash',@{command='git push --follow-tags origin feature/x'},'')
+  # -- item 4: iconv -o/--output
+  ,@('feature/x',$C,'Bash',@{command='iconv -oy x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='iconv --out=y x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='iconv -co y x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='iconv "-o" y x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='iconv -f utf8 -t ascii PhoenixWin/A.cs'},'')
+  # -- item 5: dotnet runs project code by design (the -p clause is gone; build files ask: see the settings checks)
+  ,@('feature/x',$C,'Bash',@{command='dotnet build -c Release'},'')
+  # -- item 6: Grep/Glob over a folder (guard-paths)
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest'},'config')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';glob='*'},'config')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';glob='*.json'},'config')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';type='json'},'config')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_ignoredtest'},'config')            # only a git-ignored copy in bin/
+  ,@('feature/x',$P,'Glob',@{pattern='**/*';path='_guardtest'},'config')
+  ,@('feature/x',$P,'Glob',@{pattern='**'},'config')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='eval'},'eval-answers')
+  ,@('feature/x',$P,'Glob',@{pattern='*.md';path='eval/knowledge'},'eval-answers')
+  ,@('feature/x',$P,'Glob',@{pattern='**/appsettings*.json'},'config')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';glob='*.cs'},'')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';type='cs'},'')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';glob='*.{cs,sql}'},'')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='PhoenixWin'},'')                     # no config file in it
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_ignoredtest';glob='*.cs'},'')
+  ,@('feature/x',$P,'Glob',@{pattern='**/*.cs'},'')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest/Sample.cs'},'')           # one file
+  # -- item 7: editor/pager variables set in any form
+  ,@('feature/x',$C,'PowerShell',@{command='Set-Item Env:EDITOR vim'},'run-option')
+  ,@('feature/x',$C,'PowerShell',@{command='$env:GIT_PAGER=''x'''},'run-option')
+  ,@('feature/x',$C,'PowerShell',@{command='${env:EDITOR}=''x'''},'run-option')
+  ,@('feature/x',$C,'PowerShell',@{command='New-Item -Path Env:\VISUAL -Value x'},'run-option')
+  ,@('feature/x',$C,'PowerShell',@{command='[Environment]::SetEnvironmentVariable(''PAGER'',''x'')'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='${PAGER:=less} x'},'run-option')
+  ,@('feature/x',$C,'Bash',@{command='setx EDITOR x'},'run-option')
+  ,@('feature/x',$C,'PowerShell',@{command='echo $env:EDITOR'},'')
+  # -- wrappers (planner addition): the rest of the part is checked as a command
+  ,@('feature/x',$C,'Bash',@{command='xargs git reset --hard'},'ask')
+  ,@('main',$C,'Bash',@{command='env GIT_DIR=.git git push origin main'},'push-protected')
+  ,@('main',$C,'Bash',@{command='env GIT_DIR=.git git push origin'},'push-protected')
+  ,@('feature/x',$C,'Bash',@{command='eval ''git stash clear'''},'ask')
+  ,@('feature/x',$C,'Bash',@{command='nohup git stash drop'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='time git clean -f'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='command git reset --hard'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='builtin eval ''git stash drop'''},'ask')
+  ,@('feature/x',$C,'Bash',@{command='exec git reset --hard'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='sudo git clean -fd'},'ask')
+  ,@('main',$C,'Bash',@{command='sudo -u root git push origin'},'push-protected')
+  ,@('feature/x',$C,'Bash',@{command='nice -n 5 git stash clear'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='timeout 5 git reset --hard'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='timeout -s KILL 5 git reset --hard'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='FOO=1 git reset --hard'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='env -S ''git reset --hard'''},'ask')
+  ,@('feature/x',$C,'Bash',@{command='xargs -I{} git branch -D {}'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='stdbuf -o0 git stash drop'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='pwsh -c "git reset --hard"'},'ask')
+  ,@('feature/x',$C,'Bash',@{command="powershell -enc $Enc16d"},'ask')
+  ,@('feature/x',$C,'Bash',@{command='cmd /c git reset --hard'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='bash -lc ''git clean -fdx'''},'ask')
+  ,@('feature/x',$C,'PowerShell',@{command='iex ''git reset --hard'''},'ask')
+  ,@('feature/x',$C,'Bash',@{command='time git status'},'')
+  # -- a command the splitter can't read: asks like a destructive one (16c mode logic), blocked otherwise
+  ,@('feature/x',$C,'Bash',@{command='echo ''unclosed'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='echo $(git status'},'ask')
+  ,@('feature/x',$C,'Bash',@{command='bash -c "bash -c ''bash -c \"bash -c ls\"''"'},'ask')   # 4 shells deep
+  ,@('feature/x',$C,'Bash',@{command="cat <<EOF`nno end line"},'ask')
+  ,@('feature/x',$C,'Bash',@{command='echo ''unclosed'},'unparseable','auto')
+  ,@('feature/x',$C,'Bash',@{command='echo ''unclosed'},'unparseable','-')
+  ,@('feature/x',$C,'Bash',@{command='echo ''unclosed'},'unparseable','default','sdk-cli')
+  ,@('main',$C,'Bash',@{command='echo ''unclosed'},'unparseable')
+  ,@('DETACHED',$C,'Bash',@{command='echo ''unclosed'},'unparseable')
+  # -- look-alikes the splitter must leave alone
+  ,@('feature/x',$C,'Bash',@{command="git commit -m `"`$(cat <<'EOF'`nfix it's bug; rm -rf x (really`nEOF`n)`""},'')
+  ,@('feature/x',$C,'Bash',@{command="gh pr view --json title --jq `"`$(cat <<'EOF'`nit's (open`nEOF`n)`""},'')
+  ,@('feature/x',$C,'Bash',@{command='echo "a;b" && git status'},'')
+  ,@('feature/x',$C,'Bash',@{command='git commit -m ''x; rm -rf y'''},'')
+  ,@('feature/x',$C,'Bash',@{command='find . -name ''*.cs'' | xargs grep foo'},'')
+  ,@('feature/x',$C,'Bash',@{command='git stash list | head -3'},'')
+  ,@('feature/x',$C,'Bash',@{command='git show stash@{0} --stat'},'')
+  ,@('feature/x',$C,'Bash',@{command='for f in PhoenixWin/*.cs; do wc -l "$f"; done'},'')
+  ,@('feature/x',$C,'Bash',@{command='git log --oneline -3 2>/dev/null # recent'},'')
+  ,@('feature/x',$C,'PowerShell',@{command='git log --oneline -3 2>$null'},'')
+  ,@('feature/x',$C,'PowerShell',@{command='git commit -m ''it''''s fine'''},'')
+  ,@('feature/x',$C,'PowerShell',@{command='$h = @{ a = 1 }; $h.a'},'')
+  ,@('main',$C,'PowerShell',@{command='git log --oneline -3 2>$null'},'')
 )

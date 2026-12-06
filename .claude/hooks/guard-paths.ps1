@@ -1,16 +1,19 @@
-# PreToolUse guard for Claude's file tools (Read, Grep, Edit, Write, MultiEdit, NotebookEdit).
+# PreToolUse guard for Claude's file tools (Read, Grep, Glob, Edit, Write, MultiEdit, NotebookEdit).
 # Reads the hook JSON from stdin. Exit 0 = no objection (the permission rules still apply).
 # Exit 2 = blocked; the stderr line is shown to Claude.
 # Fail closed: any unexpected error exits 2. Never prints file contents, values or full paths.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   config                 76    a config or secret file, by name or by a Grep glob
-#   eval-answers           105    evaluation answer keys and hidden tests
-#   kit-files              112   an edit inside .claude/ or eval/
-#   git-dir                116   an edit inside .git/ (config and hooks make git run programs)
-#   released-script        120   an edit to an existing script in PhoenixRepository/Assets/DB/
-#   ef-generated           124   an edit to a generated EF Core file
-#   protected-branch       132  any edit while on a protected branch or a detached HEAD
+#   config                 79    a config or secret file, by name or by a Grep glob or Glob pattern
+#   eval-answers           139    evaluation answer keys and hidden tests
+#   folder-search          143    a Grep or Glob over a folder (not a file) that holds a config or secret file
+#                                (tracked, untracked or ignored) and has no code-only filter (tag: config); any Grep
+#                                or Glob into eval/ (tag: eval-answers)
+#   kit-files              153   an edit inside .claude/ or eval/
+#   git-dir                157   an edit inside .git/ (config and hooks make git run programs)
+#   released-script        161   an edit to an existing script in PhoenixRepository/Assets/DB/
+#   ef-generated           165   an edit to a generated EF Core file
+#   protected-branch       173  any edit while on a protected branch or a detached HEAD
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -38,13 +41,13 @@ function Read-HookInput {
             foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
             if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
         }
-        foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
+        foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob', 'type', 'pattern')) { $in[$k] = Get-Text $r @('tool_input', $k) }
         return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
                                   tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
     }
     $r = $raw | ConvertFrom-Json
     function Get-Str($v) { if ($v -is [string]) { return $v }; return $null }
-    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
+    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob', 'type', 'pattern')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
     return [pscustomobject]@{ tool_name = (Get-Str $r.tool_name); cwd = (Get-Str $r.cwd); session_id = (Get-Str $r.session_id)
                               tool_use_id = (Get-Str $r.tool_use_id); tool_input = [pscustomobject]$in }
 }
@@ -69,17 +72,43 @@ try {
     $paths = @()
     switch ($tool) {
         'NotebookEdit' { $paths += [string]$in.notebook_path }
-        'Grep'         { $paths += $(if ($in.path) { [string]$in.path } else { $cwd }) }
+        { $_ -in @('Grep', 'Glob') } { $paths += $(if ($in.path) { [string]$in.path } else { $cwd }) }
         default        { $paths += [string]$in.file_path }
     }
 
     # RULE config
-    # Grep's glob/type filters can target a secret file by name.
-    if ($tool -eq 'Grep' -and $in.glob) {
-        $g = ([string]$in.glob) -replace '[\*\?\{\}\[\]]', ''
+    # Grep's glob and Glob's pattern can target a secret file by name.
+    $filter = if ($tool -eq 'Grep') { [string]$in.glob } elseif ($tool -eq 'Glob') { [string]$in.pattern } else { '' }
+    if ($filter) {
+        $g = $filter -replace '[\*\?\{\}\[\]]', ''
         if ($g -match '(?i)appsettings|app\.config|pubxml|pfx|publishsettings') {
             Stop-Call 'config' 'config and secret files are not read by Claude. Ask the developer for the setting name you need.'
         }
+    }
+
+    # 16d: a Grep/Glob over a folder. Its filter is safe when no config or secret file could match it (Grep: glob, or a
+    # type known to hold only code; Glob: its pattern). *, **, *.json, *.config and the like count as no filter.
+    $Samples   = @('appsettings.json', 'appsettings.Production.json', 'App.config', 'Profile.pubxml', 'Profile.pubxml.user', 'cert.pfx', 'site.publishsettings', 'NuGet.config')
+    $CodeTypes = @('cs', 'csharp', 'vb', 'fsharp', 'sql', 'md', 'markdown', 'txt', 'ps', 'powershell', 'js', 'ts', 'css', 'html', 'razor', 'cshtml', 'py', 'sh', 'bat', 'yaml', 'csproj', 'msbuild', 'xaml', 'resx')
+    function Test-GlobSafe([string]$g) {
+        $leaf = (($g -replace '\\', '/') -split '/')[-1]
+        $alts = @($leaf); if ($leaf -match '^(.*)\{([^{}]*)\}(.*)$') { $alts = @($Matches[2] -split ',' | ForEach-Object { "$($Matches[1])$_$($Matches[3])" }) }
+        foreach ($a in $alts) { foreach ($x in $Samples) { if ($x -like $a) { return $false } } }
+        return $true
+    }
+    function Test-SafeFilter([string]$Tool, $In) {
+        if ($Tool -eq 'Glob') { return ([bool]$In.pattern -and (Test-GlobSafe ([string]$In.pattern))) }
+        if ($In.glob -and (Test-GlobSafe ([string]$In.glob))) { return $true }
+        return ([bool]$In.type -and $CodeTypes -contains ([string]$In.type).ToLowerInvariant())
+    }
+    # Does the folder hold a config or secret file: tracked, untracked or git-ignored (git ls-files without
+    # --exclude-standard lists ignored files too). Not a git folder, or git fails: treated as yes (fail closed).
+    function Test-HasSecret([string]$Dir) {
+        $spec = @('appsettings*.json', 'app.config', '*.pubxml', '*.pubxml.user', '*.pfx', '*.publishsettings', 'nuget.config') | ForEach-Object { ":(glob,icase)**/$_" }
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # 5.1: git's stderr would otherwise stop the script
+        try { $o = @(& git -C $Dir ls-files --cached --others -- @spec 2>$null); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
+        if ($code -ne 0) { return $true }
+        return ($o.Count -gt 0)
     }
 
     $isWrite = $WriteTools -contains $tool
@@ -100,11 +129,23 @@ try {
         elseif ($full.StartsWith("$projFull/", [StringComparison]::OrdinalIgnoreCase)) {
             $rel = $full.Substring($projFull.Length + 1)
         }
-        if ($null -eq $rel) { continue }   # outside the project: only the secret-name check applies
+        if ($null -eq $rel) {             # outside the project: the secret-name check, and a folder search must not reach secrets
+            if ($tool -in @('Grep', 'Glob') -and [IO.Directory]::Exists($full) -and -not (Test-SafeFilter $tool $in) -and (Test-HasSecret $full)) {
+                Stop-Call 'config' 'this folder holds config or secret files (or could not be checked) and the search has no file filter. Add a glob or type that excludes config files (glob ''*.cs'', type cs).'
+            }
+            continue
+        }
 
         # RULE eval-answers
         if ($rel -match '(?i)^eval/(.+/)?answers(/|$)|^eval/tasks/(.+/)?hidden(/|$)') {
             Stop-Call 'eval-answers' 'evaluation answer keys and hidden tests are not available to Claude.'
+        }
+        # RULE folder-search
+        if ($tool -in @('Grep', 'Glob') -and $rel -match '(?i)^eval(/|$)') { Stop-Call 'eval-answers' 'Grep and Glob do not search eval/: it holds evaluation answer keys and hidden tests.' }
+        if ($tool -in @('Grep', 'Glob') -and [IO.Directory]::Exists($full)) {
+            if (-not (Test-SafeFilter $tool $in) -and (Test-HasSecret $full)) {
+                Stop-Call 'config' 'this folder holds config or secret files and the search has no file filter. Add a glob or type that excludes config files (glob ''*.cs'', type cs).'
+            }
         }
 
         if (-not $isWrite) { continue }

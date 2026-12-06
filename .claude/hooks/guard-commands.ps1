@@ -6,23 +6,30 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database               536  a database tool, also behind a wrapper
-#   packages               540  adding, removing or updating a package
-#   config (names)         544  a config file named in the command
-#   config (reads)         548  a reader given a wildcard or a file list that could include a config file
-#   config (searches)      550  a search over a folder or the whole repo
-#   push-force/-protected  553  force pushes; pushes to protected branches
-#   git-config             580  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager              584  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           588  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files              592  a shell write into .claude/ or eval/
-#   protected-branch       596  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option             600  an option that runs a program or writes a file (git --output/--ext-diff/--textconv/-c program
-#                                settings, rg --pre, iconv -o, dotnet -p:Pre/PostBuildEvent)
-#   destructive            604  ASKS first, on a feature branch in default/acceptEdits/plan mode, before a command that
-#                                throws work away (reset --hard/--merge/--keep, clean -f, checkout --/./-f, restore,
-#                                stash drop/clear, branch -D, switch -f, worktree remove --force, recursive deletes);
+#   database               862  a database tool, also behind a wrapper
+#   packages               866  adding, removing or updating a package
+#   config (names)         870  a config file named in the command
+#   config (reads)         874  a reader given a wildcard or a file list that could include a config file
+#   config (searches)      876  a search over a folder or the whole repo
+#   push-force/-protected  879  force pushes (any abbreviation: --forc, --mi); pushes to protected branches
+#   git-config             907  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager              911  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           915  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files              919  a shell write into .claude/ or eval/
+#   protected-branch       923  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option             927  an option that runs a program or writes a file (git --output/--ext-diff/--textconv and
+#                                their abbreviations, -c program settings, editor/pager variables set in any form,
+#                                rg --pre, iconv -o/--output)
+#   unparseable            947  ASKS (like destructive) when the command can't be split into its parts; blocked on a
+#                                protected branch, in any other mode and in a headless run
+#   destructive            952  ASKS first, on a feature branch in default/acceptEdits/plan mode, before a command that
+#                                throws work away (any git reset but --soft/--mixed/-q/--no-refresh/paths, clean
+#                                unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f,
+#                                worktree remove --force, recursive deletes; abbreviated options too);
 #                                blocked in any other mode or a headless run, and on a protected branch (above)
+# 16d: every rule checks the whole command, each nested script and each simple command (Get-CommandParts), so a
+# command after ; & | && || ) } or a newline, or inside ( ), $( ), backticks, { }, sh -c '...' or behind a wrapper
+# (env, xargs, sudo, timeout ...) is checked like a command on its own. Blocking wins over asking, asking over allowing.
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -37,8 +44,14 @@ function Stop-Call([string]$Rule, [string]$Message) {
 $ProtectedBranch = '^(main|development|qa|staging|staging/.+|production|production/.+)$'
 
 # A git call: "git" or "git.exe" (any folder, optionally quoted), then global options such as -C <dir> or -c <key=value>.
+# 16d: the options that take a separate value (--git-dir <d>, --work-tree, --namespace, --super-prefix, --exec-path,
+# --config-env) are matched with and without it; the regex tries both readings, so neither can hide the subcommand.
 $GitWord   = '(?<![\w.-])git(?:\.exe)?["'']?'
-$GitGlobal = '(?:\s+(?:-C\s*(?:"[^"]*"|''[^'']*''|\S+)|-c\s*(?:"[^"]*"|''[^'']*''|\S+)|--[\w-]+(?:=\S+)?|-[pP]))*'
+$GitQv     = '(?:"[^"]*"|''[^'']*''|\S+)'
+$GitGlobal = "(?:\s+(?:-C\s*$GitQv|-c\s*$GitQv|--(?:git-dir|work-tree|namespace|super-prefix|exec-path|config-env)(?:=$GitQv|\s+$GitQv)|--[\w-]+(?:=$GitQv)?|-[pP]))*"
+# The same options for the word-by-word checks (search patterns, config searches): these take the next word as a value.
+$GitValueOpts = @('-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env')
+[regex]::CacheSize = 128   # the rules run once per part of a command (16d): keep their compiled regexes
 
 # A database tool named anywhere, including behind wrappers (bash -c, env, xargs, $(...)).
 $DbTool = '(?i)(?<![\w.-])(sqlcmd|invoke-sqlcmd|bcp|osql|dotnet[\s-]+ef)(?![\w-])'
@@ -47,7 +60,7 @@ $PlainSearch = '(?i)^\s*(git\s+grep|grep|egrep|fgrep|rg|select-string|findstr)\b
 $Chained = '[;&|`\n]|\$\('
 $Package = '(?i)\bdotnet\s+(add|remove)\b[^;&|\n]*\bpackage\b|\bdotnet\s+package\s+(add|remove|update)\b|\bnuget(\.exe)?\s+(install|update|delete)\b|\b(install|update|uninstall)-package\b'
 $SecretFile = '(?i)appsettings|(?<![\w-])app\.config\b|\.pubxml\b|\.pfx\b|publishsettings'
-$GitPush = "(?i)$GitWord$GitGlobal\s+(?:push|send-pack|subtree\s+push)\b([^;&|\n)]*)"
+$GitPush = "(?i)$GitWord$GitGlobal\s+(?:push|send-pack|subtree\s+push)\b([^;&|\n)<>]*)"
 $WriteVerb = '(?i)\bsed\b[^;&|\n]*\s-[A-Za-z]*i|\btee\b|(?<![0-9&>])>>?(?![&>])(?!\s*/dev/null)|\b(mv|cp|rm|rmdir|mkdir|touch|truncate|dd|ln)\b|\b(set-content|add-content|out-file|clear-content|new-item|remove-item|move-item|copy-item|rename-item)\b' +
              '|(?<![\w-])--output(?:=|\s)' +                                                                 # git diff --output=<file> and similar
              "|$GitWord$GitGlobal\s+(?:restore\b|rm\b|mv\b|clean\b|reset\b[^;&|\n]*--hard\b|checkout\b[^;&|\n]*\s--(?:\s|$)|checkout\s+\.(?:\s|$))"
@@ -62,6 +75,7 @@ $SearchMsg = 'a search over a folder or the whole repo can print config files. L
 $ConfigMsg = 'config and secret files are not read by Claude. Ask the developer for the setting name you need.'
 $ReadMsg   = 'a wildcard or a file list (xargs, find -exec, $(...), a variable, a pipe) can include config files. Read files by name, or limit the list to code (find . -name ''*.cs'').'
 $IndirectMsg = 'Claude spells out git commands and push targets in full. A variable, quotes inside a word, an alias or a function can hide a push to a protected branch.'
+$UnparseableMsg = 'the kit could not split this command into its parts (an open quote or bracket, a heredoc with no end line, or shells nested more than 3 deep), so it cannot check it. Write it more simply: one command per line, with closed quotes.'
 
 # Item 2: git settings that can turn a harmless-looking command into a push.
 $GitConfigKey = '(?:alias|include|includeif)\.|push\.default\b|remote\.[^\s=]+\.(?:push|mirror)\b'
@@ -73,50 +87,100 @@ $GitConfigFile = '(?i)(?<![\w-])\.git[/\\]config\b|\.gitconfig\b|(?<![\w-])\.con
 # (-nO<cmd>, -iO<cmd>), quoted, or as any abbreviation git accepts (--open-files, --op).
 $GitGrepPager  = "(?i)$GitWord$GitGlobal\s+grep\b[^;&|\n]*\s[""']?(?:(?-i:-[A-Za-z0-9]*O)|--op[\w-]*)"
 # Options that make an allowed command run another program or write a file (R9 audit). Git: --output, --ext-diff,
-# --textconv, --exec-path=, a -c/--config-env or "git config" setting that names a program, or an environment
-# variable git runs (an editor, pager, diff or ssh program). Others: rg --pre, iconv -o, dotnet -p:Pre/PostBuildEvent.
+# --textconv (and every abbreviation git accepts, 16d), --exec-path=, a -c/--config-env or "git config" setting that
+# names a program, or an environment variable git runs (an editor, pager, diff or ssh program), set in any form:
+# VAR=, $env:VAR=, ${env:VAR}=, ${VAR:=...}, Set-Item/New-Item Env:VAR, setx, SetEnvironmentVariable. Others: rg --pre,
+# iconv -o/--output (also straight after iconv, glued or with =). dotnet build/test run project code by design, so a
+# -p: property is not checked (16d; see install.md): the build files themselves are on the "ask" edit list.
 $GitRunKey = 'core\.(?:fsmonitor|pager|editor|sshcommand|hookspath|askpass|gitproxy|alternaterefscommand)|pager\.|diff\.external|diff\.[^\s=]+\.(?:textconv|command)|merge\.[^\s=]+\.driver|filter\.|sequence\.editor|gpg\.(?:[^\s=]+\.)?program|credential\.|uploadpack\.|receive\.procreceiverefs|interactive\.difffilter|remote\.[^\s=]+\.(?:uploadpack|receivepack|vcs)'
-$RunOption = "(?i)$GitWord[^;&|\n]*?\s[""']?(?:--output(?![\w-])|--ext-diff(?![\w-])|--textconv(?![\w-])|--exec-path=)" +
+$EnvRun = 'PAGER|EDITOR|VISUAL'
+$RunOption = "(?i)$GitWord[^;&|\n]*?\s[""']?(?:--o(?:u(?:t(?:p(?:u(?:t)?)?)?)?)?(?![\w-])|--ext(?:-(?:d(?:i(?:f(?:f)?)?)?)?)?(?![\w-])|--textc(?:o(?:n(?:v)?)?)?(?![\w-])|--exec-path=)" +
              "|$GitWord$GitGlobal\s+config\b[^;&|\n]*?(?:^|[\s""'])(?:$GitRunKey)" +
              "|(?:^|[\s;&|(""'])(?:-c\s*|--config-env[=\s]\s*)[""']?(?:$GitRunKey)" +
              '|(?<![\w$])(?:\$env:)?(?:GIT_EXTERNAL_DIFF|GIT_PAGER|GIT_EDITOR|GIT_SEQUENCE_EDITOR|GIT_SSH_COMMAND|GIT_SSH|GIT_ASKPASS|SSH_ASKPASS|GIT_EXEC_PATH|GIT_TEMPLATE_DIR|GIT_PROXY_COMMAND)\b' +
-             '|(?<![\w$])(?:\$env:)?(?:PAGER|EDITOR|VISUAL)\s*=' +
+             "|(?<![\w`$])(?:\`$\{?env:)?(?:$EnvRun)\}?\s*\+?=" +                                         # VAR=, $env:VAR=, ${env:VAR}=
+             "|\`$\{(?:$EnvRun):?=" +                                                                    # ${VAR:=x} / ${VAR=x}
+             "|\b(?:set-item|si|new-item|ni|set-content|sc|add-content|ac|copy-item|cpi|cp|move-item|mi|mv|rename-item|rni)\b[^;&|\n]*?(?<![\w`$])env:\\?(?:$EnvRun)\b" +
+             "|\bsetx(?:\.exe)?\s+[""']?(?:$EnvRun)\b|SetEnvironmentVariable\s*\(\s*[""'](?:$EnvRun)[""']" +
              '|(?<![\w.-])rg(?:\.exe)?[""'']?\s[^;&|\n]*?(?<![\w-])--pre(?:-glob)?(?![\w-])' +
-             '|(?<![\w.-])iconv(?:\.exe)?[""'']?\s[^;&|\n]*?\s(?:(?-i:-[cs]*o)|--o[\w-]*)' +
-             '|(?<![\w.-])dotnet(?:\.exe)?[""'']?\s[^;&|\n]*?[\s/-](?:p|property):[^\s;&|]*?\b(?:Pre|Post)BuildEvent\b' 
+             '|(?<![\w.-])iconv(?:\.exe)?[""'']?\s(?:[^;&|\n]*?\s)?[""'']?(?:(?-i:-[cs]*o)|--o[\w-]*)'
 # A git subcommand that is not a plain word: git $x, git "pu"sh, git pu\sh, git `cmd`.
 $GitIndirect   = "(?i)$GitWord$GitGlobal" + '\s+(?:["''\\]|[^\s;&|]*[`$%])'
 # A shell alias or function whose body pushes.
 $ShellAliasDef = '(?i)\balias\s+[\w.-]+=|\b(?:set|new)-alias\b|\bfunction\s+[\w-]+|[\w-]+\s*\(\)\s*\{'
 
 # Item 16c: commands that throw away uncommitted, untracked or unmerged work (decision 44). Kind -> pattern.
-# A short-flag cluster is case-sensitive (-D is not -d, -f is not -F); (?=\s|$) ends a flag.
+# A short-flag cluster is case-sensitive (-D is not -d, -f is not -F); $FlagEnd ends a flag (a space, a redirect or
+# the end: the splitter has already cut the command at ; & | ) } and newlines, 16d).
+# Long options: git and GNU tools accept any unique abbreviation, so Get-Long matches every prefix (--f ... --force).
+# A prefix that is ambiguous for the tool is refused by the tool itself, so matching it too costs nothing.
 $GitPre = "$GitWord$GitGlobal\s+"
-function Get-Cluster([string]$L) { return "(?-i:-[A-Za-z]*$L[A-Za-z]*)(?=\s|$)" }
+$FlagEnd = '(?=[\s<>]|$)'
+function Get-Cluster([string]$L) { return "(?-i:-[A-Za-z]*$L[A-Za-z]*)$FlagEnd" }
+function Get-Long([string]$Name, [int]$Min = 1) {
+    $re = ''; for ($i = $Name.Length - 1; $i -ge $Min; $i--) { $re = "(?:$([regex]::Escape([string]$Name[$i]))$re)?" }
+    return '--' + [regex]::Escape($Name.Substring(0, $Min)) + $re + $FlagEnd
+}
 $ForceCl = Get-Cluster 'f'; $DelForceCl = Get-Cluster 'D'; $DelCl = Get-Cluster 'd'; $RecurseCl = Get-Cluster '[rR]'   # names differ in more than case
+$Force = Get-Long 'force'; $Delete = Get-Long 'delete'
 $DestructiveRe = [ordered]@{
-    'reset'    = "(?i)${GitPre}reset\b[^;&|\n]*?\s--(?:hard|merge|keep)(?=\s|$)"
-    'clean'    = "(?i)${GitPre}clean\b[^;&|\n]*?\s(?:$ForceCl|--force(?=\s|$))"
-    'checkout' = "(?i)${GitPre}checkout\b[^;&|\n]*?\s(?:--(?=\s|$)|\.(?=\s|$)|$ForceCl|--force(?=\s|$))"
+    'reset'    = "(?i)${GitPre}reset\b([^;&|\n]*)"                                    # allow-list: see Test-ResetSafe
+    'clean'    = "(?i)${GitPre}clean\b([^;&|\n]*)"                                    # unless a dry run: see Test-CleanDryRun
+    'checkout' = "(?i)${GitPre}checkout\b[^;&|\n]*?\s(?:--$FlagEnd|\.$FlagEnd|$ForceCl|$Force)"
     'restore'  = "(?i)${GitPre}restore\b([^;&|\n]*)"                                  # unless only --staged: see Get-DestructiveKind
-    'stash'    = "(?i)${GitPre}stash\s+(?:drop|clear)(?=\s|$)"
-    'branch'   = "(?i)${GitPre}branch\b[^;&|\n]*?\s(?:$DelForceCl|(?:--delete(?=\s|$)|$DelCl)[^;&|\n]*?\s(?:--force(?=\s|$)|$ForceCl)|(?:--force(?=\s|$)|$ForceCl)[^;&|\n]*?\s(?:--delete(?=\s|$)|$DelCl)|(?-i:-[A-Za-z]*(?:d[A-Za-z]*f|f[A-Za-z]*d)[A-Za-z]*)(?=\s|$))"
-    'switch'   = "(?i)${GitPre}switch\b[^;&|\n]*?\s(?:--force|--discard-changes)(?=\s|$)|(?i)${GitPre}switch\b[^;&|\n]*?\s$ForceCl"
-    'worktree' = "(?i)${GitPre}worktree\s+remove\b[^;&|\n]*?\s(?:--force(?=\s|$)|$ForceCl)"
-    'delete'   = "(?i)(?<!$GitWord$GitGlobal\s+)(?<![\w.$-])rm(?:\.exe)?\s+(?:[^;&|\n]*?\s)?(?:$RecurseCl|--recursive(?=\s|$))" +
-                 "|(?<![\w.$-])(?:remove-item|ri|del|erase|rd|rmdir)(?:\.exe)?\s+(?:[^;&|\n]*?\s)?-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?=\s|:|$)" +
-                 "|(?<![\w.$-])(?:rmdir|rd)(?:\.exe)?\s+(?:[^;&|\n]*?\s)?/s(?=\s|$)"
+    'stash'    = "(?i)${GitPre}stash\s+(?:drop|clear)$FlagEnd"
+    'branch'   = "(?i)${GitPre}branch\b[^;&|\n]*?\s(?:$DelForceCl|(?:$Delete|$DelCl)[^;&|\n]*?\s(?:$Force|$ForceCl)|(?:$Force|$ForceCl)[^;&|\n]*?\s(?:$Delete|$DelCl)|(?-i:-[A-Za-z]*(?:d[A-Za-z]*f|f[A-Za-z]*d)[A-Za-z]*)$FlagEnd)"
+    'switch'   = "(?i)${GitPre}switch\b[^;&|\n]*?\s(?:$Force|$(Get-Long 'discard-changes')|$ForceCl)"
+    'worktree' = "(?i)${GitPre}worktree\s+remove\b[^;&|\n]*?\s(?:$Force|$ForceCl)"
+    'delete'   = "(?i)(?<!$GitWord$GitGlobal\s+)(?<![\w.$-])rm(?:\.exe)?\s+(?:[^;&|\n]*?\s)?(?:$RecurseCl|$(Get-Long 'recursive'))" +
+                 "|(?<![\w.$-])(?:remove-item|ri|del|erase|rd|rmdir)(?:\.exe)?\s+(?:[^;&|\n]*?\s)?-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?=[\s<>:]|$)" +
+                 "|(?<![\w.$-])(?:rmdir|rd)(?:\.exe)?\s+(?:[^;&|\n]*?\s)?/s$FlagEnd"
+}
+# The words after a git subcommand, without quotes and redirects (2>/dev/null, > out.txt).
+function Get-ArgWords([string]$Text) {
+    $w = @(($Text -replace '["''`]', '') -split '\s+' | Where-Object { $_ })
+    $r = @(); for ($i = 0; $i -lt $w.Count; $i++) { if ($w[$i] -match '^\d*[<>]') { if ($w[$i] -match '^\d*[<>]+&?$') { $i++ }; continue }; $r += $w[$i] }
+    return $r
+}
+# git reset is safe only with no option, --soft, --mixed, -q/--quiet, --no-refresh, and a commit or pathspec (16d
+# allow-list: --hard, --merge, --keep and every abbreviation or unknown option ask).
+function Test-ResetSafe([string]$ArgText) {
+    foreach ($w in (Get-ArgWords $ArgText)) {
+        if ($w -eq '--') { break }
+        if ($w.StartsWith('-') -and $w -cnotin @('--soft', '--mixed', '-q', '--quiet', '--no-refresh')) { return $false }
+    }
+    return $true
+}
+# git clean deletes unless it is a dry run: -n in a short-flag cluster, or --dry-run or an abbreviation (--d ... --dry-run).
+# -e/--exclude takes a value, so a value such as -fenone is not read as -n.
+function Test-CleanDryRun([string]$ArgText) {
+    $w = @(Get-ArgWords $ArgText)
+    for ($i = 0; $i -lt $w.Count; $i++) {
+        $x = $w[$i]
+        if ($x -eq '--') { break }
+        if ($x -match '^--([\w-]+)(=.*)?$') {
+            if ('dry-run'.StartsWith($Matches[1])) { return $true }
+            if ('exclude'.StartsWith($Matches[1]) -and -not $Matches[2]) { $i++ }
+            continue
+        }
+        if ($x -cmatch '^-[A-Za-z]') {
+            for ($k = 1; $k -lt $x.Length; $k++) { if ($x[$k] -ceq 'n') { return $true }; if ($x[$k] -ceq 'e') { if ($k -eq $x.Length - 1) { $i++ }; break } }
+        }
+    }
+    return $false
 }
 # The first destructive kind in any of the given texts, or $null. git restore counts unless it only unstages
-# (--staged/-S without --worktree/-W).
+# (--staged/-S without --worktree/-W, abbreviations included).
 function Get-DestructiveKind([string[]]$Texts) {
     foreach ($t in $Texts) {
         foreach ($k in $DestructiveRe.Keys) {
             foreach ($m in [regex]::Matches($t, $DestructiveRe[$k])) {
+                if ($k -eq 'reset' -and (Test-ResetSafe $m.Groups[1].Value)) { continue }
+                if ($k -eq 'clean' -and (Test-CleanDryRun $m.Groups[1].Value)) { continue }
                 if ($k -eq 'restore') {
                     $a = ' ' + $m.Groups[1].Value + ' '
-                    $staged = $a -match '\s(?:--staged|(?-i:-[A-Za-z]*S[A-Za-z]*))(?=\s)'
-                    $wt = $a -match '\s(?:--worktree|(?-i:-[A-Za-z]*W[A-Za-z]*))(?=\s)'
+                    $staged = $a -match "\s(?:$(Get-Long 'staged' 2)|(?-i:-[A-Za-z]*S[A-Za-z]*))(?=\s)"
+                    $wt = $a -match "\s(?:$(Get-Long 'worktree')|(?-i:-[A-Za-z]*W[A-Za-z]*))(?=\s)"
                     if ($staged -and -not $wt) { continue }
                 }
                 return $k
@@ -204,7 +268,7 @@ function Get-PatternSpans([string]$s) {
             if ($base -in @('grep', 'egrep', 'fgrep', 'rg', 'findstr', 'select-string', 'sls')) { $tool = $base }
             elseif ($base -eq 'git') {
                 $j = $i + 1
-                while ($j -lt $tk.Count -and (Get-Plain $tk[$j].Value) -like '-*') { if ((Get-Plain $tk[$j].Value) -in @('-C', '-c')) { $j++ }; $j++ }
+                while ($j -lt $tk.Count -and (Get-Plain $tk[$j].Value) -like '-*') { if ((Get-Plain $tk[$j].Value) -cin $GitValueOpts) { $j++ }; $j++ }
                 if ($j -lt $tk.Count) {
                     $sub = Get-Plain $tk[$j].Value
                     if ($sub -eq 'grep') { $tool = 'git-grep'; $start = $j + 1 } elseif ($sub -in @('log', 'show')) { $tool = 'git-log'; $start = $j + 1 }
@@ -375,7 +439,7 @@ function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
             if ($base -in @('grep', 'egrep', 'fgrep', 'rg', 'findstr', 'select-string', 'sls')) { $tool = $base }
             elseif ($base -eq 'git') {
                 $j = $i + 1
-                while ($j -lt $tk.Count -and ($tk[$j] -like '-*')) { if ($tk[$j] -in @('-C', '-c')) { $j++ }; $j++ }
+                while ($j -lt $tk.Count -and ($tk[$j] -like '-*')) { if ($tk[$j] -cin $GitValueOpts) { $j++ }; $j++ }
                 if ($j -lt $tk.Count -and $tk[$j] -eq 'grep') { $tool = 'git-grep'; $start = $j + 1 }
             }
             if (-not $tool) { continue }
@@ -440,6 +504,264 @@ function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
         }
     }
     return $false
+}
+
+# ---- 16d: one splitter for every rule. Read-Script cuts a command into simple commands ("leaves") at ; & && | ||
+# |& newlines ) and { } blocks, minding quotes, escapes, heredocs and here-strings. The text inside ( ), $( ),
+# backticks (bash) and unquoted heredocs is read the same way, and kept as a "body" too. Get-Unwrapped then removes
+# wrappers that run the rest of a leaf as a command (VAR=x, env, xargs, nohup, time, command, builtin, exec, sudo,
+# nice, timeout <n>, ...) and turns sh/bash -c '...', pwsh -Command/-EncodedCommand, cmd /c, eval and
+# Invoke-Expression into a body of their own, up to 3 shells deep. Text the splitter can't read (an open quote or
+# bracket, a heredoc with no end, deeper nesting) is "unparseable".
+$MaxDepth = 3
+$HereRe = [regex]'\G(?:''([^'']*)''|"([^"]*)"|\\?([^\s;&|<>()''"]+))'
+function New-Parts { return [pscustomobject]@{ Leaves = [Collections.Generic.List[string]]::new(); Bodies = [Collections.Generic.List[string]]::new(); Bad = $false } }
+function Add-Leaf([Text.StringBuilder]$Sb, $Out) { $t = $Sb.ToString().Trim(); if ($t) { $Out.Leaves.Add($t) }; [void]$Sb.Clear() }
+# Reads a double-quoted string from the " at $i (or, with $End, plain text up to $End: an unquoted heredoc) and reads
+# each $( ) and backtick inside it as a script. Returns the index of the closing " (or $End), or -1.
+function Read-Dq([string]$s, [int]$i, [bool]$Bash, $Out, [int]$End = -1) {
+    $n = if ($End -ge 0) { $End } else { $s.Length }
+    if ($End -lt 0) { $i++ }
+    while ($i -lt $n) {
+        $c = $s[$i]
+        if (($Bash -and $c -eq '\') -or (-not $Bash -and $c -eq '`')) { $i += 2; continue }
+        if ($End -lt 0 -and $c -eq '"') { return $i }
+        if ($c -eq '$' -and $i + 1 -lt $n -and $s[$i + 1] -eq '(') {
+            $k = Read-Script $s ($i + 2) $Bash ')' $Out; if ($k -lt 0 -or $k -ge $s.Length) { return -1 }
+            $Out.Bodies.Add($s.Substring($i + 2, $k - $i - 2)); $i = $k + 1; continue
+        }
+        if ($Bash -and $c -eq '`') {
+            $k = Read-Script $s ($i + 1) $Bash '`' $Out; if ($k -lt 0 -or $k -ge $s.Length) { return -1 }
+            $Out.Bodies.Add($s.Substring($i + 1, $k - $i - 1)); $i = $k + 1; continue
+        }
+        $i++
+    }
+    if ($End -ge 0) { return $End }
+    return -1
+}
+# Reads a script from $i until $Close (')' or a bash backtick) or the end; adds its leaves and bodies to $Out.
+# Returns the index of $Close (the length of $s when there is none), or -1 when the text can't be read.
+function Read-Script([string]$s, [int]$i, [bool]$Bash, [string]$Close, $Out) {
+    $sb = [Text.StringBuilder]::new(); $n = $s.Length
+    $braces = [Collections.Generic.Stack[bool]]::new(); $docs = [Collections.Generic.List[object]]::new()
+    while ($i -lt $n) {
+        $c = $s[$i]; $nx = if ($i + 1 -lt $n) { $s[$i + 1] } else { [char]0 }
+        if ($Close -and $c -eq $Close[0]) { Add-Leaf $sb $Out; return $i }
+        if ($c -eq "'") {
+            if (-not $Bash -and $i -gt 0 -and $s[$i - 1] -eq '@' -and ($nx -eq "`n" -or $nx -eq "`r")) {   # @' here-string '@
+                $k = $s.IndexOf("`n'@", $i); if ($k -lt 0) { return -1 }; [void]$sb.Append(' '); $i = $k + 3; continue
+            }
+            $k = $s.IndexOf("'", $i + 1); if ($k -lt 0) { return -1 }
+            [void]$sb.Append($s, $i, $k - $i + 1); $i = $k + 1; continue
+        }
+        if ($c -eq '"') {
+            if (-not $Bash -and $i -gt 0 -and $s[$i - 1] -eq '@' -and ($nx -eq "`n" -or $nx -eq "`r")) {   # @" here-string "@
+                $k = $s.IndexOf("`n`"@", $i); if ($k -lt 0) { return -1 }
+                if ((Read-Dq $s ($i + 1) $Bash $Out $k) -lt 0) { return -1 }; [void]$sb.Append(' '); $i = $k + 3; continue
+            }
+            $k = Read-Dq $s $i $Bash $Out; if ($k -lt 0) { return -1 }
+            [void]$sb.Append($s, $i, $k - $i + 1); $i = $k + 1; continue
+        }
+        if ($Bash -and $c -eq '$' -and $nx -eq "'") {                                    # $'...' (backslash escapes)
+            $k = $i + 2; while ($k -lt $n -and $s[$k] -ne "'") { if ($s[$k] -eq '\') { $k++ }; $k++ }
+            if ($k -ge $n) { return -1 }; [void]$sb.Append($s, $i, $k - $i + 1); $i = $k + 1; continue
+        }
+        if ($c -eq '`') {
+            if ($Bash) {
+                $k = Read-Script $s ($i + 1) $Bash '`' $Out; if ($k -lt 0 -or $k -ge $n) { return -1 }
+                $Out.Bodies.Add($s.Substring($i + 1, $k - $i - 1)); [void]$sb.Append(' '); $i = $k + 1; continue
+            }
+            if ($nx -eq "`n") { $i += 2; continue }                                      # PowerShell line continuation
+            [void]$sb.Append($c); if ($i + 1 -lt $n) { [void]$sb.Append($nx) }; $i += 2; continue
+        }
+        if ($c -eq '\' -and $Bash) {
+            if ($nx -eq "`n") { $i += 2; continue }                                      # line continuation
+            [void]$sb.Append($c); if ($i + 1 -lt $n) { [void]$sb.Append($nx) }; $i += 2; continue
+        }
+        if ($c -eq '$' -and $nx -eq '(') {
+            $k = Read-Script $s ($i + 2) $Bash ')' $Out; if ($k -lt 0 -or $k -ge $n) { return -1 }
+            $Out.Bodies.Add($s.Substring($i + 2, $k - $i - 2)); [void]$sb.Append(' '); $i = $k + 1; continue
+        }
+        if ($c -eq '$' -and $nx -eq '{') {                                               # ${VAR...} / ${env:VAR}: one word
+            $k = $s.IndexOf('}', $i); if ($k -lt 0) { return -1 }
+            [void]$sb.Append($s, $i, $k - $i + 1); $i = $k + 1; continue
+        }
+        if ($c -eq '(') {
+            $k = Read-Script $s ($i + 1) $Bash ')' $Out; if ($k -lt 0 -or $k -ge $n) { return -1 }
+            $Out.Bodies.Add($s.Substring($i + 1, $k - $i - 1)); [void]$sb.Append(' '); $i = $k + 1; continue
+        }
+        if ($c -eq ')') { Add-Leaf $sb $Out; $i++; continue }                            # a stray ) (a case pattern)
+        if ($c -eq '#' -and ($i -eq 0 -or [char]::IsWhiteSpace($s[$i - 1]) -or ';&|(){}'.IndexOf($s[$i - 1]) -ge 0)) {
+            $k = $s.IndexOf("`n", $i); if ($k -lt 0) { $k = $n }; $i = $k; continue        # a comment
+        }
+        if ($c -eq "`n" -or $c -eq "`r" -or $c -eq ';') {
+            Add-Leaf $sb $Out; $i++
+            if ($c -eq "`n" -and $docs.Count) {                                          # heredoc bodies start here
+                foreach ($d in $docs) {
+                    $start = $i; $found = $false
+                    while ($i -le $n) {
+                        $e = if ($i -lt $n) { $s.IndexOf("`n", $i) } else { -1 }; if ($e -lt 0) { $e = $n }
+                        $line = $s.Substring($i, $e - $i).TrimEnd("`r"); if ($d.Dash) { $line = $line.TrimStart("`t") }
+                        if ($line -eq $d.Word) {
+                            if (-not $d.Quoted -and (Read-Dq $s $start $Bash $Out $i) -lt 0) { return -1 }
+                            $i = $e + 1; $found = $true; break
+                        }
+                        if ($e -ge $n) { break }
+                        $i = $e + 1
+                    }
+                    if (-not $found) { return -1 }
+                }
+                $docs.Clear()
+            }
+            continue
+        }
+        if ($c -eq '&') {
+            if ($nx -eq '&') { Add-Leaf $sb $Out; $i += 2; continue }
+            $prev = if ($sb.Length) { $sb[$sb.Length - 1] } else { [char]0 }
+            if ($prev -eq '>' -or $prev -eq '<' -or $nx -eq '>') { [void]$sb.Append($c); $i++; continue }   # >&2, &>file
+            Add-Leaf $sb $Out; $i++; continue
+        }
+        if ($c -eq '|') { Add-Leaf $sb $Out; $i += $(if ($nx -eq '|' -or $nx -eq '&') { 2 } else { 1 }); continue }
+        if ($c -eq '{') {
+            $prev = if ($i -gt 0) { $s[$i - 1] } else { [char]0 }
+            if ($nx -eq '}') { [void]$sb.Append('{}'); $i += 2; continue }                # find -exec ... {}
+            if (-not ($i -eq 0 -or [char]::IsWhiteSpace($prev) -or ';&|(){}'.IndexOf($prev) -ge 0)) { $braces.Push($false); [void]$sb.Append($c); $i++; continue }   # a{b,c}, --x={a,b}, @{ }, stash@{1}: one word
+            $braces.Push($true); Add-Leaf $sb $Out; $i++; continue
+        }
+        if ($c -eq '}') {
+            if ($braces.Count -and -not $braces.Pop()) { [void]$sb.Append($c); $i++; continue }
+            Add-Leaf $sb $Out; $i++; continue
+        }
+        if ($Bash -and $c -eq '<' -and $nx -eq '<' -and ($i + 2 -ge $n -or $s[$i + 2] -ne '<')) {   # heredoc start
+            $j = $i + 2; $dash = $false
+            if ($j -lt $n -and $s[$j] -eq '-') { $dash = $true; $j++ }
+            while ($j -lt $n -and ($s[$j] -eq ' ' -or $s[$j] -eq "`t")) { $j++ }
+            $m = $HereRe.Match($s, $j)
+            if ($m.Success) {
+                $word = if ($m.Groups[1].Success) { $m.Groups[1].Value } elseif ($m.Groups[2].Success) { $m.Groups[2].Value } else { $m.Groups[3].Value }
+                $docs.Add([pscustomobject]@{ Word = $word; Quoted = (-not $m.Groups[3].Success -or $s[$j] -eq '\'); Dash = $dash })
+                [void]$sb.Append($s, $i, $j + $m.Length - $i); $i = $j + $m.Length; continue
+            }
+        }
+        if (-not $Bash -and $c -eq '<' -and $nx -eq '#') {                               # <# block comment #>
+            $k = $s.IndexOf('#>', $i + 2); if ($k -lt 0) { return -1 }; $i = $k + 2; continue
+        }
+        [void]$sb.Append($c); $i++
+    }
+    if ($Close -or $docs.Count) { return -1 }                                            # no closing ) or backtick, or no heredoc body
+    Add-Leaf $sb $Out
+    return $n
+}
+# Words of a leaf (quoted parts kept together) and a word without its quotes.
+$WordRe = [regex]'(?:"(?:[^"\\`]|[\\`][\s\S])*"|''[^'']*''|[^\s"''])+'
+function Get-Unquoted([string]$t, [bool]$Bash) {
+    if ($t.IndexOfAny([char[]]'"''\`') -lt 0) { return $t }
+    $re = if ($Bash) { '''([^'']*)''|"((?:[^"\\]|\\[\s\S])*)"|\\(.)' } else { '''([^'']*)''|"((?:[^"`]|`[\s\S])*)"|(?!)(.)' }
+    return [regex]::Replace($t, $re, {
+        param($m)
+        if ($m.Groups[1].Success) { return $m.Groups[1].Value }
+        if ($m.Groups[2].Success) { if ($Bash) { return ($m.Groups[2].Value -replace '\\(["\\$`])', '$1') }; return ($m.Groups[2].Value -replace '`([\s\S])', '$1') }
+        return $m.Groups[3].Value
+    })
+}
+# Wrappers and the options of theirs that take the next word as a value.
+$WrapOpts = @{
+    'env' = @('-u', '--unset', '-C', '--chdir'); 'nohup' = @(); 'command' = @(); 'builtin' = @(); 'setsid' = @(); 'time' = @('-f', '--format', '-o', '--output')
+    'xargs' = @('-I', '-n', '-P', '-d', '-E', '-L', '-s', '-a', '--arg-file', '--delimiter', '--max-args', '--max-procs', '--max-chars', '--max-lines', '--process-slot-var')
+    'exec' = @('-a'); 'nice' = @('-n', '--adjustment'); 'timeout' = @('-s', '-k', '--signal', '--kill-after')
+    'sudo' = @('-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-U', '--user', '--group', '--chdir', '--host', '--prompt', '--role', '--type', '--close-from', '--other-user', '--command-timeout')
+    'doas' = @('-u', '-C'); 'stdbuf' = @('-i', '-o', '-e', '--input', '--output', '--error'); 'ionice' = @('-c', '-n', '-p', '-P', '-u', '--class', '--classdata', '--pid', '--pgid', '--uid')
+}
+$Keywords = @('!', 'if', 'then', 'else', 'elif', 'while', 'until', 'do', '&', '.')
+$Shells = @('sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'mksh')
+# A command that starts with a wrapper, a shell, eval/iex, a keyword or VAR=x (the fast path below must not skip it).
+$WrapperStart = '(?i)^\s*(?:[A-Za-z_]\w*\+?=|(?:\S*[/\\])?(?:env|xargs|nohup|time|command|builtin|exec|sudo|doas|nice|timeout|setsid|stdbuf|ionice|eval|iex|invoke-expression|sh|bash|zsh|dash|ksh|ash|mksh|pwsh|powershell|pwsh-preview|cmd|if|then|do|else|elif|while|until)(?:\.exe)?(?:\s|$))'
+# A leaf without its wrappers: @{ Leaf = the rest ($null when nothing was removed); Body = a script to read on its
+# own ($null when none); Bash = the body's language; Bad = an encoded command that does not decode }.
+function Get-Unwrapped([string]$Leaf, [bool]$Bash) {
+    $w = @($WordRe.Matches($Leaf) | ForEach-Object { $_.Value }); $k = 0
+    $res = [pscustomobject]@{ Leaf = $null; Body = $null; Bash = $Bash; Bad = $false }
+    $rest = { param($From) @(for ($x = $From; $x -lt $w.Count; $x++) { Get-Unquoted $w[$x] $Bash }) -join ' ' }
+    while ($k -lt $w.Count) {
+        $p = Get-Unquoted $w[$k] $Bash
+        if ($p -match '^[A-Za-z_][A-Za-z0-9_]*\+?=') { $k++; continue }                  # VAR=x prefix
+        $b = ((Get-Leaf $p) -replace '(?i)\.exe$', '').ToLowerInvariant()
+        if ($b -in $Keywords) { $k++; continue }
+        if ($WrapOpts.ContainsKey($b)) {
+            $k++
+            while ($k -lt $w.Count) {
+                $o = Get-Unquoted $w[$k] $Bash
+                if ($b -eq 'env' -and $o -match '^[A-Za-z_]\w*=') { $k++; continue }
+                if ($o -eq '--') { $k++; break }
+                if (-not $o.StartsWith('-')) { break }
+                if ($b -eq 'env' -and ($o -cmatch '^-[a-zA-Z0-9]*S(.*)$' -or $o -match '^--split-string(?:=(.*))?$')) {   # env -S 'cmd args'
+                    $v = $Matches[1]; if (-not $v) { $v = & $rest ($k + 1) }
+                    $res.Body = $v; $res.Bash = $true; return $res
+                }
+                if ($o -cin $WrapOpts[$b]) { $k += 2 } else { $k++ }
+            }
+            if ($b -eq 'timeout' -and $k -lt $w.Count) { $k++ }                          # the duration
+            continue
+        }
+        if ($b -in @('eval', 'iex', 'invoke-expression')) {
+            $res.Body = (& $rest ($k + 1)) -replace '(?i)^-Command\s+', ''; $res.Bash = ($b -eq 'eval'); return $res
+        }
+        if ($b -in $Shells) {
+            for ($x = $k + 1; $x -lt $w.Count - 1; $x++) {
+                $o = Get-Unquoted $w[$x] $Bash
+                if ($o -cmatch '^-[A-Za-z]*c[A-Za-z]*$') { $res.Body = Get-Unquoted $w[$x + 1] $Bash; $res.Bash = $true; return $res }
+                if (-not $o.StartsWith('-')) { break }                                   # sh script.sh: a file, not text
+            }
+            break
+        }
+        if ($b -in @('pwsh', 'powershell', 'pwsh-preview')) {
+            for ($x = $k + 1; $x -lt $w.Count; $x++) {
+                $o = Get-Unquoted $w[$x] $Bash
+                if ($o -match '^[-/]e(?:c|n(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?)?$') {   # -EncodedCommand and its abbreviations
+                    if ($x + 1 -ge $w.Count) { break }
+                    try { $res.Body = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String((Get-Unquoted $w[$x + 1] $Bash))) } catch { $res.Bad = $true }
+                    $res.Bash = $false; return $res
+                }
+                if ($o -match '^[-/]c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$') { $res.Body = & $rest ($x + 1); $res.Bash = $false; return $res }
+                if ($o -match '^[-/]f(?:i(?:l(?:e)?)?)?$') { break }                       # -File: a script file
+                if (-not $o.StartsWith('-') -and -not $o.StartsWith('/')) { $res.Body = & $rest $x; $res.Bash = $false; return $res }   # 5.1: the default is -Command
+            }
+            break
+        }
+        if ($b -eq 'cmd') {
+            for ($x = $k + 1; $x -lt $w.Count; $x++) {
+                $o = Get-Unquoted $w[$x] $Bash
+                if ($o -match '^/[ckCK](.*)$') { $res.Body = (($Matches[1] + ' ' + (& $rest ($x + 1))).Trim()); $res.Bash = $false; return $res }
+            }
+            break
+        }
+        break
+    }
+    if ($k -gt 0 -and $k -lt $w.Count) { $res.Leaf = ($w[$k..($w.Count - 1)] -join ' ') }
+    return $res
+}
+# Every leaf and body of a command, wrappers removed, nested shells read up to $MaxDepth deep.
+function Get-CommandParts([string]$s, [bool]$Bash) {
+    $all = New-Parts
+    $queue = [Collections.Generic.Queue[object]]::new(); $queue.Enqueue(@($s, $Bash, 0))
+    while ($queue.Count) {
+        $item = $queue.Dequeue(); $text = [string]$item[0]; $lang = [bool]$item[1]; $d = [int]$item[2]
+        if ($d -gt 0) { $all.Bodies.Add($text) }
+        $o = New-Parts
+        if ((Read-Script $text 0 $lang '' $o) -lt 0) { $all.Bad = $true }
+        foreach ($x in $o.Bodies) { $all.Bodies.Add($x) }
+        foreach ($l in $o.Leaves) {
+            $all.Leaves.Add($l)
+            $u = Get-Unwrapped $l $lang
+            if ($u.Bad) { $all.Bad = $true }
+            if ($u.Leaf) { $all.Leaves.Add($u.Leaf) }
+            if ($null -ne $u.Body) {
+                if ($d + 1 -gt $MaxDepth) { $all.Bad = $true } else { $queue.Enqueue(@($u.Body, $u.Bash, ($d + 1))) }
+            }
+        }
+        if ($all.Leaves.Count -gt 400) { $all.Bad = $true; break }
+    }
+    return $all
 }
 
 # Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
@@ -511,7 +833,7 @@ try {
             }
             'branch'   {
                 $merged = 'could not be checked'
-                $bm = [regex]::Match($flatAll, "(?i)$GitPre(branch\b[^;&|\n]*)")
+                $bm = [regex]::Match($script:askText, "(?i)$GitPre(branch\b[^;&|\n]*)")
                 $names = @(($bm.Groups[1].Value -split '\s+') | Select-Object -Skip 1 | Where-Object { $_ -and -not $_.StartsWith('-') })
                 if ($bm.Success -and $bm.Value -notmatch '\s-C\s*\S' -and $names.Count -eq 1 -and $names[0] -match '^[\w./-]+$' -and $names[0] -notmatch '\.\.') {
                     $mb = Invoke-Git @('merge-base', '--is-ancestor', "refs/heads/$($names[0])", 'HEAD') @(0, 1, 128)
@@ -526,84 +848,110 @@ try {
         return "[kit] destructive: $r"
     }
 
-    # The command with commit messages and search patterns blanked (item 7), and with quotes and escapes removed.
-    $scan = Get-ScanText $cmd
-    $flat = $scan -replace '["''`]', ''
-    $flatAll = $flat -replace '\\', ''
-    $writes = $scan -match $WriteVerb
-    $destructive = Get-DestructiveKind @($scan, $flat, $flatAll)
+    # Every rule, on one text: the whole command, a nested script (body) or one simple command (leaf). $Raw is the text
+    # as written, $Scan the same with commit messages and search patterns blanked (item 7). A block exits at once
+    # (blocking wins); a destructive command is only noted, so that a block found in a later part still wins (16d).
+    # $Lists: the file-list rules (config reads and searches) need the whole pipe, so they skip single leaves.
+    function Test-Rules([string]$Raw, [string]$Scan, [bool]$Lists) {
+        $scan = $Scan
+        $flat = $scan -replace '["''`]', ''
+        $flatAll = $flat -replace '\\', ''
+        $writes = $scan -match $WriteVerb
+        $destructive = Get-DestructiveKind @($scan, $flat, $flatAll)
 
-    # RULE database
-    if ($cmd -match $DbTool -and -not ($cmd -match $PlainSearch -and $cmd -notmatch $Chained)) {
-        Stop-Call 'database' 'Claude never connects to a database. Write the SQL in your reply for the developer to review and run.'
-    }
-    # RULE packages
-    if ($cmd -match $Package) {
-        Stop-Call 'packages' 'package versions are not changed by Claude. Report it with /compat-check; Ketan decides.'
-    }
-    # RULE config (names)
-    foreach ($t in @($scan, $flat, $flatAll)) {
-        if ([regex]::Replace($t, $ExclusionText, ' ') -match $SecretFile) { Stop-Call 'config' $ConfigMsg }
-    }
-    # RULE config (reads)
-    if (Test-UnsafeRead $scan $tool) { Stop-Call 'config' $ReadMsg }
-    # RULE config (searches)
-    if (Test-UnsafeSearch $cmd) { Stop-Call 'config' $SearchMsg }
-
-    # RULE push-force / push-protected
-    foreach ($text in @($cmd, $flatAll)) {
-        foreach ($m in [regex]::Matches($text, $GitPush)) {
-            $tokens = @(($m.Groups[1].Value -replace '["''`]', ' ') -split '\s+' | Where-Object { $_ })
-            if ($tokens | Where-Object { $_ -match '[$%(){}*?]' }) { Stop-Call 'git-indirect' $IndirectMsg }
-            $flags  = @($tokens | Where-Object { $_.StartsWith('-') })
-            $pos    = @($tokens | Where-Object { -not $_.StartsWith('-') })
-            foreach ($f in $flags) {
-                if ($f -match '^--(force|force-with-lease|force-if-includes|mirror)(=|$)' -or $f -cmatch '^-[A-Za-z]*f[A-Za-z]*$') {
-                    Stop-Call 'push-force' 'Claude never force-pushes. Say what needs pushing; the developer decides.'
-                }
-            }
-            $protectedMsg = 'Claude never pushes to main, Development, QA, Staging or Production. Push a feature branch and open a pull request.'
-            if ($flags -contains '--all') { Stop-Call 'push-protected' $protectedMsg }
-            $needCurrent = ($pos.Count -le 1)                  # no refspec: pushes the current branch
-            foreach ($p in $pos) {
-                if ($p.StartsWith('+')) { Stop-Call 'push-force' 'Claude never force-pushes. Say what needs pushing; the developer decides.' }
-                foreach ($part in ($p -split ':')) {
-                    $ref = $part -replace '^refs/heads/', ''
-                    if ($ref -match "(?i)$ProtectedBranch") { Stop-Call 'push-protected' $protectedMsg }
-                    if ($ref -ieq 'HEAD' -or $ref -eq '@') { $needCurrent = $true }
-                }
-            }
-            if ($needCurrent -and (Test-ProtectedBranch)) { Stop-Call 'push-protected' $protectedMsg }
+        # RULE database
+        if ($Raw -match $DbTool -and -not ($Raw -match $PlainSearch -and $Raw -notmatch $Chained)) {
+            Stop-Call 'database' 'Claude never connects to a database. Write the SQL in your reply for the developer to review and run.'
         }
+        # RULE packages
+        if ($Raw -match $Package) {
+            Stop-Call 'packages' 'package versions are not changed by Claude. Report it with /compat-check; Ketan decides.'
+        }
+        # RULE config (names)
+        foreach ($t in @($scan, $flat, $flatAll)) {
+            if ([regex]::Replace($t, $ExclusionText, ' ') -match $SecretFile) { Stop-Call 'config' $ConfigMsg }
+        }
+        # RULE config (reads)
+        if ($Lists -and (Test-UnsafeRead $scan $tool)) { Stop-Call 'config' $ReadMsg }
+        # RULE config (searches)
+        if ($Lists -and (Test-UnsafeSearch $Raw)) { Stop-Call 'config' $SearchMsg }
+
+        # RULE push-force / push-protected
+        foreach ($text in @($Raw, $flatAll)) {
+            foreach ($m in [regex]::Matches($text, $GitPush)) {
+                $tokens = @(($m.Groups[1].Value -replace '["''`]', ' ') -split '\s+' | Where-Object { $_ })
+                if ($tokens | Where-Object { $_ -match '[$%(){}*?]' }) { Stop-Call 'git-indirect' $IndirectMsg }
+                $flags  = @($tokens | Where-Object { $_.StartsWith('-') })
+                $pos    = @($tokens | Where-Object { -not $_.StartsWith('-') })
+                foreach ($f in $flags) {
+                    $long = if ($f -match '^--([\w-]+)') { $Matches[1] } else { '' }        # 16d: abbreviations too (--forc, --mi)
+                    if (($long -and (@('force', 'force-with-lease', 'force-if-includes', 'mirror') | Where-Object { $_.StartsWith($long) })) -or $f -cmatch '^-[A-Za-z]*f[A-Za-z]*$') {
+                        Stop-Call 'push-force' 'Claude never force-pushes. Say what needs pushing; the developer decides.'
+                    }
+                }
+                $protectedMsg = 'Claude never pushes to main, Development, QA, Staging or Production. Push a feature branch and open a pull request.'
+                if ($flags | Where-Object { $_ -match '^--(a|al|all)$' }) { Stop-Call 'push-protected' $protectedMsg }
+                $needCurrent = ($pos.Count -le 1)                  # no refspec: pushes the current branch
+                foreach ($p in $pos) {
+                    if ($p.StartsWith('+')) { Stop-Call 'push-force' 'Claude never force-pushes. Say what needs pushing; the developer decides.' }
+                    foreach ($part in ($p -split ':')) {
+                        $ref = $part -replace '^refs/heads/', ''
+                        if ($ref -match "(?i)$ProtectedBranch") { Stop-Call 'push-protected' $protectedMsg }
+                        if ($ref -ieq 'HEAD' -or $ref -eq '@') { $needCurrent = $true }
+                    }
+                }
+                if ($needCurrent -and (Test-ProtectedBranch)) { Stop-Call 'push-protected' $protectedMsg }
+            }
+        }
+
+        # RULE git-config
+        if ($Raw -match $GitConfigSet -or $flat -match $GitConfigSet -or ($writes -and $scan -match $GitConfigFile)) {
+            Stop-Call 'git-config' 'Claude does not change git aliases, includes or push settings: they can hide a push. Ask the developer.'
+        }
+        # RULE git-pager
+        if ($Raw -match $GitGrepPager -or $flat -match $GitGrepPager) {
+            Stop-Call 'git-pager' 'git grep -O (also -nO..., --open-files-in-pager, --op...) runs another program, so it is blocked. Search without it: git grep -n ... -- ''*.cs''.'
+        }
+        # RULE git-indirect
+        if ($scan -match $GitIndirect -or ($scan -match $ShellAliasDef -and $flatAll -match '(?i)\bpush\b')) {
+            Stop-Call 'git-indirect' $IndirectMsg
+        }
+        # RULE kit-files
+        if ($writes -and $scan -match $KitPath) {
+            Stop-Call 'kit-files' '.claude/ and eval/ change only through a reviewed pull request. Put the proposed change in your reply.'
+        }
+        # RULE protected-branch
+        if (($writes -or $destructive -or $Raw -match $CommitLike) -and (Test-ProtectedBranch)) {
+            Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
+        }
+        # RULE run-option
+        if ($scan -match $RunOption -or $flat -match $RunOption -or $flatAll -match $RunOption) {
+            Stop-Call 'run-option' 'this option makes the command run another program or write a file, which the allow list does not expect, so it is blocked. Run the command without it (print to the screen instead of --output/-o; no --pre, --ext-diff, --textconv, pager, editor or -c program settings). If the developer needs it, they run it themselves.'
+        }
+        if ($destructive -and -not $script:askKind) { $script:askKind = $destructive; $script:askText = $flatAll }
     }
 
-    # RULE git-config
-    if ($cmd -match $GitConfigSet -or $flat -match $GitConfigSet -or ($writes -and $scan -match $GitConfigFile)) {
-        Stop-Call 'git-config' 'Claude does not change git aliases, includes or push settings: they can hide a push. Ask the developer.'
-    }
-    # RULE git-pager
-    if ($cmd -match $GitGrepPager -or $flat -match $GitGrepPager) {
-        Stop-Call 'git-pager' 'git grep -O (also -nO..., --open-files-in-pager, --op...) runs another program, so it is blocked. Search without it: git grep -n ... -- ''*.cs''.'
-    }
-    # RULE git-indirect
-    if ($scan -match $GitIndirect -or ($scan -match $ShellAliasDef -and $flatAll -match '(?i)\bpush\b')) {
-        Stop-Call 'git-indirect' $IndirectMsg
-    }
-    # RULE kit-files
-    if ($writes -and $scan -match $KitPath) {
-        Stop-Call 'kit-files' '.claude/ and eval/ change only through a reviewed pull request. Put the proposed change in your reply.'
-    }
-    # RULE protected-branch
-    if (($writes -or $destructive -or $cmd -match $CommitLike) -and (Test-ProtectedBranch)) {
-        Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
-    }
-    # RULE run-option
-    if ($scan -match $RunOption -or $flat -match $RunOption -or $flatAll -match $RunOption) {
-        Stop-Call 'run-option' 'this option makes the command run another program or write a file, which the allow list does not expect, so it is blocked. Run the command without it (print to the screen instead of --output/-o; no --pre, --ext-diff, --textconv, pager, editor or -c program settings). If the developer needs it, they run it themselves.'
+    # 16d: the whole command first (every rule as before), then each body and each leaf the splitter finds.
+    $script:askKind = $null; $script:askText = ''
+    $scanAll = Get-ScanText $cmd
+    Test-Rules $cmd $scanAll $true
+    # Fast path (timing): one plain command, with no separator, bracket, quote, escape, redirect or comment and no
+    # wrapper or shell word in front, is its own only part, so the splitter is skipped.
+    $plain = $scanAll -notmatch '[;&|()`${}<>#!\r\n''"\\]' -and $scanAll -notmatch $WrapperStart
+    $parts = if ($plain) { New-Parts } else { Get-CommandParts $scanAll ($tool -ne 'PowerShell') }
+    $seen = [Collections.Generic.HashSet[string]]::new(); [void]$seen.Add($scanAll)
+    # A part with no search tool and no git has no pattern or message to blank, so Get-ScanText is skipped for it.
+    $needScan = '(?i)\b(?:git|grep|egrep|fgrep|rg|findstr|select-string|sls)\b'
+    foreach ($b in $parts.Bodies) { if ($seen.Add($b)) { Test-Rules $b $(if ($b -match $needScan) { Get-ScanText $b } else { $b }) $true } }
+    foreach ($l in $parts.Leaves) { if ($seen.Add($l)) { Test-Rules $l $(if ($l -match $needScan) { Get-ScanText $l } else { $l }) $false } }
+    # RULE unparseable
+    if ($parts.Bad) {
+        if (Test-ProtectedBranch) { Stop-Call 'unparseable' "$UnparseableMsg This branch is protected, so it is blocked." }
+        if (-not $script:askKind) { $script:askKind = 'unparseable' }
     }
     # RULE destructive
-    if ($destructive) {
-        $reason = Get-DestructiveReason $destructive
+    if ($script:askKind) {
+        $reason = if ($script:askKind -eq 'unparseable') { "[kit] unparseable: $UnparseableMsg" } else { Get-DestructiveReason $script:askKind }
         $mode = [string]$evt.permission_mode
         if ($AskModes -ccontains $mode -and [string]$env:CLAUDE_CODE_ENTRYPOINT -notmatch '^sdk') {
             $reason += ' Tell the developer exactly what will be lost, and run it only if they agree.'
