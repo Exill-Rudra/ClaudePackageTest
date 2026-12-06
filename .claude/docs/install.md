@@ -62,6 +62,7 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
    - a shell write into `.claude/` or `eval/` (`sed -i`, `>`, `tee`, `mv`, `rm`, `git diff --output=…`, `Set-Content` …);
    - edits to an existing released script or a generated EF Core file;
    - **any file edit, shell write or commit while the current branch is `main`, `Development`, `QA`, `Staging`, `Staging/…`, `Production` or `Production/…` (any case), or a detached HEAD.** Shell writes include `git reset --hard`, `git clean`, `git restore` and `git checkout -- <file>`. Branches that only start with those words, such as `staging-fix-x`, are not protected. The hook reads the branch with `git symbolic-ref --short -q HEAD` in the project folder.
+   - destructive git and file commands: asks on a feature branch, blocked on a protected branch. These are `git reset --hard`/`--merge`/`--keep`, `git clean -f`, `git checkout -- <paths>`/`.`/`-f`, `git restore` (working tree), `git stash drop`/`clear`, `git branch -D`, `git switch -f`/`--discard-changes`, `git worktree remove --force`, and recursive deletes (`rm -r`, `Remove-Item -Recurse`, `rmdir /s`). The question says what would be lost (uncommitted and untracked file counts; for `branch -D`, whether the branch is merged) and a safer option. It asks only in default, acceptEdits and plan mode; in any other mode or a headless run it blocks with the same message.
    - Text that is not a command is ignored by the name, kit-path and redirect checks: a quoted commit message (`-m "…"`, or the `"$(cat <<'EOF' … EOF)"` form) and a search pattern. So `git grep -n appsettings -- '*.cs'` runs.
 3. **Outcome check after each shell command** (`.claude/hooks/kit-outcome.ps1`). The text guards can miss a differently worded write (`python -c`, `node -e`, a script file). So the kit also checks the result:
    - before each shell command it records a SHA-256 of every file under `.claude/` and `eval/` (untracked and ignored files too, such as `.claude/settings.local.json`) and of the git alias, include and push settings;
@@ -120,6 +121,7 @@ The kit sets `"defaultMode": "default"`. Safe work runs without prompts because 
 When auto mode is allowed:
 - every block above still applies;
 - the "asks you first" items still ask;
+- destructive git and file commands are blocked, not asked (the hook asks only in default, acceptEdits and plan mode);
 - auto mode's own reviewer decides on actions outside the repo, such as writing to `/tmp`, without asking.
 
 Do not add broad allow rules for `Bash`, or for paths outside the repo, in your own settings.

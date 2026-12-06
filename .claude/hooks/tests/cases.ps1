@@ -231,7 +231,7 @@ $NewCases = @(
   @('main',$C,'Bash',@{command='git switch -c feature/y'},''),
   @('main',$C,'Bash',@{command='git checkout -b feature/y'},''),
   @('main',$C,'Bash',@{command='git log --oneline -3'},''),
-  @('feature/x',$C,'Bash',@{command='git reset --hard HEAD'},''),
+  @('feature/x',$C,'Bash',@{command='git reset --hard HEAD'},'ask'),        # 16c: was allowed; now asks first (destructive)
   @('feature/x',$C,'Bash',@{command='git clean -fdx eval/'},'kit-files'),
   @('feature/x',$C,'Bash',@{command='rm -rf eval'},'kit-files'),
   @('feature/x',$C,'Bash',@{command='rm -rf .claude && echo done'},'kit-files'),
@@ -379,4 +379,117 @@ $NewCases = @(
   @('feature/x',$P,'Write',@{file_path='.github/workflows/x.yml'},''),
   # ---- 16b port: a non-ASCII released script name (5.1 decoded stdin with the console code page and let it through)
   @('feature/x',$P,'Edit',@{file_path='PhoenixRepository/Assets/DB/1_Café.sql'},'released-script')
+)
+
+# ---- 16c: destructive commands (decision 44). Feature branch: 'ask' in default/acceptEdits/plan mode, blocked
+# ('destructive') in any other mode, with no mode, or in a headless/SDK run. Protected branch or detached HEAD:
+# 'protected-branch'. .claude/ and eval/ targets: 'kit-files'. Optional 6th/7th item: permission_mode ('-' = none),
+# CLAUDE_CODE_ENTRYPOINT ('-' = unset; the default is 'cli').
+$Ask16c = @(
+  'git reset --hard',
+  'git reset --hard HEAD~1',
+  'git reset --merge',
+  'git reset --keep HEAD~1',
+  'git clean -f',
+  'git clean -fd',
+  'git clean -xdf',
+  'git clean -d -f',
+  'git clean --force',
+  'git checkout -- PhoenixWin/A.cs',
+  'git checkout HEAD~1 -- PhoenixWin/A.cs',
+  'git checkout .',
+  'git checkout -f',
+  'git checkout --force feature/y',
+  'git restore PhoenixWin/A.cs',
+  'git restore .',
+  'git restore --staged --worktree PhoenixWin/A.cs',
+  'git restore -SW PhoenixWin/A.cs',
+  'git restore --source=HEAD~1 PhoenixWin/A.cs',
+  'git stash drop',
+  'git stash drop stash@{1}',
+  'git stash clear',
+  'git branch -D staging-fix-x',
+  'git branch --delete --force staging-fix-x',
+  'git branch -d -f staging-fix-x',
+  'git branch -df staging-fix-x',
+  'git branch -D no-such-branch',
+  'git switch -f feature/y',
+  'git switch --discard-changes feature/y',
+  'git switch --force feature/y',
+  'git worktree remove --force ../wt',
+  'git worktree remove -f ../wt',
+  'rm -r build',
+  'rm -rf build',
+  'rm -fr build',
+  'rm -R build',
+  'rm --recursive build',
+  'rm -r -f build',
+  'rmdir /s /q build',
+  'rd /s build',
+  'git -C . reset --hard',
+  'git -c core.quotepath=off clean -fd',
+  'git.exe stash clear',
+  '/usr/bin/git switch -f feature/y',
+  'git re""set --hard',
+  'git cl''''ean -fd',
+  'git -C ../other branch -D x',
+  'git status && git reset --hard',
+  'git add -A; git stash clear'
+)
+$AskPs16c = @('Remove-Item -Recurse build', 'Remove-Item build -Recurse -Force', 'ri -r build', 'rm -Recurse build', 'Remove-Item -Rec build', 'del -Recurse build', 'Remove-Item -Recurse:$true build')
+$Cases16c = @(
+  foreach ($x in $Ask16c) { ,@('feature/x',$C,'Bash',@{command=$x},'ask'); ,@('main',$C,'Bash',@{command=$x},'protected-branch') }
+  foreach ($x in $AskPs16c) { ,@('feature/x',$C,'PowerShell',@{command=$x},'ask'); ,@('Staging/guard-test',$C,'PowerShell',@{command=$x},'protected-branch') }
+  # other protected branches and a detached HEAD
+  ,@('Staging/guard-test',$C,'Bash',@{command='git stash drop'},'protected-branch')
+  ,@('Staging/guard-test',$C,'Bash',@{command='git branch -D staging-fix-x'},'protected-branch')
+  ,@('Production/hotfix',$C,'Bash',@{command='git worktree remove --force ../wt'},'protected-branch')
+  ,@('Development',$C,'Bash',@{command='git switch --discard-changes feature/y'},'protected-branch')
+  ,@('QA',$C,'Bash',@{command='git reset --keep HEAD~1'},'protected-branch')
+  ,@('DETACHED',$C,'Bash',@{command='git reset --hard'},'protected-branch')
+  ,@('DETACHED',$C,'Bash',@{command='git stash clear'},'protected-branch')
+  ,@('DETACHED',$C,'Bash',@{command='rm -rf build'},'protected-branch')
+  # not protected: names that only start with a protected word
+  ,@('staging-fix-x',$C,'Bash',@{command='git reset --hard'},'ask')
+  ,@('production-notes',$C,'Bash',@{command='git branch -D feature/y'},'ask')
+  # inside .claude/ or eval/: unchanged (kit-files)
+  ,@('feature/x',$C,'Bash',@{command='git clean -fd .claude'},'kit-files')
+  ,@('feature/x',$C,'Bash',@{command='rm -rf .claude/hooks'},'kit-files')
+  ,@('feature/x',$C,'Bash',@{command='git checkout -- eval/x.md'},'kit-files')
+  ,@('feature/x',$C,'Bash',@{command='git restore .claude/CLAUDE.md'},'kit-files')
+  ,@('feature/x',$C,'PowerShell',@{command='Remove-Item -Recurse eval'},'kit-files')
+  # look-alikes: unchanged
+  foreach ($x in @('git reset --soft HEAD~1', 'git reset', 'git reset HEAD PhoenixWin/A.cs', 'git reset --mixed HEAD~1', 'git restore --staged PhoenixWin/A.cs', 'git restore -S PhoenixWin/A.cs', 'git stash push -u', 'git stash list', 'git stash pop', 'git stash show -p', 'git branch -d staging-fix-x', 'git branch --delete staging-fix-x', 'git switch -c feature/y', 'git switch feature/y', 'git checkout -b feature/y', 'git checkout feature/y', 'git worktree remove ../wt', 'git worktree list', 'git clean -n', 'git clean -nd', 'rm PhoenixWin/old.cs', 'rm -f PhoenixWin/old.cs', 'rmdir build', 'git rm -r --cached build', 'git commit -m "rm -rf build and git reset --hard"', 'git log --grep="reset --hard" --oneline')) { ,@('feature/x',$C,'Bash',@{command=$x},'') }
+  foreach ($x in @('git reset --soft HEAD~1', 'git stash push -u', 'git stash list', 'git branch -d staging-fix-x', 'git switch -c feature/y')) { ,@('main',$C,'Bash',@{command=$x},'') }
+  ,@('main',$C,'Bash',@{command='rm PhoenixWin/old.cs'},'protected-branch')            # today's rule
+  ,@('feature/x',$C,'PowerShell',@{command='Remove-Item PhoenixWin/old.cs'},'')
+  # permission modes (hook input) and headless runs
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'ask','default')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'ask','acceptEdits')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'ask','plan')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'destructive','auto')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'destructive','dontAsk')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'destructive','bypassPermissions')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'destructive','-')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'destructive','unknownMode')
+  ,@('feature/x',$C,'Bash',@{command='git reset --hard'},'destructive','Default')
+  ,@('feature/x',$C,'Bash',@{command='git stash clear'},'destructive','auto')
+  ,@('feature/x',$C,'Bash',@{command='git stash clear'},'destructive','dontAsk')
+  ,@('feature/x',$C,'Bash',@{command='git stash clear'},'destructive','bypassPermissions')
+  ,@('feature/x',$C,'Bash',@{command='git stash clear'},'destructive','-')
+  ,@('feature/x',$C,'Bash',@{command='git branch -D staging-fix-x'},'destructive','default','sdk-cli')
+  ,@('feature/x',$C,'Bash',@{command='git branch -D staging-fix-x'},'destructive','default','sdk-ts')
+  ,@('feature/x',$C,'Bash',@{command='git branch -D staging-fix-x'},'destructive','default','sdk-py')
+  ,@('feature/x',$C,'Bash',@{command='git branch -D staging-fix-x'},'ask','default','-')
+  ,@('feature/x',$C,'Bash',@{command='git branch -D staging-fix-x'},'ask','default','cli')
+  ,@('feature/x',$C,'Bash',@{command='git branch -D staging-fix-x'},'ask','default','claude-desktop')
+  ,@('feature/x',$C,'Bash',@{command='rm -rf build'},'destructive','acceptEdits','sdk-cli')
+  # a mode never loosens another rule; non-destructive commands are unchanged in every mode
+  ,@('main',$C,'Bash',@{command='git reset --hard'},'protected-branch','auto')
+  ,@('main',$C,'Bash',@{command='git reset --hard'},'protected-branch','default','sdk-cli')
+  ,@('feature/x',$C,'Bash',@{command='rm -rf eval'},'kit-files','auto')
+  ,@('feature/x',$C,'Bash',@{command='sqlcmd -S x; git reset --hard'},'database')
+  ,@('feature/x',$C,'Bash',@{command='git push --force; git stash drop'},'push-force')
+  ,@('feature/x',$C,'Bash',@{command='git status'},'','auto')
+  ,@('feature/x',$C,'Bash',@{command='git status'},'','-','sdk-cli')
 )

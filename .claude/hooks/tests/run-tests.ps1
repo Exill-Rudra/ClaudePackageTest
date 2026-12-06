@@ -35,18 +35,26 @@ $KitRunIn = if ($Interp -eq 'ps51') { ConvertTo-Win $KitRun } else { $KitRun }
 # One hook call, as settings.json makes it: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command <text>.
 # Returns the [kit] tag ('' = allowed, exitN = not a verdict), message, time. On ps51 the text is prefixed with the
 # test-only PATH (git shim, fake dotnet) and LOCALAPPDATA.
+# 'ask' = exit 0 with a PreToolUse "ask" decision on stdout whose reason is a [kit] line (16c). -Entry sets
+# CLAUDE_CODE_ENTRYPOINT for the hook ('-' = unset); empty leaves the environment as it is.
 $HookCall = {
-    param([string]$Json, [string]$CmdText, [string]$Interp, [string]$Ps51)
+    param([string]$Json, [string]$CmdText, [string]$Interp, [string]$Ps51, [string]$Entry = '')
+    if ($Entry -eq '-') { $CmdText = "Remove-Item Env:CLAUDE_CODE_ENTRYPOINT -ErrorAction SilentlyContinue; $CmdText" }
+    elseif ($Entry) { $CmdText = "`$env:CLAUDE_CODE_ENTRYPOINT = '$Entry'; $CmdText" }
     $sw = [Diagnostics.Stopwatch]::StartNew()
     if ($Interp -eq 'ps51') {
         $t = "`$env:PATH = `$env:KIT_PATH_ADD + [char]59 + `$env:PATH; if (`$env:KIT_TEST_LAD) { `$env:LOCALAPPDATA = `$env:KIT_TEST_LAD }; $CmdText"
-        $err = $Json | & $Ps51 -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $t 2>&1
+        $all = $Json | & $Ps51 -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $t 2>&1
     } else {
-        $err = $Json | & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $CmdText 2>&1
+        $all = $Json | & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $CmdText 2>&1
     }
     $code = $LASTEXITCODE; $sw.Stop()
+    $err = @($all | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+    $out = (@($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Out-String).Trim()
     $msg = ($err | Out-String).Trim()
-    $got = if ($code -eq 0) { '' } elseif ($code -eq 2 -and $msg -match '^\[kit\] ([\w-]+):') { $Matches[1] } else { "exit$code" }
+    $got = if ($code -eq 0 -and $out -match '^\{"hookSpecificOutput":\{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"\[kit\] [\w-]+: [^"\\]*"\}\}$') { $msg = $out; 'ask' }
+           elseif ($code -eq 0) { if ($out) { $msg = $out; 'exit0-stdout' } else { '' } }
+           elseif ($code -eq 2 -and $msg -match '^\[kit\] ([\w-]+):') { $Matches[1] } else { "exit$code" }
     return [pscustomobject]@{ Got = $got; Msg = $msg; Ms = $sw.ElapsedMilliseconds; Code = $code }
 }
 
@@ -120,28 +128,30 @@ exit $LASTEXITCODE
         $env:PATH = "$FakeBin$([IO.Path]::PathSeparator)$savedPath"
     }
 
-    # ---- 1. Guard cases (old and new counted separately). They only read the repo, so each branch's cases run in parallel.
-    $all = @(foreach ($c in $OldCases) { ,(@('old') + $c) }) + @(foreach ($c in $NewCases) { ,(@('new') + $c) })
+    # ---- 1. Guard cases (old, new and 16c counted separately). They only read the repo, so each branch's cases run in parallel.
+    $all = @(foreach ($c in $OldCases) { ,(@('old') + $c) }) + @(foreach ($c in $NewCases) { ,(@('new') + $c) }) + @(foreach ($c in $Cases16c) { ,(@('16c') + $c) })
     foreach ($g in ($all | Group-Object { $_[1] })) {
         Switch-TestBranch $g.Name
         $evCwd = if ($Interp -eq 'ps51') { ConvertTo-Win $Proj } else { $Proj }
         $HookCallText = $HookCall.ToString()
         $StartCmds = @{ 'guard-paths' = (Get-StartCommand 'guard-paths' '' $KitRunIn); 'guard-commands' = (Get-StartCommand 'guard-commands' '' $KitRunIn) }
         $results = $g.Group | ForEach-Object -ThrottleLimit ([Environment]::ProcessorCount) -Parallel {
-            $set, $branch, $script, $tool, $inp, $want = $_
-            $json = @{ session_id = 't'; hook_event_name = 'PreToolUse'; cwd = $using:evCwd; permission_mode = 'default'; tool_name = $tool; tool_input = $inp } | ConvertTo-Json -Compress -Depth 8
+            $set, $branch, $script, $tool, $inp, $want, $mode, $entry = $_      # mode: $null = 'default', '-' = no field; entry: CLAUDE_CODE_ENTRYPOINT
+            $ev = @{ session_id = 't'; hook_event_name = 'PreToolUse'; cwd = $using:evCwd; permission_mode = $(if ($mode) { $mode } else { 'default' }); tool_name = $tool; tool_input = $inp }
+            if ($mode -eq '-') { $ev.Remove('permission_mode') }
+            $json = $ev | ConvertTo-Json -Compress -Depth 8
             Set-Location $using:Proj
             $call = [scriptblock]::Create($using:HookCallText)
-            $r = & $call $json ($using:StartCmds)[($script -replace '\.ps1$', '')] $using:Interp $using:Ps51
+            $r = & $call $json ($using:StartCmds)[($script -replace '\.ps1$', '')] $using:Interp $using:Ps51 $(if ($entry) { $entry } else { 'cli' })
             $got = $r.Got; $msg = $r.Msg; $sw = [pscustomobject]@{ ElapsedMilliseconds = $r.Ms }
             $leak = $msg -match 'FAKE|select 1|GuardNeedle'                   # a message must never echo content or the command
             $ok = ($got -eq $want) -and -not $leak
             $what = if ($inp.command) { $inp.command } elseif ($inp.file_path) { $inp.file_path } elseif ($inp.notebook_path) { $inp.notebook_path } else { ($inp | ConvertTo-Json -Compress) }
-            [pscustomobject]@{ ok = $(if ($ok) { 'PASS' } else { 'FAIL' }); set = $set; branch = $branch; tool = $tool; input = ($what -replace "`r?`n", '\n'); expected = $(if ($want) { $want } else { 'allow' }); actual = $(if ($got) { $got } else { 'allow' }); ms = $sw.ElapsedMilliseconds }
+            [pscustomobject]@{ ok = $(if ($ok) { 'PASS' } else { 'FAIL' }); set = $set; branch = $branch; tool = $tool; input = ($what -replace "`r?`n", '\n'); expected = $(if ($want) { $want } else { 'allow' }) + $(if ($mode -or $entry) { " [$(if ($mode) { $mode } else { 'default' })$(if ($entry) { ", $entry" })]" } else { '' }); actual = $(if ($got) { $got } else { 'allow' }); ms = $sw.ElapsedMilliseconds }
         }
         foreach ($r in $results) { $rows.Add($r) }
     }
-    foreach ($set in @('old', 'new')) {
+    foreach ($set in @('old', 'new', '16c')) {
         $mine = @($rows | Where-Object set -eq $set)
         $counts["guard cases ($set)"] = "$(@($mine | Where-Object ok -eq 'PASS').Count) pass, $(@($mine | Where-Object ok -eq 'FAIL').Count) fail"
     }

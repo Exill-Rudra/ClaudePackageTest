@@ -6,19 +6,23 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database               453  a database tool, also behind a wrapper
-#   packages               457  adding, removing or updating a package
-#   config (names)         461  a config file named in the command
-#   config (reads)         465  a reader given a wildcard or a file list that could include a config file
-#   config (searches)      467  a search over a folder or the whole repo
-#   push-force/-protected  470  force pushes; pushes to protected branches
-#   git-config             497  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager              501  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           505  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files              509  a shell write into .claude/ or eval/
-#   protected-branch       513  a write or commit while on a protected branch or a detached HEAD
-#   run-option             517  an option that runs a program or writes a file (git --output/--ext-diff/--textconv/-c program
+#   database               536  a database tool, also behind a wrapper
+#   packages               540  adding, removing or updating a package
+#   config (names)         544  a config file named in the command
+#   config (reads)         548  a reader given a wildcard or a file list that could include a config file
+#   config (searches)      550  a search over a folder or the whole repo
+#   push-force/-protected  553  force pushes; pushes to protected branches
+#   git-config             580  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager              584  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           588  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files              592  a shell write into .claude/ or eval/
+#   protected-branch       596  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option             600  an option that runs a program or writes a file (git --output/--ext-diff/--textconv/-c program
 #                                settings, rg --pre, iconv -o, dotnet -p:Pre/PostBuildEvent)
+#   destructive            604  ASKS first, on a feature branch in default/acceptEdits/plan mode, before a command that
+#                                throws work away (reset --hard/--merge/--keep, clean -f, checkout --/./-f, restore,
+#                                stash drop/clear, branch -D, switch -f, worktree remove --force, recursive deletes);
+#                                blocked in any other mode or a headless run, and on a protected branch (above)
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -84,6 +88,46 @@ $RunOption = "(?i)$GitWord[^;&|\n]*?\s[""']?(?:--output(?![\w-])|--ext-diff(?![\
 $GitIndirect   = "(?i)$GitWord$GitGlobal" + '\s+(?:["''\\]|[^\s;&|]*[`$%])'
 # A shell alias or function whose body pushes.
 $ShellAliasDef = '(?i)\balias\s+[\w.-]+=|\b(?:set|new)-alias\b|\bfunction\s+[\w-]+|[\w-]+\s*\(\)\s*\{'
+
+# Item 16c: commands that throw away uncommitted, untracked or unmerged work (decision 44). Kind -> pattern.
+# A short-flag cluster is case-sensitive (-D is not -d, -f is not -F); (?=\s|$) ends a flag.
+$GitPre = "$GitWord$GitGlobal\s+"
+function Get-Cluster([string]$L) { return "(?-i:-[A-Za-z]*$L[A-Za-z]*)(?=\s|$)" }
+$ForceCl = Get-Cluster 'f'; $DelForceCl = Get-Cluster 'D'; $DelCl = Get-Cluster 'd'; $RecurseCl = Get-Cluster '[rR]'   # names differ in more than case
+$DestructiveRe = [ordered]@{
+    'reset'    = "(?i)${GitPre}reset\b[^;&|\n]*?\s--(?:hard|merge|keep)(?=\s|$)"
+    'clean'    = "(?i)${GitPre}clean\b[^;&|\n]*?\s(?:$ForceCl|--force(?=\s|$))"
+    'checkout' = "(?i)${GitPre}checkout\b[^;&|\n]*?\s(?:--(?=\s|$)|\.(?=\s|$)|$ForceCl|--force(?=\s|$))"
+    'restore'  = "(?i)${GitPre}restore\b([^;&|\n]*)"                                  # unless only --staged: see Get-DestructiveKind
+    'stash'    = "(?i)${GitPre}stash\s+(?:drop|clear)(?=\s|$)"
+    'branch'   = "(?i)${GitPre}branch\b[^;&|\n]*?\s(?:$DelForceCl|(?:--delete(?=\s|$)|$DelCl)[^;&|\n]*?\s(?:--force(?=\s|$)|$ForceCl)|(?:--force(?=\s|$)|$ForceCl)[^;&|\n]*?\s(?:--delete(?=\s|$)|$DelCl)|(?-i:-[A-Za-z]*(?:d[A-Za-z]*f|f[A-Za-z]*d)[A-Za-z]*)(?=\s|$))"
+    'switch'   = "(?i)${GitPre}switch\b[^;&|\n]*?\s(?:--force|--discard-changes)(?=\s|$)|(?i)${GitPre}switch\b[^;&|\n]*?\s$ForceCl"
+    'worktree' = "(?i)${GitPre}worktree\s+remove\b[^;&|\n]*?\s(?:--force(?=\s|$)|$ForceCl)"
+    'delete'   = "(?i)(?<!$GitWord$GitGlobal\s+)(?<![\w.$-])rm(?:\.exe)?\s+(?:[^;&|\n]*?\s)?(?:$RecurseCl|--recursive(?=\s|$))" +
+                 "|(?<![\w.$-])(?:remove-item|ri|del|erase|rd|rmdir)(?:\.exe)?\s+(?:[^;&|\n]*?\s)?-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?=\s|:|$)" +
+                 "|(?<![\w.$-])(?:rmdir|rd)(?:\.exe)?\s+(?:[^;&|\n]*?\s)?/s(?=\s|$)"
+}
+# The first destructive kind in any of the given texts, or $null. git restore counts unless it only unstages
+# (--staged/-S without --worktree/-W).
+function Get-DestructiveKind([string[]]$Texts) {
+    foreach ($t in $Texts) {
+        foreach ($k in $DestructiveRe.Keys) {
+            foreach ($m in [regex]::Matches($t, $DestructiveRe[$k])) {
+                if ($k -eq 'restore') {
+                    $a = ' ' + $m.Groups[1].Value + ' '
+                    $staged = $a -match '\s(?:--staged|(?-i:-[A-Za-z]*S[A-Za-z]*))(?=\s)'
+                    $wt = $a -match '\s(?:--worktree|(?-i:-[A-Za-z]*W[A-Za-z]*))(?=\s)'
+                    if ($staged -and -not $wt) { continue }
+                }
+                return $k
+            }
+        }
+    }
+    return $null
+}
+# "Ask" works only where a person answers the prompt (decision 44; planner, 6 Dec). Any other mode, a missing mode,
+# or a headless/SDK run (CLAUDE_CODE_ENTRYPOINT sdk-*) blocks with the same reason.
+$AskModes = @('default', 'acceptEdits', 'plan')
 
 function Get-Leaf([string]$g) { return (($g -replace '\\', '/') -split '/')[-1] }
 function Expand-Braces([string]$g) {   # one level: *.{json,config} -> *.json, *.config
@@ -412,13 +456,13 @@ function Read-HookInput {
         }
         foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
         return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
-                                  tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
+                                  tool_use_id = (Get-Text $r 'tool_use_id'); permission_mode = (Get-Text $r 'permission_mode'); tool_input = [pscustomobject]$in }
     }
     $r = $raw | ConvertFrom-Json
     function Get-Str($v) { if ($v -is [string]) { return $v }; return $null }
     foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
     return [pscustomobject]@{ tool_name = (Get-Str $r.tool_name); cwd = (Get-Str $r.cwd); session_id = (Get-Str $r.session_id)
-                              tool_use_id = (Get-Str $r.tool_use_id); tool_input = [pscustomobject]$in }
+                              tool_use_id = (Get-Str $r.tool_use_id); permission_mode = (Get-Str $r.permission_mode); tool_input = [pscustomobject]$in }
 }
 
 try {
@@ -444,11 +488,50 @@ try {
         return $script:branchState
     }
 
+    # git in the project folder; a failure throws, so the guard blocks (fail closed). Returns the output lines.
+    function Invoke-Git([string[]]$GitArgs, [int[]]$OkCodes = @(0)) {
+        $ErrorActionPreference = 'Continue'
+        $o = @(& git -C $proj @GitArgs 2>$null)
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($OkCodes -notcontains $code) { throw 'git failed' }
+        return [pscustomobject]@{ Lines = $o; Code = $code }
+    }
+    # What a destructive command would lose (counts only: never a path, a branch name or the command) and a safer option.
+    function Get-DestructiveReason([string]$Kind) {
+        $st = @((Invoke-Git @('status', '--porcelain', '--untracked-files=all')).Lines | Where-Object { $_ })
+        $untracked = @($st | Where-Object { $_.StartsWith('??') }).Count
+        $changed = $st.Count - $untracked
+        $here = "This repo has $changed file(s) with uncommitted changes and $untracked untracked file(s)."
+        $r = switch ($Kind) {
+            'clean'    { "git clean deletes untracked files for good (with -x also ignored ones). $here Safer: git clean -n lists them first, or git stash push -u keeps them." }
+            'stash'    {
+                $n = @((Invoke-Git @('stash', 'list')).Lines | Where-Object { $_ }).Count
+                "This deletes stashed work ($n stash entr$(if ($n -eq 1) { 'y' } else { 'ies' }) now), which is on no branch and hard to get back. Safer: git stash branch <new-branch> keeps it on a branch."
+            }
+            'branch'   {
+                $merged = 'could not be checked'
+                $bm = [regex]::Match($flatAll, "(?i)$GitPre(branch\b[^;&|\n]*)")
+                $names = @(($bm.Groups[1].Value -split '\s+') | Select-Object -Skip 1 | Where-Object { $_ -and -not $_.StartsWith('-') })
+                if ($bm.Success -and $bm.Value -notmatch '\s-C\s*\S' -and $names.Count -eq 1 -and $names[0] -match '^[\w./-]+$' -and $names[0] -notmatch '\.\.') {
+                    $mb = Invoke-Git @('merge-base', '--is-ancestor', "refs/heads/$($names[0])", 'HEAD') @(0, 1, 128)
+                    $merged = switch ($mb.Code) { 0 { 'is merged into the current branch, so no commits are lost' } 1 { 'is NOT merged into the current branch: its unmerged commits would be lost' } default { 'could not be checked (no such local branch)' } }
+                }
+                "git branch -D deletes a branch even if its commits are merged nowhere. The branch you named $merged. Safer: git branch -d, which refuses to delete unmerged work."
+            }
+            'worktree' { 'git worktree remove --force deletes the worktree folder even when it has uncommitted or untracked files. Safer: run it without --force, which refuses when there are changes.' }
+            'delete'   { "A recursive delete removes a whole folder, including any uncommitted or untracked files in it. $here Safer: delete the named files instead of the folder, or git stash push -u first." }
+            default    { "This command throws away uncommitted changes. $here Safer: git stash push -u first (git stash pop brings the work back)." }
+        }
+        return "[kit] destructive: $r"
+    }
+
     # The command with commit messages and search patterns blanked (item 7), and with quotes and escapes removed.
     $scan = Get-ScanText $cmd
     $flat = $scan -replace '["''`]', ''
     $flatAll = $flat -replace '\\', ''
     $writes = $scan -match $WriteVerb
+    $destructive = Get-DestructiveKind @($scan, $flat, $flatAll)
 
     # RULE database
     if ($cmd -match $DbTool -and -not ($cmd -match $PlainSearch -and $cmd -notmatch $Chained)) {
@@ -511,12 +594,25 @@ try {
         Stop-Call 'kit-files' '.claude/ and eval/ change only through a reviewed pull request. Put the proposed change in your reply.'
     }
     # RULE protected-branch
-    if (($writes -or $cmd -match $CommitLike) -and (Test-ProtectedBranch)) {
+    if (($writes -or $destructive -or $cmd -match $CommitLike) -and (Test-ProtectedBranch)) {
         Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
     }
     # RULE run-option
     if ($scan -match $RunOption -or $flat -match $RunOption -or $flatAll -match $RunOption) {
         Stop-Call 'run-option' 'this option makes the command run another program or write a file, which the allow list does not expect, so it is blocked. Run the command without it (print to the screen instead of --output/-o; no --pre, --ext-diff, --textconv, pager, editor or -c program settings). If the developer needs it, they run it themselves.'
+    }
+    # RULE destructive
+    if ($destructive) {
+        $reason = Get-DestructiveReason $destructive
+        $mode = [string]$evt.permission_mode
+        if ($AskModes -ccontains $mode -and [string]$env:CLAUDE_CODE_ENTRYPOINT -notmatch '^sdk') {
+            $reason += ' Tell the developer exactly what will be lost, and run it only if they agree.'
+            $json = '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"' + ($reason -replace '\\', '\\' -replace '"', '\"') + '"}}'
+            [Console]::Out.Write($json)
+            exit 0
+        }
+        [Console]::Error.WriteLine("$reason In this mode the kit can't ask the developer first, so it is blocked. Tell the developer what would be lost; they can run it themselves, or approve it in a session in default mode.")
+        exit 2
     }
     exit 0
 }
