@@ -4,8 +4,8 @@ Use this when the user says "flag it". If the user hasn't said what looks wrong,
 first and stop.
 
 The reply has exactly two parts. Nothing else: no headings, no recap, no extra offers.
-1. **At most 2 lines to Samuel**, e.g. "Here's the correction for Ketan; copy the block and send it
-   to him. Only he can change the notes." If an Atlassian or Jira tool is available in this chat, the
+1. **At most 2 lines to Samuel**, e.g. "Here's the correction for Ketan. Copy the block and send it
+   to Ketan; only Ketan can change the notes." If an Atlassian or Jira tool is available in this chat, the
    second line may offer to create a ticket labelled `kit-correction` with this text; create it only
    after a yes.
 2. **One copyable block** (a fenced `text` block) of **at most 120 words**, with these five lines:
