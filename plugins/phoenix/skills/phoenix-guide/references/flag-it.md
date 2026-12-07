@@ -1,16 +1,21 @@
 # Flag it: correction for Ketan
 
-Fill this in when the user says "flag it". Keep it short; Ketan reads it to decide whether a note
-or the answer is wrong. If the user hasn't said what looks wrong, ask in one line first.
+Use this when the user says "flag it". If the user hasn't said what looks wrong, ask that in one line
+first and stop.
 
-**Subject:** kit-correction: <topic in a few words>
+The reply has exactly two parts. Nothing else: no headings, no recap, no extra offers.
+1. **At most 2 lines to Samuel**, e.g. "Here's the correction for Ketan; copy the block and send it
+   to him. Only he can change the notes." If an Atlassian or Jira tool is available in this chat, the
+   second line may offer to create a ticket labelled `kit-correction` with this text; create it only
+   after a yes.
+2. **One copyable block** (a fenced `text` block) of **at most 120 words**, with these five lines:
 
-- **Question:** <what was asked, in the user's words>
-- **Answer given:** <two or three sentences> (how sure: <label given>)
-- **What looks wrong:** <the user's words>
-- **Relied on:** <each `file › symbol` read, or note such as `references/pricing.md`; or "notes only">
-- **Not visible from here:** <steps the answer couldn't see, if any>
+```text
+Question: <what was asked, in the user's words>
+Answer given: <one or two sentences>
+What looks wrong: <the user's words>
+Relied on: <each file › symbol read, or a note such as references/orders.md; then any step that was not visible from here>
+How sure: <the label the answer gave>
+```
 
-Then: if an Atlassian or Jira tool is available, offer to create a ticket labelled `kit-correction`
-with this text, and create it only after a yes. Otherwise give the text to send to Ketan.
-Never say a note has been changed.
+Never say a note has been changed: only a developer can change the notes.
