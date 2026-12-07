@@ -12,7 +12,7 @@ go straight to the draft.
 
 ## 2. The draft
 At most 1 line to Samuel, then ONE copyable block (a fenced `text` block). Aim for **about 280 words;
-never more than 350** (budget: steps ≤ 15 words each, at most 4 area bullets ≤ 20 words each, ACs
+never more than 400** (budget: steps ≤ 15 words each, at most 4 area bullets ≤ 20 words each, ACs
 ≤ 25 words each). These sections, in this order, and no others:
 1. **Title**: one line, business words.
 2. **Goal**: 1–2 sentences, business words, no class names.
@@ -56,6 +56,6 @@ folder) for the idea's key words and read what you cite. Check `references/prici
 `orders.md` for rules it would touch.
 
 ## Before sending
-- Count the block's words (at most 350); drop detail, never a section.
+- Count the block's words (at most 400); drop detail, never a section.
 - Read each AC: could a person or a test see it pass or fail? Reword any that can't.
 - Match each factual sentence to a file you read; reword as a guess, or drop, any that don't match.
