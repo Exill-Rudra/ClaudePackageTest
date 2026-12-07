@@ -59,7 +59,7 @@ $DbTool = '(?i)(?<![\w.-])(sqlcmd|invoke-sqlcmd|bcp|osql|dotnet[\s-]+ef)(?![\w-]
 $PlainSearch = '(?i)^\s*(git\s+grep|grep|egrep|fgrep|rg|select-string|findstr)\b'
 $Chained = '[;&|`\n]|\$\('
 $Package = '(?i)\bdotnet\s+(add|remove)\b[^;&|\n]*\bpackage\b|\bdotnet\s+package\s+(add|remove|update)\b|\bnuget(\.exe)?\s+(install|update|delete)\b|\b(install|update|uninstall)-package\b'
-$SecretFile = '(?i)appsettings|(?<![\w-])app\.config\b|\.pubxml\b|\.pfx\b|publishsettings'
+$SecretFile = '(?i)appsettings|(?<![\w-])(app|nuget)\.config\b|\.pubxml\b|\.pfx\b|publishsettings'
 $GitPush = "(?i)$GitWord$GitGlobal\s+(?:push|send-pack|subtree\s+push)\b([^;&|\n)<>]*)"
 $WriteVerb = '(?i)\bsed\b[^;&|\n]*\s-[A-Za-z]*i|\btee\b|(?<![0-9&>])>>?(?![&>])(?!\s*/dev/null)|\b(mv|cp|rm|rmdir|mkdir|touch|truncate|dd|ln)\b|\b(set-content|add-content|out-file|clear-content|new-item|remove-item|move-item|copy-item|rename-item)\b' +
              '|(?<![\w-])--output(?:=|\s)' +                                                                 # git diff --output=<file> and similar
@@ -70,8 +70,8 @@ $CommitLike = "(?i)$GitWord$GitGlobal\s+(commit|merge|cherry-pick|revert|am|reba
 # Exclusion forms are allowed to name config files: they keep them OUT of a search.
 $ExclusionText = '(?i)--exclude(-dir)?(=|\s+)("[^"]*"|''[^'']*''|\S+)|(-g|--glob|--iglob)(=|\s+)["'']?!("[^"]*"|[^\s"'']+)["'']?|["'']?:(!|\^|\(exclude\))[^\s"'']*["'']?|-Exclude\s+("[^"]*"|''[^'']*''|\S+)'
 # One example name per config type; a search is safe only if none of them can be read.
-$ConfigSamples = @('appsettings.json', 'appsettings.Production.json', 'App.config', 'Profile.pubxml', 'cert.pfx', 'site.publishsettings')
-$SearchMsg = 'a search over a folder or the whole repo can print config files. Limit it to code (grep --include=''*.cs'', rg -g ''*.cs'', git grep ... -- ''*.cs''), or exclude appsettings*.json, App.config, *.pubxml, *.pfx and *.publishsettings (--exclude=..., -g ''!...'', '':!...'').'
+$ConfigSamples = @('appsettings.json', 'appsettings.Production.json', 'App.config', 'NuGet.config', 'Profile.pubxml', 'cert.pfx', 'site.publishsettings')
+$SearchMsg = 'a search over a folder or the whole repo can print config files. Limit it to code (grep --include=''*.cs'', rg -g ''*.cs'', git grep ... -- ''*.cs''), or exclude appsettings*.json, App.config, NuGet.config, *.pubxml, *.pfx and *.publishsettings (--exclude=..., -g ''!...'', '':!...'').'
 $ConfigMsg = 'config and secret files are not read by Claude. Ask the developer for the setting name you need.'
 $ReadMsg   = 'a wildcard or a file list (xargs, find -exec, $(...), a variable, a pipe) can include config files. Read files by name, or limit the list to code (find . -name ''*.cs'').'
 $IndirectMsg = 'Claude spells out git commands and push targets in full. A variable, quotes inside a word, an alias or a function can hide a push to a protected branch.'

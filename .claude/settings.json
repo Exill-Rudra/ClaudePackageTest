@@ -6,11 +6,13 @@
     "deny": [
       "Read(**/appsettings*.json)",
       "Read(**/App.config)",
+      "Read(**/NuGet.config)",
       "Read(**/*.pubxml)",
       "Read(**/*.pfx)",
       "Read(**/*.publishsettings)",
       "Edit(**/appsettings*.json)",
       "Edit(**/App.config)",
+      "Edit(**/NuGet.config)",
       "Edit(**/*.pubxml)",
       "Edit(**/*.pfx)",
       "Edit(**/*.publishsettings)",

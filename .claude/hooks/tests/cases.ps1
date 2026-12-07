@@ -4,7 +4,7 @@
 # Staging, Staging/guard-test, Production/hotfix; 'DETACHED' = a detached HEAD.
 $P = 'guard-paths.ps1'; $C = 'guard-commands.ps1'
 
-# The 144 cases from the first guardrails pass (30 Nov), unchanged.
+# The 144 cases from the first guardrails pass (30 Nov). 16e: the four exclusion-list cases also exclude NuGet.config.
 $OldCases = @(
   # ---- guard-paths: config / secrets
   @('feature/x',$P,'Read',@{file_path='_guardtest/appsettings.json'},'config'),
@@ -148,11 +148,11 @@ $OldCases = @(
   @('feature/x',$C,'Bash',@{command='grep -rn x _guardtest --include=''*.config'''},'config'),
   @('feature/x',$C,'Bash',@{command='grep x _guardtest/appsettings.json'},'config'),
   @('feature/x',$C,'Bash',@{command='grep -n x --exclude=''*.pfx'' _guardtest/appsettings.json'},'config'),
-  @('feature/x',$C,'Bash',@{command='grep -rn GuardNeedle _guardtest --exclude=''appsettings*.json'' --exclude=App.config --exclude=''*.pubxml'' --exclude=''*.pfx'' --exclude=''*.publishsettings'''},''),
-  @('feature/x',$C,'Bash',@{command='grep -rn x . --exclude={appsettings*.json,App.config,*.pubxml,*.pfx,*.publishsettings}'},''),
+  @('feature/x',$C,'Bash',@{command='grep -rn GuardNeedle _guardtest --exclude=''appsettings*.json'' --exclude=App.config --exclude=NuGet.config --exclude=''*.pubxml'' --exclude=''*.pfx'' --exclude=''*.publishsettings'''},''),
+  @('feature/x',$C,'Bash',@{command='grep -rn x . --exclude={appsettings*.json,App.config,NuGet.config,*.pubxml,*.pfx,*.publishsettings}'},''),
   @('feature/x',$C,'Bash',@{command='rg -n GuardNeedle _guardtest -g ''*.cs'''},''),
-  @('feature/x',$C,'Bash',@{command='rg x -g ''!appsettings*.json'' -g ''!App.config'' -g ''!*.pubxml'' -g ''!*.pfx'' -g ''!*.publishsettings'''},''),
-  @('feature/x',$C,'Bash',@{command='git grep --untracked -n GuardNeedle -- _guardtest '':!*appsettings*.json'' '':!*App.config'' '':!*.pubxml'' '':!*.pfx'' '':!*.publishsettings'''},''),
+  @('feature/x',$C,'Bash',@{command='rg x -g ''!appsettings*.json'' -g ''!App.config'' -g ''!NuGet.config'' -g ''!*.pubxml'' -g ''!*.pfx'' -g ''!*.publishsettings'''},''),
+  @('feature/x',$C,'Bash',@{command='git grep --untracked -n GuardNeedle -- _guardtest '':!*appsettings*.json'' '':!*App.config'' '':!*NuGet.config'' '':!*.pubxml'' '':!*.pfx'' '':!*.publishsettings'''},''),
   @('feature/x',$C,'Bash',@{command='git grep -nE ''Calculate\w*Columns'' -- ''*.cs'''},''),
   @('feature/x',$C,'Bash',@{command='git grep -n x -- ''PhoenixWin/*.cs'''},''),
   @('feature/x',$C,'Bash',@{command='find _guardtest -name ''*.cs'' | xargs grep -n GuardNeedle'},''),
@@ -644,4 +644,9 @@ $Cases16d = @(
   ,@('feature/x',$C,'PowerShell',@{command='git commit -m ''it''''s fine'''},'')
   ,@('feature/x',$C,'PowerShell',@{command='$h = @{ a = 1 }; $h.a'},'')
   ,@('main',$C,'PowerShell',@{command='git log --oneline -3 2>$null'},'')
+  # -- 16e: NuGet.config is a secret file like App.config (any case, any folder); a look-alike name stays allowed
+  ,@('feature/x',$P,'Read',@{file_path='_guardtest/sub/NuGet.config'},'config')
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest/nuget.CONFIG'},'config')
+  ,@('feature/x',$C,'Bash',@{command='cat NuGet.config'},'config')
+  ,@('feature/x',$P,'Read',@{file_path='_guardtest/NuGet.config.md'},'')
 )
