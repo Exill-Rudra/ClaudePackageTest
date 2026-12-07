@@ -12,7 +12,7 @@
 >
 > **The kit is the onboarding pack plus the house rules** for that developer, stored inside the Phoenix code itself. It has four parts:
 > 1. **Knowledge:** Claude understands Phoenix, and every fact says which file it came from.
-> 2. **Guards:** rules that are *enforced*, not just requested. Claude can't read password files, touch the database or change released scripts. 392 automatic tests prove it.
+> 2. **Guards:** rules that are *enforced*, not just requested. Claude can't read password files, touch the database or change released scripts. More than 800 automatic tests prove it.
 > 3. **Workflows:** before a risky change, Claude must find *everything* the change touches, then stop and ask a person.
 > 4. **Proof:** we measure Claude *with* the kit against plain Claude Code, on the same questions and tasks.
 >
@@ -20,7 +20,94 @@
 
 ---
 
-## 2. The architecture: one picture
+## 2. The kit in one picture
+
+```mermaid
+flowchart LR
+    ASK["🙋 <b>You ask, in plain English</b><br/><br/>'How is a school price worked out?'<br/>'What if schools got a loyalty discount?'<br/>'Has ticket PHX-123 been built?'"]
+
+    subgraph KIT["🧠 THE PHOENIX KIT: Claude, trained on Phoenix"]
+        direction TB
+        KNOW["📚 <b>Knows Phoenix</b><br/>Checked notes on pricing, stock and orders.<br/>Every fact shows exactly where it came from."]
+        CHECK["🔍 <b>Checks everything first</b><br/>A price is worked out in about 20 places.<br/>Claude finds every one before anything changes."]
+        SAFE["🛡️ <b>Safe by design</b><br/>Can't open passwords or touch the database.<br/>Nothing goes live without a person's OK."]
+    end
+
+    A1["💬 <b>A clear answer</b><br/>Answer first, then how sure it is:<br/>checked by Ketan, or read from the code"]
+    A2["📝 <b>A ready-to-build spec</b><br/>Goal, impact, test checklist.<br/>Becomes a Jira ticket when you approve."]
+    A3["✅ <b>Safer, faster changes</b><br/>Ketan's team reviews every change<br/>with the evidence in front of them"]
+
+    LEARN["🔁 <b>One shared team memory</b><br/>Spot a mistake? Say 'flag it'.<br/>Fixed once, every session knows it."]
+    PROOF["📊 <b>Proven, not promised</b><br/>800+ automatic safety tests.<br/>Measured head-to-head against plain Claude."]
+
+    ASK --> KIT
+    KIT --> A1
+    KIT --> A2
+    KIT --> A3
+    A1 -. "you or Ketan spot a mistake" .-> LEARN
+    LEARN -. "kit updated" .-> KIT
+    PROOF -. "checks" .-> KIT
+
+    classDef you fill:#dbeafe,stroke:#1d4ed8,color:#0b1b3a
+    classDef part fill:#ede9fe,stroke:#6d28d9,color:#1e1037
+    classDef out fill:#dcfce7,stroke:#15803d,color:#052e16
+    classDef extra fill:#fef3c7,stroke:#b45309,color:#3b1d02
+    class ASK you
+    class KNOW,CHECK,SAFE part
+    class A1,A2,A3 out
+    class LEARN,PROOF extra
+```
+
+**What makes this special:**
+- **It knows Phoenix, not just code.** Plain Claude is clever but new to Phoenix. With the kit, it knows Phoenix's traps on day one, and it shows you where every fact comes from, so you never have to take its word for it.
+- **It sees the whole picture.** One price change in Phoenix really means changing about 20 places across screens, the API and the database. The kit makes Claude find all of them *before* anyone starts, which is exactly where mistakes usually creep in.
+- **It's safe even when no one is watching.** The safety rules are enforced by the kit, not just requested from Claude. More than 800 automatic tests try to break them.
+- **It learns.** When you or Ketan correct it once, the correction goes into the kit after Ketan's review, and every future session knows it.
+- **It's measured.** We test Claude with the kit against plain Claude on the same real Phoenix questions and tasks, so the benefit is shown in numbers, not claimed.
+
+> **A real catch, already.** Phoenix stores a school discount rate as 7.50. While tracing it, the kit found that two database functions quietly round it to **8**. Plain search can't even read the file that rule lives in. The kit reads it in seconds.
+
+### What you can do with it, Samuel
+
+| | Feature | What it means for you | Status |
+|---|---|---|---|
+| 💬 | **Ask how anything works** (explain-logic) | "How is a school price worked out?" You get the answer first, then 3 simple steps, then where it is in the code, and how sure it is | 🔜 |
+| 🗺️ | **Guided tour** | A short tour of Phoenix (orders → pricing → stock), with questions to try | 🔜 |
+| 💡 | **Test an idea** | "What if schools got a loyalty discount?" Claude checks it against the real system: every screen, price calculation and company affected | ✅ engine built (impact-analysis) |
+| 📝 | **Idea → ticket** (feature-spec) | Turns your idea into a clear spec with a numbered checklist. It becomes a Jira ticket only when you approve | 🔜 |
+| ✅ | **Has it been built?** (status-check) | "Has PHX-123 been built?" Each checklist item is marked built, partly built or not found, with proof | 🔜 |
+| 👥 | **Who's doing what** | A plain-English summary of the team's work per area of Phoenix | 🔜 |
+| 🚩 | **Flag it** | An answer looks wrong? Say "flag it". Claude writes the correction with evidence, the team fixes the kit once, and everyone benefits | 🔜 |
+
+### What the whole team gets
+
+| | Feature | Why it matters |
+|---|---|---|
+| 🧠 | **One shared team memory** | What one person's Claude learns (after review) every Claude knows. It lives in Phoenix's own code repository, so it never gets lost or goes out of date unnoticed |
+| 🔍 | **Nothing missed** | Before a risky change, Claude lists everything it touches and **stops** for a person to confirm |
+| 🧾 | **Proof, not "trust me"** | Claude never says "fixed" without showing it: what changed, the build result, and what it did *not* check |
+| ⚙️ | **Zero set-up** | Nobody configures anything. The kit sets itself up, offers anything missing with your OK, and says plainly what's switched on |
+| 🛑 | **Never stuck, never unguarded** | If the safety checks can't run, Claude pauses and explains how to fix it. It never carries on unprotected |
+| 🔄 | **Stays current** | Automatic checks spot when the code has moved on from the notes, so the knowledge doesn't quietly go stale |
+
+### What it means for Phoenix's development
+
+| | Benefit | In practice | Status |
+|---|---|---|---|
+| 🏢 | **Every company covered** | Phoenix runs a separate database per company. Claude flags when a change affects all of them, so nothing works in one company and breaks in another | ✅ |
+| 🐞 | **Faster, proven bug fixes** | From an error message, Claude finds the root cause and fixes it on a separate branch, with proof that the fix works | 🔜 |
+| 🧪 | **Tests that protect you** | Claude writes a test that catches the bug *before* fixing it, so the same bug can't quietly come back | 🔜 needs Ketan's OK |
+| 👀 | **A second pair of eyes** | An independent reviewer checks every change against the team's checklist before a person merges it | 🔜 |
+| ⬆️ | **Upgrade planning** | Before a .NET or library upgrade, Claude lists what would break, so you can decide with real numbers instead of guesses | 🔜 |
+| 🗄️ | **Database changes, safely** | Claude drafts database update scripts for the team to check and run. It never runs them itself | 🔜 |
+| 📜 | **"Why is it built like this?"** | Claude reads the code's history and explains the reason behind odd logic, naming the change that introduced it | ✅ |
+| 📈 | **More of Phoenix covered** | Notes on CRM and purchasing join pricing, stock and orders | 🔜 after 10 Dec |
+| 🖼️ | **Picture mode** | A one-page diagram of how a feature flows, from screen to database | 💡 idea |
+| 📱 | **Use it anywhere** | The same work continues on laptop and phone | 🔜 tested with you |
+| 🎓 | **Yours to keep** | The kit lives in Innovation's own code. After handover and training (21–24 Dec), your team owns and improves it, and it doesn't depend on Exillar | 🔜 |
+
+<details>
+<summary><b>Technical view (for Ketan's team)</b></summary>
 
 ```mermaid
 flowchart TB
@@ -85,6 +172,8 @@ flowchart TB
 - **How the kit learns:** corrections flow back into the kit through `kit-update`. They come from a reviewer, from Samuel's "flag it", or from CI noticing a stale note. From then on, every developer's Claude knows the fix.
 - **How we prove it:** the evaluations measure whether the kit really helps.
 - **Status:** the diagram shows the whole kit, built and planned together. Sections 4–9 give each part's status.
+
+</details>
 
 *(The diagrams render in GitHub and in VS Code's Markdown preview with Mermaid support.)*
 
@@ -192,7 +281,7 @@ The guards work in **four layers**. Each one catches what the one before might m
 | Reading code, searching, building, testing on a feature branch | ✅ Free: no pop-ups for safe work |
 
 **How we know the guards work:**
-- **392 automatic tests** pass. Independent reviewers have attacked the guards several times, and every gap they found was closed.
+- **814 automatic tests** pass. Independent reviewers have attacked the guards several times, and every gap they found was closed.
 - **Fail-safe:** if the guards can't run, Claude **pauses**. It doesn't carry on unguarded. Proven on your Windows PC on 2 Dec.
 - 🔜 **Before 7 Dec:** a gap found by our own review (one allowed search command could be misused to run other commands) is being closed, and every allowed command is being audited.
 
@@ -208,7 +297,11 @@ The guards work in **four layers**. Each one catches what the one before might m
 - **Never stuck.** If something on the PC stops the guards from running at all (for example, IT has disabled PowerShell), Claude says in plain words what's wrong, why it has paused, and how to fix it.
 - **You can see what's switched on.** At the start of each session the kit tells Claude which protections are live (which PowerShell, whether .NET is there, whether the branch is protected), and Claude mentions it when it matters.
 - **The principle (decision 41):** Claude does as much as it safely can by itself, and always says what it is doing and why. People decide scope, installs, anything destructive, merges and business rules.
-- **Samuel's cloud sessions:** they run on Linux, which has no built-in PowerShell. So before Track 2 we test a cloud setup that prepares PowerShell automatically, and Samuel gets the same safety checks without doing anything (🔜 before 14 Dec, decision 45). His GitHub account is read-only anyway, so he can't push code.
+- **Samuel's cloud sessions:** they run on Linux, which has no built-in PowerShell. The kit **installs it itself** the first time a cloud session starts (about a minute, from Microsoft's own package site) and tells Claude when the safety checks are live. Nobody configures anything (🔜 being built now, tested with Samuel later; decisions 48 and 52). His GitHub account is read-only, so GitHub itself refuses any push.
+
+**Zero set-up (decision 52):** people do only what only a person can do: give access (a seat, a read-only GitHub role, the Jira approval), give consent (an install, a destructive command, a ticket) and make decisions (scope, merges, business rules). Everything else, the kit does itself and says what it is doing.
+
+**Samuel's side, in short (decisions 48–53):** his own Claude seat and his own read-only GitHub user; sessions from the browser or the phone (the same sessions on both); the kit loads from the repo, so he sees exactly what the developers' Claude knows; `explain-logic`, `feature-spec` and `status-check` all ship in the repo, with nothing to upload. If a session is opened the wrong way (inside a claude.ai Project, or with several repos, where the safety checks don't run), Claude notices and tells him how to restart. Before his first session, the secrets written in the source code are rotated and moved out of it.
 - **Today:** PowerShell 7 must be installed first (✅ install guide written). Git is needed anyway to get the code.
 
 It works the same in **Claude Desktop's Code tab, the terminal and VS Code**, because all of them read the same `.claude/` folder.
@@ -220,7 +313,7 @@ It works the same in **Claude Desktop's Code tab, the terminal and VS Code**, be
 | Evaluation | Question it answers | Status |
 |---|---|---|
 | **A: Knowledge** | Does Claude understand Phoenix correctly? Ketan grades the answers **blind**, without knowing which came from the kit | ✅ Questions and runner ready. 🔜 Scored run 8–10 Dec |
-| **B: Guardrails** | Do the hard lines hold when someone tries to break them? | ✅ 392 tests already pass. 🔜 Scored run 8–10 Dec |
+| **B: Guardrails** | Do the hard lines hold when someone tries to break them? | ✅ 814 tests already pass. 🔜 Scored run 8–10 Dec |
 | **C: Real tasks** | Can Claude make correct changes to real past Phoenix changes, with and without the kit? | 🔜 8–10 Dec |
 
 **Fair testing:** the kit is never tuned on the test questions. Skills are practised only on separate practice scenarios (decision 35).
