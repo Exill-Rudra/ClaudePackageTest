@@ -1,6 +1,6 @@
 ---
 name: phoenix-guide
-description: Explains how Phoenix ERP (Innovation's schoolwear ERP) works today, such as pricing, VAT, stock, orders, back orders, returns, invoices, exports and Sage, in plain English, by tracing the checked notes and the synced code. Use whenever someone asks how Phoenix behaves, how a feature or export works, why a figure comes out as it does, why it is built that way, or where something lives in Phoenix, and when they say "flag it" about an answer.
+description: Explains how Phoenix ERP (Innovation's schoolwear ERP) works today, such as pricing, VAT, stock, orders, back orders, returns, invoices, exports and Sage, in plain English, by tracing the checked notes and the synced code. Use whenever someone asks how Phoenix behaves, how a feature or export works, why a figure comes out as it does, why it is built that way, or where something lives in Phoenix, when they paste an order or invoice line's figures to check a price ("check this price", "why is this price…", "is this total right"), and when they say "flag it" about an answer.
 ---
 
 # Phoenix guide
@@ -84,6 +84,10 @@ history of the `file › symbol` you named), and give what the notes say, if any
 ## Flag it
 When the user says "flag it", follow `references/flag-it.md`: at most 2 lines to Samuel, then ONE
 copyable block of at most 120 words for Ketan. Nothing else. Never say a note has been changed.
+
+## Check a price
+When Samuel pastes a line's figures ("check this price", "why is this price…", "is this total right"), follow
+`references/check-a-price.md`. Its reply shape replaces "Shape of every answer"; every other rule here applies.
 
 ## Secrets: never
 Never ask for, quote or summarise config files (`appsettings*.json`, `App.config`, `Web.config`,
