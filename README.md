@@ -21,7 +21,7 @@ scripts/sync-from-kit.sh                        re-copies the references
 Hooks and sub-agents **do not run in chat** ([platform support][G]), so nothing like
 `guard-paths.ps1` protects Samuel there. Two things stand in for it:
 1. The skill tells Claude never to ask for, quote or summarise config files, connection strings, keys or passwords.
-2. Only the folders listed below go into his chat Project. That list stays the control until the
+2. Only the folders listed below go into Samuel's chat Project. That list stays the control until the
    secrets are rotated (decision 51).
 
 ## Folders to sync into Samuel's Project
@@ -50,6 +50,7 @@ Per [org sync][A], [admin][B] and the [Help Center][C]:
    the **Plugins** / **Marketplaces** page **Add plugins > Sync from GitHub**. The labels differ by layout [A][B][C].
 4. Choose the repo (`owner/repo`), turn on **Sync automatically**, set **Default access**, then **Create** [A].
 5. Set the `phoenix` plugin's **Default access** to **Available to install** [B]. See the switch-on rule.
+6. Whoever creates Samuel's "Phoenix" chat Project pastes `docs/project-instructions.md` into its instructions box and attaches the approved folders (Samuel does no set-up, decision 52).
 
 Skills from an org plugin reach chat, Cowork and Claude Code [G].
 
