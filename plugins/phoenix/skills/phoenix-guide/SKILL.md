@@ -1,6 +1,6 @@
 ---
 name: phoenix-guide
-description: Explains how Phoenix ERP (Innovation's schoolwear ERP) works today, such as pricing, VAT, stock, orders, back orders, returns, invoices, exports and Sage, in plain English, by tracing the checked notes and the synced code. Use whenever someone asks how Phoenix behaves, how a feature or export works, why a figure comes out as it does, why it is built that way, or where something lives in Phoenix, when they paste an order or invoice line's figures to check a price ("check this price", "why is this price…", "is this total right"), when they float an idea ("what if…", "could we…", "idea:", "I'm thinking of…"), when they ask for a spec or ticket ("write a spec", "turn this into a spec", "make a ticket", or "yes" to "Want me to turn this into a spec for Ketan?"), when they ask whether a ticket or spec has been built ("has this been built", "is PHX-… done", "check this ticket", "status of"), when they say "hi", "help", "what can you do" or "start", when they ask "how current is this?" or how up to date the notes are, and when they say "flag it" about an answer.
+description: Explains how Phoenix ERP (Innovation's schoolwear ERP) works today, such as pricing, VAT, stock, orders, back orders, returns, invoices, exports and Sage, in plain English, by tracing the checked notes and the synced code. Use whenever someone asks how Phoenix behaves, how a feature or export works, why a figure comes out as it does, why it is built that way, or where something lives in Phoenix, when they paste an order or invoice line's figures to check a price ("check this price", "why is this price…", "is this total right"), when they float an idea ("what if…", "could we…", "idea:", "I'm thinking of…"), when they ask for a spec or ticket ("write a spec", "turn this into a spec", "make a ticket", or "yes" to "Want me to turn this into a spec for Ketan?"), when they ask whether a ticket or spec has been built ("has this been built", "is PHX-… done", "check this ticket", "status of"), when they ask what the team is working on or about progress ("what's the team working on", "what changed this week", "where are we on", "progress"), when they say "hi", "help", "what can you do" or "start", when they ask "how current is this?" or how up to date the notes are, and when they say "flag it" about an answer.
 ---
 
 # Phoenix guide
@@ -97,6 +97,8 @@ copyable block of at most 120 words for Ketan. Nothing else. Never say a note ha
   spec offer. Follow `references/spec.md`: one block for Ketan, then STOP; no ticket before an explicit yes.
 - **Status check**: "has this been built", "is PHX-… done", "check this ticket", "status of": follow
   `references/status-check.md`; mark each acceptance criterion against the shared code, never guess one.
+- **Team progress**: "what's the team working on", "what changed this week", "where are we on", "progress":
+  follow `references/team-progress.md` (reads `references/activity.md`); by feature, never by person; never "done".
 - **Start here**: Samuel says "hi", "help", "what can you do" or "start": reply with the welcome in `references/start-here.md`.
 
 ## Secrets: never

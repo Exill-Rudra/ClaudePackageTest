@@ -15,6 +15,8 @@ plugins/phoenix/skills/phoenix-guide/SKILL.md   the behaviour (changed only by r
 plugins/phoenix/skills/phoenix-guide/references/  notes copied from the kit + SOURCE stamps, and the
                                                  skill's own rule files (flag-it, check-a-price, …)
 scripts/sync-from-kit.sh                        re-copies the 4 kit notes and SOURCE
+scripts/activity.sh                             writes references/activity.md from git (no names,
+                                                 no commit messages) for team-progress mode
 .github/workflows/sync-from-kit.yml             hourly copy, inert until the repo is on GitHub
 ```
 
@@ -87,6 +89,8 @@ Set on this repo by an admin:
   to `token:` in the workflow, as its comment shows.
 - **Variable `PHOENIX_REPO`**: the Phoenix repository, as `owner/repo`.
 - **Variable `KIT_BRANCH`**: the Phoenix branch holding the kit's `.claude/` folder.
+- **Variable `ACTIVITY_BRANCH`** (optional): the named branch team activity is measured against
+  (default: `KIT_BRANCH`). The checkout fetches all branches' history for this; the working tree stays `.claude/` only.
 
 The workflow has `permissions: contents: write` on this repo only. Phoenix is checked out read-only,
 sparse (`.claude/` only), without saved credentials. Actions are pinned to full commit SHAs, and secrets
@@ -94,7 +98,7 @@ are never printed.
 
 ## Changing behaviour
 `SKILL.md`, `plugin.json` (except the automatic version bump) and `marketplace.json` change **only through
-reviewed pull requests**. The workflow copies the 4 kit notes and SOURCE only, refuses notes with secret-like text, and refuses to commit anything else.
+reviewed pull requests**. The workflow copies the 4 kit notes and SOURCE and writes `activity.md` only, refuses any of them with secret-like text, and refuses to commit anything else.
 
 ## Sources
 - [A]: https://claude.com/docs/plugins/org-sync
