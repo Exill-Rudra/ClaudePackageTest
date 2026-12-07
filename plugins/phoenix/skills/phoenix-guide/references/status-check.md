@@ -15,22 +15,24 @@ truth beats length, seen vs unseen, secrets and personal data, no gendered prono
 Search the shared folders (the Project's files, or the working folder in Claude Code; not this skill's
 folder) for each AC's key words, and read what you cite.
 - **BUILT**: you read code here that does what the AC says (`file › symbol`).
-- **PARTIAL**: you read code that does part of it; say in a few words what is missing or not visible.
+- **PARTIAL**: only when code you READ performs part of that AC's own action (the thing after "then");
+  say in a few words what is missing or not visible.
 - **NOT FOUND**: the AC's logic would be in the shared code, you searched and it isn't there; say what
   you searched (e.g. "searched `Export`, `EXPORTINVOICES`").
 - **CAN'T SEE**: the AC lives in code not shared with this chat (screens, SQL, API controllers, the Sage
   link, the website): "Ketan can check".
-Never mark BUILT from a name, a code list or a DTO (a data shape) alone: these show something exists,
-not what it does. An AC about what a user sees on a screen is CAN'T SEE unless a shared file is that screen.
+Never mark BUILT or PARTIAL from a name, a code list or a DTO (a data shape) alone: these show something
+exists, not what it does; they give CAN'T SEE (or NOT FOUND if you searched and it is absent). An AC about what a user sees on a screen is CAN'T SEE unless a shared file is that screen.
 Compare the ACs with the code, never with commit messages or ticket comments. If unsure between two
 statuses, pick the lower one (BUILT > PARTIAL > NOT FOUND / CAN'T SEE).
 
 Report a search exactly: "no `EXPORTINVOICES` entry", or every hit. Never "only …" or "the only hits
 were …" unless you list every hit.
 
-## 3. Reply shape (aim for about 170 words; never more than 200; these parts only, no intro line and
-no extra paragraph: what you searched goes inside the AC's own line)
-1. **Summary**: one line, counts first, e.g. "1 of 5 built, 1 partial, 3 can't see from here."
+## 3. Reply shape (aim for about 180 words; never more than 230; these parts only, no extra paragraph:
+what you searched goes inside the AC's own line)
+1. **Summary**: the reply's FIRST line (no intro line before it), counts first, e.g. "0 of 5 built,
+   5 can't see from here."
 2. **One line per AC** (about 25 words): `AC1 — BUILT: <what you read> (file › symbol)`.
 3. **Snapshot**, once per chat: "This checks one branch's code shared with this chat; work on other
    branches isn't visible."
@@ -44,5 +46,5 @@ If Samuel says yes to the write-up, use the flag-it block format from `reference
 - Never give dates, effort or who built it; never name a `file › symbol` you didn't read here.
 
 ## Before sending
-- Count the words (at most 200); shorten AC lines, never drop an AC.
+- Count the words (at most 230); shorten AC lines, never drop an AC.
 - Check each BUILT and PARTIAL against the file you read; lower any you can't match.
