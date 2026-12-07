@@ -37,6 +37,9 @@ Hooks and sub-agents **do not run in chat** ([platform support][G]), so nothing 
 
 Add nothing else until Ketan confirms the secrets are rotated.
 
+The same list is in `plugins/phoenix/skills/phoenix-guide/references/approved-folders.md`, so the guide
+suggests only these folders. Change both together, by reviewed PR.
+
 ## How an Owner adds it (once)
 Per [org sync][A], [admin][B] and the [Help Center][C]:
 1. Push this repo to GitHub as a **private or internal** repo. Public repos are not supported for org
