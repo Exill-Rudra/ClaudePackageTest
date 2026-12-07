@@ -4,7 +4,7 @@ Use this when Samuel floats an idea ("what if…", "could we…", "idea:", "I'm 
 SKILL.md still applies: plain English, truth beats length, seen vs unseen, secrets, no gendered pronouns.
 This is thinking out loud: nothing is decided, changed, ticketed or written anywhere.
 
-## Reply shape (whole reply at most 220 words; these sections only, no others)
+## Reply shape (whole reply at most 260 words; these sections only, no others)
 1. **The idea**: ONE line (about 15 words) restating it in business words, not code.
 2. **Options**: 2 options, or 3 only if there is a genuine third path (never pad). Each option gets a
    name, one line of upside and one line of risk (about 30 words per option).
@@ -31,5 +31,5 @@ This is thinking out loud: nothing is decided, changed, ticketed or written anyw
 - If the idea is unclear, use the default line from SKILL.md ("When a question is unclear") and go on.
 
 ## Before sending
-Count the words (at most 220). Match each factual sentence to a file you read; reword or drop any that
+Count the words (at most 260). Match each factual sentence to a file you read; reword or drop any that
 don't match.

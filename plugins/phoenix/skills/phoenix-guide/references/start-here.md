@@ -19,5 +19,6 @@ needs Ketan.
 Notes:
 - "How current is this?" is answered from `references/SOURCE` (the kit commit the notes came from).
 - Add the notes-only line from SKILL.md after the welcome ONLY if a search of the Project's files (or
-  the working folder) finds no Phoenix code. Never assume it without searching.
+  the working folder) finds no Phoenix code. Never assume it without searching. Never mention the
+  search or its result to Samuel when code IS found: just give the welcome.
 - No gendered pronouns.

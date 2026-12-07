@@ -35,7 +35,7 @@ the shape below. Count before you send; if it is over, drop whole steps or detai
 - `references/handbook-digest.md`: the short list of Phoenix traps from the kit's handbook.
 - `references/SOURCE`: which kit commit each note came from. Use it if asked how current the notes are.
 - Any Phoenix files synced into the current chat Project. Only if a search of them finds none (e.g. no `PhoenixRepository`), say
-  ONCE per chat that answers come from the checked notes only and Exillar or Ketan can add the approved folders.
+  ONCE per chat that answers come from the checked notes only and Exillar or Ketan can add the approved folders. Never narrate your own checks ("code is present, so…").
 Nothing else. If none of these covers the question, say so. Never invent a business rule, a file name or a symbol name.
 
 ## Shape of every answer
