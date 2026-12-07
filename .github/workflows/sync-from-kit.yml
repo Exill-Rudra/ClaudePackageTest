@@ -1,0 +1,77 @@
+# Keeps the phoenix-guide reference notes in step with the kit in Phoenix.
+# INERT until this repo is pushed to GitHub and an admin sets:
+#   variable PHOENIX_REPO      the Phoenix repository, as owner/repo
+#   secret   PHOENIX_READ_KEY  read-only deploy key on that repo (private SSH key)
+#   variable KIT_BRANCH        the Phoenix branch that holds the kit's .claude/ folder
+# It copies ONLY the reference files (and bumps the plugin's patch version so the org
+# marketplace picks the change up). SKILL.md is never touched: behaviour changes go
+# through reviewed pull requests.
+name: sync-from-kit
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # hourly
+  workflow_dispatch:
+
+permissions:
+  contents: write          # push to THIS repo only; nothing else
+
+concurrency:
+  group: sync-from-kit
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out this repo
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Check out the kit from Phoenix (read-only, .claude/ only)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: ${{ vars.PHOENIX_REPO }}
+          ref: ${{ vars.KIT_BRANCH }}
+          # Deploy key with read access only. For a fine-grained token (Contents: read)
+          # instead, replace ssh-key with: token: ${{ secrets.PHOENIX_READ_KEY }}
+          ssh-key: ${{ secrets.PHOENIX_READ_KEY }}
+          persist-credentials: false
+          sparse-checkout: .claude
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
+          path: kit
+
+      - name: Copy reference notes
+        run: scripts/sync-from-kit.sh --checkout kit
+
+      - name: Commit and push if anything changed
+        run: |
+          set -euo pipefail
+          refs=plugins/phoenix/skills/phoenix-guide/references
+          if [ -z "$(git status --porcelain -- "$refs")" ]; then
+            echo "no changes"
+            exit 0
+          fi
+          # Bump the patch version: a set version pins members until it changes.
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("plugins/phoenix/.claude-plugin/plugin.json")
+          d = json.loads(p.read_text())
+          major, minor, patch = d["version"].split(".")
+          d["version"] = f"{major}.{minor}.{int(patch) + 1}"
+          p.write_text(json.dumps(d, indent=2) + "\n")
+          print("version ->", d["version"])
+          PY
+          # Guard: only the references and plugin.json may change.
+          unexpected="$(git status --porcelain | awk '{print $2}' \
+            | grep -v -e "^$refs/" -e '^plugins/phoenix/.claude-plugin/plugin.json$' || true)"
+          if [ -n "$unexpected" ]; then
+            echo "refusing to commit unexpected changes:"; echo "$unexpected"; exit 1
+          fi
+          short="$(git -C kit rev-parse --short=9 HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$refs" plugins/phoenix/.claude-plugin/plugin.json
+          git commit -m "sync from kit $short"
+          git push

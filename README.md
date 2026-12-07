@@ -1,0 +1,104 @@
+# phoenix-chat-plugin
+
+Brings the Phoenix kit's checked notes into Samuel's normal Claude chat (web, Desktop Chat tab, phone)
+as an **organisation plugin**. Samuel works in chat, not in Claude Code, and never sets anything up:
+an Owner does it once (decisions 52, 57, 62, 63).
+
+It holds one marketplace (`phoenix-marketplace`) with one plugin, `phoenix`, which has one skill,
+`phoenix-guide`. The skill answers "how does Phoenix do X?" in plain English. It answers first,
+then gives at most 3 steps, then where in the code, then how sure. It never handles secrets.
+
+```
+.claude-plugin/marketplace.json                 marketplace (must be on the default branch)
+plugins/phoenix/.claude-plugin/plugin.json      plugin metadata, version
+plugins/phoenix/skills/phoenix-guide/SKILL.md   the behaviour (changed only by reviewed PR)
+plugins/phoenix/skills/phoenix-guide/references/  notes copied from the kit + SOURCE stamps
+scripts/sync-from-kit.sh                        re-copies the references
+.github/workflows/sync-from-kit.yml             hourly copy, inert until the repo is on GitHub
+```
+
+## Safety: read this first
+Hooks and sub-agents **do not run in chat** ([platform support][G]), so nothing like
+`guard-paths.ps1` protects Samuel there. Two things stand in for it:
+1. The skill tells Claude never to ask for, quote or summarise config files, connection strings, keys or passwords.
+2. Only the folders listed below go into his chat Project. That list stays the control until the
+   secrets are rotated (decision 51).
+
+## Folders to sync into Samuel's Project
+- PhoenixRepository/BLL
+- PhoenixRepository/DAL
+- PhoenixRepository/DTO
+- PhoenixRepository/Models/Interface
+- PhoenixRepository/Models/Implementation
+- PhoenixRepository/Common/Tenant
+- PhoenixWin/Assets/Codes
+- Phoneix.API/Payload
+- PhoenixWin/DPD
+
+Add nothing else until Ketan confirms the secrets are rotated.
+
+## How an Owner adds it (once)
+Per [org sync][A], [admin][B] and the [Help Center][C]:
+1. Push this repo to GitHub as a **private or internal** repo. Public repos are not supported for org
+   marketplaces [A][C]. `.claude-plugin/marketplace.json` must be on the **default branch** [A].
+2. Install the **Claude GitHub App** on the repo [A][C]. Turning on automatic sync needs admin access
+   to the repo, and the App's Webhooks (Read & Write) permission must be approved [C].
+3. In Claude: **Organization settings > Plugins & skills**. Then either **Add > Sync from GitHub**, or on
+   the **Plugins** / **Marketplaces** page **Add plugins > Sync from GitHub**. The labels differ by layout [A][B][C].
+4. Choose the repo (`owner/repo`), turn on **Sync automatically**, set **Default access**, then **Create** [A].
+5. Set the `phoenix` plugin's **Default access** to **Available to install** [B]. See the switch-on rule.
+
+Skills from an org plugin reach chat, Cowork and Claude Code [G].
+
+## Switch-on rule
+- Availability: **Available to install** only. Not "Installed by default", not "Required" [B].
+  Those two also install it in Claude Code for everyone [B][C].
+- Only **after the 8–10 Dec evaluations**. Until then leave it **Not available**.
+
+## How the notes stay current
+- **Today** (the kit lives only on the local `claude-kit` branch), run by hand:
+  ```
+  scripts/sync-from-kit.sh --repo ../Phoenix-ERP --ref claude-kit
+  ```
+  It reads only through `git show`, copies the three notes byte-for-byte, rebuilds the handbook
+  digest (intro + "Phoenix traps"), and updates `references/SOURCE`. It prints `no changes` when nothing
+  differs. If it changed anything, bump `version` in `plugin.json` and commit.
+- **Once Phoenix holds the kit**: the hourly workflow does the same against `KIT_BRANCH`, bumps the patch
+  version, and commits `sync from kit <short sha>` only when files changed.
+
+### Docs disagree on what triggers a sync
+[A] and [B] say every push to the default branch syncs when Sync automatically is on. [C] says
+auto-sync runs only when a merged PR includes a **plugin version bump**, and that direct pushes don't
+trigger it. A set `version` also pins members until it changes ([plugins reference][E]). So the
+workflow bumps the patch version on every reference change. If a push doesn't show up within about 30
+minutes, an Owner presses **Re-sync** / **Check for updates** on the marketplace [B]. If that keeps
+happening, change the workflow to open a PR (that needs `pull-requests: write`).
+
+## One-time access the workflow needs
+Set on this repo by an admin:
+- **Secret `PHOENIX_READ_KEY`**: a read-only **deploy key** on the Phoenix repo (private SSH key). Or a fine-grained token with **Contents: read** on that repo only; then switch `ssh-key:`
+  to `token:` in the workflow, as its comment shows.
+- **Variable `PHOENIX_REPO`**: the Phoenix repository, as `owner/repo`.
+- **Variable `KIT_BRANCH`**: the Phoenix branch holding the kit's `.claude/` folder.
+
+The workflow has `permissions: contents: write` on this repo only. Phoenix is checked out read-only,
+sparse (`.claude/` only), without saved credentials. Actions are pinned to full commit SHAs, and secrets
+are never printed.
+
+## Changing behaviour
+`SKILL.md`, `plugin.json` (except the automatic version bump) and `marketplace.json` change **only through
+reviewed pull requests**. The workflow copies reference files only and refuses to commit anything else.
+
+## Sources
+- [A]: https://claude.com/docs/plugins/org-sync
+- [B]: https://claude.com/docs/plugins/admin
+- [C]: https://support.claude.com/en/articles/13837433-manage-plugins-for-your-organization
+- [D]: https://code.claude.com/docs/en/plugin-marketplaces
+- [E]: https://code.claude.com/docs/en/plugins-reference
+- [G]: https://claude.com/docs/plugins/platform-support
+
+[A]: https://claude.com/docs/plugins/org-sync
+[B]: https://claude.com/docs/plugins/admin
+[C]: https://support.claude.com/en/articles/13837433-manage-plugins-for-your-organization
+[E]: https://code.claude.com/docs/en/plugins-reference
+[G]: https://claude.com/docs/plugins/platform-support

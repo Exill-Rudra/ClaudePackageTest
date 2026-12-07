@@ -1,0 +1,14 @@
+{
+  "name": "phoenix-marketplace",
+  "owner": {
+    "name": "Phoenix ERP team"
+  },
+  "description": "Phoenix ERP knowledge for Claude chat: the kit's checked notes as a plain-English skill.",
+  "plugins": [
+    {
+      "name": "phoenix",
+      "source": "./plugins/phoenix",
+      "description": "Plain-English answers about how Phoenix ERP works (pricing, stock, orders), for the product owner in Claude chat."
+    }
+  ]
+}
