@@ -14,4 +14,4 @@ scripts/sync-from-kit.sh never touches this file.
 - Phoneix.API/Payload
 - PhoenixWin/DPD
 
-Add nothing else until Ketan confirms the secrets are rotated.
+Add nothing else without Ketan's OK.

@@ -45,7 +45,8 @@ If none reproduces it: "Can't tell from the checked notes: Ketan can check <thin
    and the verdict comes second. Stating an assumption without asking doesn't count.
 2. Working: at most 6 short lines of plain arithmetic, £ with 2 decimals, each ending with its rule.
 3. Only if it doesn't match: one line on the cause, saying whether the note marks it as an assumption.
-4. How sure: "from the checked notes", or "not confirmed" when the verdict rests on an assumption.
+4. How sure: "from the checked notes", or "not confirmed" when the verdict rests on an assumption,
+   including a default you assumed (VAT rate or code).
 5. "Shall I write this up for Ketan? If this looks wrong, say *flag it*."
 
 ## Example (made-up figures)

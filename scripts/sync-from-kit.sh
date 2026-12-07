@@ -50,6 +50,11 @@ kit docs/modules/orders.md  > "$TMP/orders.md"
 #    The stamp is the kit's blob id for CLAUDE.md, so a kit commit that leaves
 #    CLAUDE.md unchanged does not change the digest.
 HB_BLOB="$(git -C "$SRC_REPO" rev-parse "$COMMIT:.claude/CLAUDE.md")"
+HB_TEXT="$(kit CLAUDE.md)"
+if ! printf '%s\n' "$HB_TEXT" | grep -qx '## Phoenix traps'; then
+  echo "error: the kit's CLAUDE.md has no '## Phoenix traps' section; digest not rebuilt" >&2
+  exit 1
+fi
 {
   echo "<!-- Derived from claude-kit:.claude/CLAUDE.md (blob ${HB_BLOB:0:12}) by scripts/sync-from-kit.sh. Do not edit by hand. -->"
   echo "<!-- Chat-sized digest: intro + Phoenix traps only. Commit stamp: see SOURCE. -->"

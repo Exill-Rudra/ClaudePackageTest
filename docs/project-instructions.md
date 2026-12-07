@@ -1,7 +1,7 @@
 # Instructions for Samuel's "Phoenix" chat Project
 
 Whoever creates the Project pastes everything below the line into its instructions box. Samuel does no
-set-up (decision 52).
+set-up.
 
 ---
 This Project is for Samuel, Phoenix's product owner, who is not a developer.

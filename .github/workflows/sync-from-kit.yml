@@ -3,7 +3,7 @@
 #   variable PHOENIX_REPO      the Phoenix repository, as owner/repo
 #   secret   PHOENIX_READ_KEY  read-only deploy key on that repo (private SSH key)
 #   variable KIT_BRANCH        the Phoenix branch that holds the kit's .claude/ folder
-# It copies ONLY the reference files (and bumps the plugin's patch version so the org
+# It copies ONLY the 4 kit notes and SOURCE (and bumps the plugin's patch version so the org
 # marketplace picks the change up). SKILL.md is never touched: behaviour changes go
 # through reviewed pull requests.
 name: sync-from-kit
@@ -22,6 +22,8 @@ concurrency:
 
 jobs:
   sync:
+    # Skip cleanly until an admin has set both variables.
+    if: ${{ vars.PHOENIX_REPO != '' && vars.KIT_BRANCH != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -63,15 +65,22 @@ jobs:
           p.write_text(json.dumps(d, indent=2) + "\n")
           print("version ->", d["version"])
           PY
-          # Guard: only the references and plugin.json may change.
+          # Refuse to publish notes that contain secret-like text.
+          if grep -n -i -E 'password|secret|connectionstring|server=|data source=|api[_-]?key|BEGIN [A-Z ]*PRIVATE KEY' \
+               -- "$refs/pricing.md" "$refs/stock.md" "$refs/orders.md" "$refs/handbook-digest.md"; then
+            echo "refusing to publish: secret-like text in the kit notes (lines above)"; exit 1
+          fi
+          # Guard: only the 4 notes, SOURCE and plugin.json may change.
           unexpected="$(git status --porcelain | awk '{print $2}' \
-            | grep -v -e "^$refs/" -e '^plugins/phoenix/.claude-plugin/plugin.json$' || true)"
+            | grep -v -x -e "$refs/pricing.md" -e "$refs/stock.md" -e "$refs/orders.md" \
+                -e "$refs/handbook-digest.md" -e "$refs/SOURCE" \
+                -e 'plugins/phoenix/.claude-plugin/plugin.json' || true)"
           if [ -n "$unexpected" ]; then
             echo "refusing to commit unexpected changes:"; echo "$unexpected"; exit 1
           fi
           short="$(git -C kit rev-parse --short=9 HEAD)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "$refs" plugins/phoenix/.claude-plugin/plugin.json
+          git add -- "$refs/pricing.md" "$refs/stock.md" "$refs/orders.md" "$refs/handbook-digest.md" "$refs/SOURCE" plugins/phoenix/.claude-plugin/plugin.json
           git commit -m "sync from kit $short"
           git push

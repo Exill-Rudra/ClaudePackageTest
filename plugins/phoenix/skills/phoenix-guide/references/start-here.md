@@ -12,12 +12,13 @@ Hi Samuel. I explain how Phoenix works today, in plain English. Try asking:
 - "Flag it" (after any answer that looks wrong)
 - "How current is this?"
 
-I can't see Phoenix's screens, SQL, API controllers or the Sage app yet, so I'll say when an answer
-needs Ketan.
+I can't see Phoenix's screens, the database code, the web-connection code or the Sage link yet, so
+I'll say when an answer needs Ketan.
 ---
 
 Notes:
-- "How current is this?" is answered from `references/SOURCE` (the kit commit the notes came from).
+- "How current is this?" is answered from each note's `verified-at` date (e.g. 25 Nov 2026), never a
+  commit code.
 - Add the notes-only line from SKILL.md after the welcome ONLY if a search of the Project's files (or
   the working folder) finds no Phoenix code. Never assume it without searching. Never mention the
   search or its result to Samuel when code IS found: just give the welcome.

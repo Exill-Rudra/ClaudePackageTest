@@ -8,12 +8,13 @@ This is thinking out loud: nothing is decided, changed, ticketed or written anyw
 1. **The idea**: ONE line (about 15 words) restating it in business words, not code.
 2. **Options**: 2 options, or 3 only if there is a genuine third path (never pad). Each option gets a
    name, one line of upside and one line of risk (about 30 words per option).
-3. **What it would touch**: at most 4 one-line bullets (about 45 words in all), as Samuel would see it:
-   screens · pricing copies · companies (each has its own database) · reports and exports · Sage ·
-   the website stock push. Code you found goes here too, as a short `file › symbol`.
+3. **Areas Ketan may need to check**: at most 4 one-line bullets (about 45 words in all), as Samuel would
+   see it: screens · pricing copies · companies (each has its own database) · reports and exports · Sage ·
+   the website stock push. Not seen here: word each as a guess ("probably"). Code you read goes here
+   too, as a short `file › symbol`.
 4. **Questions Ketan would ask**: at most 3, one line each (about 35 words in all).
 5. **Status**: "Nothing is decided or written anywhere yet."
-6. **How sure**: one label (usually "not confirmed": an idea touches code this chat can't see).
+6. **How sure**: always "not confirmed" (an idea touches code this chat can't see).
 7. **Next step**: "Want me to turn this into a spec for Ketan? If this looks wrong, say *flag it*."
 
 ## Seen vs unseen (the rule that matters most here)
