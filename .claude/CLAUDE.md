@@ -28,6 +28,7 @@ A read-only answer ends there: no report, no list of commands, no kit status.
 6. **Two entry points reach the same BLL:** desktop screens and `Phoneix.API` (folder spelled that way). Check both.
 
 ## Notes (read the one for the area before answering)
+Start here for "where is" and "how do I add" questions: `.claude/docs/code-map.md` (screen → BLL → DAL → procedure → tables, API, base forms) and `.claude/docs/glossary.md` (terms and status codes). How-to recipes are in `.claude/rules/`.
 `.claude/docs/modules/pricing.md`, `stock.md`, `orders.md`. Each fact names `file › symbol` and the commit it was checked at. If the code differs, trust the code and say so.
 **A Phoenix fact the notes lack:** say it in one line and offer the exact note text to add (file, section, line), until `/kit-update` exists. You cannot write `.claude/` yourself.
 **Why is it like this?** Use git history (`git log -S`, `git log -L`, `git blame`) and cite the commit.
