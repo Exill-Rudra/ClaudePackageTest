@@ -1,0 +1,8 @@
+{
+  "name": "phoenix",
+  "version": "0.7.0",
+  "description": "Plain-English answers about how Phoenix ERP works (pricing, stock, orders), for the product owner in Claude chat.",
+  "author": {
+    "name": "Phoenix ERP team"
+  }
+}
