@@ -1,0 +1,32 @@
+# API (`Phoneix.API`, folder spelled that way)
+
+verified-at: 5b26475 (8 Dec 2026). Scope: what the API does for callers (endpoint → BLL), how a request picks its company, the order-import path. Auth by name and flow only. Controller list: `code-map.md` › API.
+Trust the code over this note; if they differ, say so and propose /kit-update (planned).
+
+## Where it lives
+| Step | C# | SQL |
+|---|---|---|
+| Endpoints | [inferred from code: PhoenixERPController.cs (route `PhoenixERP/[action]`); EmailController.cs; AuthController.cs; PaymentController.cs; SyncController.cs @ 5b26475] | the `…API` procs (paged: `offset`, `limit`); not defined in `Assets/DB` |
+| Company per request | [inferred from code: Tenant/TenantFilter.cs › OnActionExecutionAsync; Tenant/TenantConnectionResolver.cs; Program.cs › AddScoped<TenantFilter> @ 5b26475] | master DB table `Companies` |
+| Auth (names) | [inferred from code: Program.cs › AddAuthentication("ApiKey"); Services/ApiKeyAuthenticationHandler.cs; AuthController.cs › GenerateApiKey @ 5b26475] | — |
+| Order import | [inferred from code: PhoenixERPController.cs › PostOrderAsync; OrdersBLL.cs › ValidateOrderPostDataFromAPI, CreateOrderFromAPI, CalculateOrderDetailsColumnsAsync; UnitOfWork.cs › CompleteOrdersAsync @ 5b26475] | `Orders`, `OrderDetails`, `OrderFinishes` |
+| Push to clients | [inferred from code: Program.cs › MapHub; SyncController.cs › Notify; Services/WorkerService/ChangeTrackingWorker.cs, StockChangeHandler.cs, BadgeChangeHandler.cs @ 5b26475] | — |
+
+## Rules
+1. **Read endpoints** call the BLL `…APIAsync` methods with a `filterQuery`, `offset` and `limit`: customers, finishes, delivery addresses, customer-product discounts, products, colours, sizes, items, price bands, inventory, dispatch methods. They return the same company data the desktop shows. [inferred from code: PhoenixERPController.cs › Get…Async actions @ 5b26475]
+2. **Write endpoints**: `PostOrderAsync` (orders), `PostCustomerDeliveryAddressesAsync` (delivery addresses), `EmailController` (email log, forward-order email date). [inferred from code: PhoenixERPController.cs; EmailController.cs › (OrdersBLL.UpdateEmailDateForwardOrder) @ 5b26475]
+3. **Company.** Every controller with `[ServiceFilter(typeof(TenantFilter))]` picks the company DB before the action runs: from the `X-DatabaseName` header; else a `database` claim; else, for the `apikey` login body, its tenant code looked up in master `Companies` (`PhoenixDB.<DBName>`). The filter then sets `TenantContext`, builds the tenant scope and its `Innovation2Entities`, so the BLL runs against that company. [inferred from code: Tenant/TenantFilter.cs › OnActionExecutionAsync @ 5b26475]
+4. **Auth flow.** `PhoenixERPController` and `EmailController` require scheme `ApiKey` (`ApiKeyAuthenticationHandler`). A caller first gets a key from `POST api/auth/apikey` for its company, then sends it on each call. Payment and sync endpoints: not traced here. [inferred from code: PhoenixERPController.cs, EmailController.cs › (Authorize ApiKey attribute); AuthController.cs › GenerateApiKey @ 5b26475]
+5. **Order import (`PostOrderAsync`).** `ValidateOrderPostDataFromAPI` collects every error: order type `STO` or `FNO`; active customer; active delivery address of that customer; `WebOrderNum` given and new; forward orders need a future dispatch date; lines need active items and units > 0; `FNO` needs finishes. Then `CreateOrderFromAPI`. [inferred from code: OrdersBLL.cs › ValidateOrderPostDataFromAPI @ 5b26475]
+6. **`CreateOrderFromAPI`.** Status `ORDERAWAITINGAPPROVAL`; user `WebAPI` when none is sent; VAT status `T1` when the customer has none; finishes priced from their `Finishes` rows; stocked lines allocate min(units, available) unless a forward order (0); each line priced by **the OrdersBLL copy** (`pricing.md`); header totals; one transaction. Returns the `OrderNo`. [inferred from code: OrdersBLL.cs › CreateOrderFromAPI; UnitOfWork.cs › CompleteOrdersAsync @ 5b26475]
+7. **The same path from the desktop.** The customers screen's bulk web-order import calls `CreateOrderFromAPI` directly. [inferred from code: frmXtraFormCustomers.cs › ImportBulkWebOrdersAsync @ 5b26475]
+
+## Examples (illustrative inputs, not Phoenix data)
+- **Rejected.** `STO`, `WebOrderNum` "W-1001" already used, one line with units 0: 400 with both errors listed; nothing saved.
+- **Allocated.** Stocked item, 10 ordered, 6 available, not forward: `UnitsAllocated` 6; forward order: 0.
+
+## Known quirks [assumption: confirm each with Ketan]
+- **Import skips validation** (difference). The desktop web import doesn't call `ValidateOrderPostDataFromAPI`, so the API's checks (duplicate `WebOrderNum`, active address…) don't apply there.
+- **Where the SO number is set** (difference). Neither `CreateOrderFromAPI` nor the order screen assigns `OrderNo`, and no default or trigger in `Assets/DB` does; `GenerateSONumber` is called only by back-order conversion. Is a DB default kept outside the scripts?
+- **`…API` procedures** (difference): mapped in EF, not in any `Assets/DB` script.
+- **Base controllers** (difference): `Category`/`Color`/`Item`/`Product`/`Size` controllers have no active actions.

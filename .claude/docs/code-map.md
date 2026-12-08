@@ -1,6 +1,6 @@
 # Code map: where things are
 
-verified-at: 5b26475 (8 Dec 2026). Scope: desktop screens, BLL/DAL, procedures and tables per module; the API; shared base forms.
+verified-at: 5b26475 (8 Dec 2026; sub-list and goods-in rows traced in K3b). Scope: desktop screens, BLL/DAL, procedures and tables per module; the API; shared base forms.
 Read on demand for "where is…" and "how do I add…" questions. Trust the code over this map; if they differ, say so and offer the corrected line.
 Paths: screens are under `PhoenixWin/Views/<folder>/`, BLL under `PhoenixRepository/BLL/`, DAL under `PhoenixRepository/DAL/`, procedures in `PhoenixRepository/Assets/DB/1_DBObjects.sql` (UTF-16: search with `iconv`).
 
@@ -26,14 +26,14 @@ List procs take a `filterQuery` string built by the screen (for example `" and I
 | Invoice search (line level, not the list) | `Invoices/FrmXtraFormInvoiceSearch` | — | `InvoiceSearchBLL` | `InvoiceSearchDAL` | `GetInvoiceSearchData` | `InvoiceDetails`, `Invoices`, `Items` |
 | Credit returns | `Orders/FrmXtraFormOrderCreditReturn` | `Orders/FrmXtraFormOrderCreditReturnAddEdit` | `OrderReturnsBLL`, `OrderReturnDetailsBLL` | `OrderReturnsDAL`, `OrderReturnDetailsDAL` | `GetOrderReturns`, `GetOrderReturnDetails` | `OrderReturn`, `OrderReturnDetail` entities |
 | Customers | `Customers/FrmXtraFormCustomers` | `Customers/FrmXtraFormCustomersAddEdit` (binds the `Customer` entity through `CustomersBindingSource`) | `CustomersBLL` | `CustomersDAL` | `GetCustomers` | `Customers`, `PriceBands`, `VATStatus`, `CustomerSundry`, `Statuses` |
-| Customer sub-lists | `FrmXtraFormCustomerContacts`, `FrmXtraFormCustomerDeliveryAddress`, `FrmXtraFormCustomerProductDiscount`, `FrmXtraFormCustomerFinishes`, `FrmXtraFormCustomersProspects`, `FrmXtraFormCustomerAccountStatusLogs` | matching `…AddEdit` dialogs | `CustomerDeliverAddressesBLL`, `CustomerProductDiscountBLL`, `FinishesBLL` | — | — | `CustomerContact`, `CustomerDeliverAddresses`, `CustomerProductDiscount` |
+| Customer sub-lists | `FrmXtraFormCustomerContacts`, `FrmXtraFormCustomerDeliveryAddress`, `FrmXtraFormCustomerProductDiscount`, `FrmXtraFormCustomerFinishes`, `FrmXtraFormCustomersProspects`, `FrmXtraFormCustomerAccountStatusLogs` | matching `…AddEdit` dialogs | `CustomersContactsBLL`, `CustomerDeliverAddressesBLL`, `CustomerProductDiscountBLL`, `FinishesBLL`, `CustomerLogBLL` | `CustomersContactsDAL`, `CustomerDeliverAddressesDAL`, `CustomerProductDiscountDAL`, `FinishesDAL`, `CustomerLogDAL` | `GetCustomersContacts`, `GetCustomerDeliverAddresses`, `GetCustomerProductDiscount(s)`, `GetFinishes`, `GetCustomerAccountStatusLogs` | `CustomerContact`, `CustomerDeliverAddresses`, `CustomerProductDiscount`, `CustomerLog` (see `customers.md`) |
 | Price bands (school bands) | `Customers/frmXtraFormCustomersPriceBand` (reads `_unitOfWork.PriceBand` directly) | `Customers/frmXtraFormCustomersPriceBandAddEdit` | `PriceBandBLL` | `PriceBandsDAL` (API only) | `GetSchoolRate`, `GetDiscountRate` (functions) | `PriceBands` |
 | Products | `Products/frmXtraFormProducts` | `Products/frmXtraFormProductsAddEdit` | `ProductsBLL` | `ProductsDAL` | `GetProducts`, `GetApprovedProducts` | `Products`, `Categories`, `VATRate`, `Suppliers` |
 | Items (SKUs) | `Products/FrmXtraFormItemsMaintenance`, `FrmXtraFormItemCreation` | — | `ItemsBLL` | `ItemsDAL` | `GetItems` | `Items`, `Products`, `Colours`, `Sizes` |
 | Stock levels | `Stocks/FrmXtraFormInventory` | — | `InventoryBLL` | `InventoryDAL` | `GetInventoryItemsNew` (view `VW_InventoryItemsNew`) | `Inventory`, `Items` (see `stock.md`) |
 | Stock by location | `Stocks/FrmXtraFormStockMaintenance`, `FrmXtraFormStockTransfers`, `frmXtraFormStockMovements` | — | `StockBLL`, `StockTransferBLL`, `StockMovementBLL` | `StockDAL` | `GetStock` | `Stock`, `Items`, `VW_LocationDetails` |
 | Purchasing | `POrders/FrmXtraFormPurchaseOrders` | `POrders/FrmXtraFormPurchaseOrderAddEdit` | `PurchaseOrdersBLL`, `PurchaseOrderDetailsBLL` | `PurchaseOrdersDAL`, `PurchaseOrderDetailDAL` | `GetPurchaseOrders`, `GetPurchaseOrderDetails` | `PurchaseOrder`, `PurchaseOrderDetail`, `PurchaseOrderItemReceived`, `Suppliers` |
-| Goods in | `POrders/FrmXtraFormGoodsReceived`, `FrmXtraFormGoodsAllocation`, `FrmXtraFormGoodsScheduleDelivery`, `FrmXtraFormStockEta` | — | `GoodsReceivedBLL`, `GoodsAllocationBLL` | — | — | `PurchaseOrderItemReceived` (triggers: `stock.md`) |
+| Goods in | `POrders/FrmXtraFormGoodsReceived`, `FrmXtraFormGoodsAllocation`, `FrmXtraFormGoodsScheduleDelivery`, `FrmXtraFormStockEta` | — | `GoodsReceivedBLL`, `GoodsAllocationBLL` | `GoodsReceivedDAL`, `GoodsAllocationDAL` | `GetGoodsReceived`, `GetGoodsAllocationData`; triggers `TRG_PurchaseOrderDetails_Insert_UnitReceived`, `TRG_PurchaseOrderDetails_Stock_UPD` | `PurchaseOrderDetail`, `PurchaseOrderItemReceived`, `Stock` (see `purchasing.md`, `stock.md`) |
 | Users | `Account/FrmXtraFormUsers` | `Account/FrmXtraFormUsersAddEdit` | `UserBLL` | `UserDAL` | `GetUsers` | `Users`, `UserRoles`, `Roles` |
 | Roles | `Account/FrmXtraFormRoles` | `Account/FrmXtraFormRolesAddEdit` | `RoleBLL` (unit of work) | — | — | `Roles` |
 | Permissions (form actions) | `Account/FrmXtraFormRoleWiseFormActions` | — | `RoleWiseFormActionsBLL` | `RoleWiseFormActionsDAL` | `GetRoleWiseFormActions` | `FormMaster`, `FormActions`, `RoleWiseFormActions`, `Statuses` (type `ACTION`) |
@@ -44,14 +44,16 @@ List procs take a `filterQuery` string built by the screen (for example `" and I
 
 Row tags:
 - Orders, back orders, invoices, invoice search, returns, customers, products, items, stock, purchasing, users, permissions, settings, companies: [inferred from code: each list screen's `.cs` › its `…BLL.Get…Async` call; each BLL › DAL method; each DAL › `GetProcedures().<Proc>Async`; procedure bodies in 1_DBObjects.sql › FROM/JOIN @ 5b26475]
-- `GetOrderReturns` and `GetOrderReturnDetails` are mapped in `Innovation2EntitiesProcedures.cs` but are **not defined in any script in `Assets/DB/`**, so their tables are not traced. [assumption: confirm with Ketan where these procedures are kept]
+- `GetOrderReturns` and `GetOrderReturnDetails` are mapped in `Innovation2EntitiesProcedures.cs` but are **not defined in any script in `Assets/DB/`**, nor is the `OrderReturn` table, so their tables are not traced. How a return becomes a `CRD` credit note is traced in `invoices.md`. [assumption: confirm with Ketan where these procedures are kept]
 - Order workflow screens filter `GetOrders` by status: [assumption: confirm with Ketan] (not each screen traced).
-- Customer sub-lists, goods-in, look-ups and reports: names from the form classes and BLL file names only; DAL and procs not traced. [assumption: confirm with Ketan]
+- Customer sub-lists and goods in: [inferred from code: each DAL › `GetProcedures().<Proc>Async`; frmXtraFormGoodsReceived.cs › SaveAsync; frmXtraFormGoodsAllocation.cs › PrepareStockAndPODToSave @ 5b26475] (K3b; details in `customers.md`, `purchasing.md`).
+- Look-ups and reports: names from the form classes and BLL file names only; DAL and procs not traced. [assumption: confirm with Ketan]
 
 ## Which screen for which question
 - "The list of invoices" = `FrmXtraFormInvoices` (`InvoicesBLL.GetInvoicesAsync` → `InvoicesDAL.GetInvoicesAsync` → `GetInvoices`; the sync `FetchGridData` path uses `InvoicesBLL.GetInvoices`). `FrmXtraFormInvoiceSearch` is a separate line-level search (`GetInvoiceSearchData`). [inferred from code: FrmXtraFormInvoices.cs › (GetInvoicesAsync call); FrmXtraFormInvoiceSearch.cs › (GetInvoiceSearchDataAsync call) @ 5b26475]
 - Both invoice screens have an Excel export button `barButtonItemExportToXLSX`, set visible in their constructors. A change to "the invoices list" may need both. [inferred from code: FrmXtraFormInvoices.cs › FrmXtraFormInvoices (ctor); FrmXtraFormInvoiceSearch.cs › FrmXtraFormInvoiceSearch (ctor) @ 5b26475]
 - An order line's price: the order screen and the BLL copies (`pricing.md`). Stock figures: triggers (`stock.md`). Statuses and numbering: `orders.md`.
+- Customers, bands and credit: `customers.md`. Order → invoice, invoice statuses, credit notes, Sage hand-off: `invoices.md`. API endpoints, company per request, order import: `api.md`. POs and goods in: `purchasing.md`.
 
 ## Shared base forms (`PhoenixWin/Views/Common/`)
 | Form | Provides |
