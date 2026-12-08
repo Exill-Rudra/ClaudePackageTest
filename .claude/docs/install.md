@@ -11,8 +11,8 @@
   - If `pwsh` is installed as a snap, `/snap/bin` is often missing from PATH in zsh: link `/snap/bin/pwsh` instead.
 - **If `powershell` can't start, or a guard fails, Claude is blocked from reading files, editing files and running commands.** Every guard hook has `"onFailure": "block"`: a hook that can't start, or exits with any code other than 0 or 2, blocks the action. The guards' own errors, and the launcher's (for example a missing hook script), say "guard-error". Fix the cause; do not remove the hooks.
 - `git` on PATH (the guards read the current branch).
-- **Session start:** a hook gives Claude one line, `Kit active: guards on PowerShell <version>; .NET SDK <found|not found>; branch <name> (protected: yes|no)`, which Claude mentions only when it matters. It never blocks a session and prints nothing if it fails.
-- **.NET 10 SDK for builds.** If C# or project files changed and `dotnet` is not found, the end-of-task check asks Claude to explain that a build is needed to prove the change compiles and to offer `winget install --id Microsoft.DotNet.SDK.10 -e --source winget` (Windows; only after you approve), then build.
+- **Session start:** a hook gives Claude one line of project context, `Phoenix kit: notes orders, pricing, stock (verified at <sha>; …); branch <name> (protected: yes|no).`, plus `.NET SDK not found` only when it is missing (the PowerShell version is named only in the PowerShell 7 offer). It also records a snapshot of the kit folders for the end-of-task check (below). It never blocks a session and prints nothing if it fails.
+- **.NET 10 SDK for builds.** If C# or project files changed during the session and `dotnet` is not found, the end-of-task check asks Claude to explain that a build is needed to prove the change compiles and to offer `winget install --id Microsoft.DotNet.SDK.10 -e --source winget` (Windows; only after you approve), then build.
 - **Trust the repo folder once.** On the first `claude` start in the clone, accept the workspace-trust prompt. Until a folder is trusted, Claude Code ignores the kit's allow list, so safe work asks every time. Blocks and asks still apply.
   - This also affects headless runs (`claude -p`) in a folder nobody has trusted, such as an evaluation snapshot: Claude Code logs "Ignoring … permissions.allow entries … this workspace has not been trusted".
 
@@ -79,15 +79,18 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
      The undo commands work in bash and PowerShell. A file that was never in git can't be restored from git, and the message says so. `git checkout HEAD` puts back the committed version, not edits you had not committed. The hook never undoes anything itself. Changed git settings get a `[kit] git-config` message;
    - your own earlier edits to `.claude/` don't trigger it, because they are in both records. Neither does `git add`, or switching to a branch whose kit files differ;
    - the record is kept in the temp folder, keyed by session and tool call, and holds only file paths and hashes, never contents or values. Records older than a day are deleted.
-4. **End-of-task check** (`.claude/hooks/stop-check.ps1`, a Stop hook). When Claude is about to finish, it checks whether `.claude/` or `eval/` differ from the last commit (staged, unstaged or untracked; ignored files such as `.claude/settings.local.json` are left out). If they do, Claude is stopped once and told to list each file with its undo in its end-of-task report (see the handbook), for example:
+4. **End-of-task check** (`.claude/hooks/stop-check.ps1`, a Stop hook). When the session starts, `session-start.ps1` records a snapshot: every `.claude/` and `eval/` entry that differs from the last commit, with a hash of its content (`claude-kit-check/<session>/snapshot.txt` in the temp folder, outside the repo; paths and hashes only). When Claude is about to finish, the check reports only what **changed during the session** (staged, unstaged or untracked; ignored files such as `.claude/settings.local.json` are left out). An untracked kit, as on a developer PC, is not reported unless something in it changes. If something changed, Claude is stopped once and told to list each file with its undo in its end-of-task report, for example:
    ```
-   [kit] stop-check: .claude/ or eval/ differ from the last commit. Before you finish, list these files for the user with the undo for each, ...
+   [kit] stop-check: .claude/ or eval/ changed during this session. Before you finish, list these files for the user with the undo for each, ...
      modified  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'
      new  eval/x.md  undo: rm -- 'eval/x.md'
+     changed  .claude/docs/modules/stock.md  (no undo: it already differed from the last commit when the session began)
    ```
+   - A file that already differed from the last commit when the session began gets no undo: `git checkout` or `rm` would also throw away its earlier state (for an untracked kit, the file itself).
+   - With no snapshot for the session (session-start did not run or failed), the check stays silent: it is a reporting aid.
    - The second stop is always allowed (`stop_hook_active`), so it can't loop.
-   - It blocks again only when the list changes. The last list is kept as a hash in the temp folder, named by session (`claude-kit-check/<session>/stop-check.txt`), outside the repo.
-   - Your own uncommitted kit edits count too: the check can't tell who made them, so Claude lists them once.
+   - It blocks again only when the list changes. The last list is kept as a hash next to the snapshot (`claude-kit-check/<session>/stop-check.txt`).
+   - Your own kit edits during the session count too: the check can't tell who made them, so Claude lists them once.
 
 Each block shows a `[kit] <rule>:` message that says what to do instead, for example:
 - `[kit] protected-branch: this branch is protected. Create a feature branch first: git switch -c <name>`
@@ -106,7 +109,7 @@ The messages never repeat the command, a file's contents or a value.
 - **Writes outside the repo.** In auto mode, auto mode's own reviewer may allow a write to a temporary folder without asking. The kit does not block this, because it can be normal work.
 - **Secrets inside source files.** Claude must read source files to work, so a secret written into a `.cs` file is visible to it. The fix is to rotate those secrets and move them out of source.
 - **A person can approve an "ask" prompt** without reading it.
-- **The end-of-task check is a reporting aid, not a safety gate.** It has no `onFailure`, so if `powershell` can't start, Claude simply stops (the guards before each action already block everything in that case). An error inside the check stops Claude once; without a session id it always lets Claude stop. It can't check that the report is true or complete. `.claude/settings.local.json` is left out by name.
+- **The end-of-task check is a reporting aid, not a safety gate.** It has no `onFailure`, so if `powershell` can't start, Claude simply stops (the guards before each action already block everything in that case). An error inside the check stops Claude once; without a session id, or without the session's snapshot, it always lets Claude stop. It can't check that the report is true or complete. `.claude/settings.local.json` is left out by name.
 - **The end-of-task check assumes the project folder is the repository root.** It checks `.claude/` and `eval/` at the top of the git work tree that holds the project folder. If Claude Code is opened in a subfolder of the repository, that subfolder's own `.claude/` is not checked.
 - **Generated EF Core files are protected by the path guard only, except `CompiledModel/`.** The guard spots them by their `<auto-generated>` header. Outside `Phoenix.EFCore*/CompiledModel/` they share folders with hand-written partial files, and a settings deny rule can't tell the two apart, so `settings.json` has a deny rule for `CompiledModel/` only. If `powershell` can't start, the guard blocks every file tool anyway.
 
@@ -138,7 +141,7 @@ The outcome check adds about 1 to 1.5 s to each shell command in WSL. Measured o
 - repo on the Linux file system: about 0.9 s before the outcome check was added, about 1.9 s after;
 - repo on `/mnt/c` (slow file access from WSL): about 1.5 s before, about 3.0 s after.
 
-The end-of-task check runs once each time Claude finishes, not per command: one PowerShell start and one `git status`. Measured on the WSL test machine (1 Dec), median of 10 runs: about 1.0 s with the repo on the Linux file system and about 1.5 s with the repo on `/mnt/c` (PowerShell's start-up alone is about 0.45 s; `git status` on `/mnt/c` about 0.25 s). The test run prints this figure for the test repo.
+The end-of-task check runs once each time Claude finishes, not per command: one PowerShell start and one `git status`. Measured on the WSL test machine (1 Dec), median of 10 runs: about 1.0 s with the repo on the Linux file system and about 1.5 s with the repo on `/mnt/c` (PowerShell's start-up alone is about 0.45 s; `git status` on `/mnt/c` about 0.25 s). The test run prints this figure for the test repo. *(8 Dec, K1)* The check now compares against the session's snapshot instead of HEAD, and session-start takes that snapshot (one `git status`). Measured on the WSL test machine, median of 10 through the launcher, against a worktree with the kit untracked and its git folder on `/mnt/c`: session-start 513 ms before, 944 ms after (once per session); stop-check 1,303 ms before, 789 ms after (every time Claude finishes). The hooks use .NET calls only, because loading a cmdlet module such as Sort-Object costs about 0.4 s here.
 
 Through the launcher (5 Dec, WSL test machine, median of 10, one guard call, repo on the Linux file system): `guard-commands` 840 ms before, 864 ms after on PowerShell 7; 889 ms on Windows PowerShell 5.1 (through WSL interop; 5.1's own start-up about 0.4 s). The launcher itself adds almost nothing: it uses .NET calls only, because loading a cmdlet module would cost 0.1 to 0.25 s per call. The session-start hook takes about 0.5 s once per session.
 

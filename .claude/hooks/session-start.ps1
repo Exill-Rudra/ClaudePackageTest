@@ -1,16 +1,21 @@
-# SessionStart hook (decisions 40, 41, 48): tells Claude, in one line, what the kit is running on, and on Windows
-# without PowerShell 7 asks Claude to offer the install once. Runs through kit-run.ps1 on Windows PowerShell 5.1 or 7.
+# SessionStart hook (decisions 40, 41, 48; K1): gives Claude one line of project context, and on Windows without
+# PowerShell 7 asks Claude to offer the install once. Runs through kit-run.ps1 on Windows PowerShell 5.1 or 7.
 # Never blocks and never fails a session: any error prints nothing and exits 0. No network calls; it only looks at
-# PATH, one marker file and the current git branch. Output: hookSpecificOutput.additionalContext (for Claude only).
-#   Status:  "Kit active: guards on PowerShell <7.x|5.1>; .NET SDK <found|not found>; branch <name> (protected: yes|no)."
+# PATH, one marker file, the module notes' header lines and git. Output: hookSpecificOutput.additionalContext (for Claude only).
+#   Line:    "Phoenix kit: notes <names> (verified at <sha>) ...; branch <name> (protected: yes|no)." plus ".NET SDK not
+#            found" only when it is missing; the PowerShell version is named only inside the PowerShell 7 offer.
 #   Offer:   Windows only, when pwsh.exe is not found and %LOCALAPPDATA%\claude-kit\ps7-declined does not exist.
+#   Snapshot (K1): reads session_id from the hook input and, if this session has none yet (so resume and compact keep
+#            the first one), records the kit folders' state for stop-check.ps1 (lib/snapshot.ps1). One git process.
+#            Any snapshot error is silent: stop-check then stays silent too.
 $ErrorActionPreference = 'Stop'
 try {
+    . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'snapshot.ps1'))
+    $evt = $null; try { $evt = Read-HookInput } catch { }
     # Protected: the same list as the guards (main, Development, QA, Staging, Staging/*, Production, Production/*).
     $ProtectedBranch = '^(main|development|qa|staging|staging/.+|production|production/.+)$'
     $onWindows = ($env:OS -eq 'Windows_NT')
     $v = $PSVersionTable.PSVersion
-    $psText = if ($v.Major -ge 7) { "$($v.Major).$($v.Minor)" } else { '5.1' }
 
     # A program on PATH, found by looking at the folders (Get-Command costs about 1.7 s on 5.1).
     function Find-Exe([string]$Name, [string[]]$Extra) {
@@ -22,7 +27,7 @@ try {
         return $false
     }
     $dotnetDirs = if ($onWindows -and $env:ProgramFiles) { @([IO.Path]::Combine($env:ProgramFiles, 'dotnet')) } else { @() }
-    $dotnet = if (Find-Exe 'dotnet' $dotnetDirs) { 'found' } else { 'not found' }
+    $dotnetFound = Find-Exe 'dotnet' $dotnetDirs
 
     $proj = if ($env:CLAUDE_PROJECT_DIR) { $env:CLAUDE_PROJECT_DIR } else { [IO.Directory]::GetCurrentDirectory() }
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
@@ -31,8 +36,36 @@ try {
     elseif ($code -eq 1) { $branch = 'detached HEAD'; $prot = 'yes' }
     else { throw 'not a git work tree' }
 
-    $text = "Kit active: guards on PowerShell $psText; .NET SDK $dotnet; branch $branch (protected: $prot). " +
-            'Mention this line to the user once, and only when it matters (for example before a build, or when a guard stops something).'
+    # Module notes: name and verified-at commit from each note's first lines (.NET reads only; never the note body).
+    $notes = @(); $shas = @()
+    $nd = [IO.Path]::Combine($proj, '.claude', 'docs', 'modules')
+    if ([IO.Directory]::Exists($nd)) {
+        foreach ($f in (Get-Sorted ([IO.Directory]::GetFiles($nd, '*.md')))) {
+            $sha = ''
+            $i = 0
+            foreach ($l in [IO.File]::ReadLines($f)) { if ($i++ -ge 6) { break }; if ($l -match 'verified-at:\s*([0-9a-fA-F]{7,40})') { $sha = $Matches[1]; break } }
+            $notes += [IO.Path]::GetFileNameWithoutExtension($f); $shas += $sha
+        }
+    }
+    $u = @([Collections.Generic.HashSet[string]]::new([string[]]$shas))
+    $noteText = if ($notes.Count -eq 0) { 'no module notes found' }
+                elseif ($u.Count -eq 1 -and $u[0]) { "notes $($notes -join ', ') (verified at $($u[0]); read the one for the area before answering)" }
+                else { 'notes ' + (@(for ($i = 0; $i -lt $notes.Count; $i++) { "$($notes[$i]) ($(if ($shas[$i]) { "verified at $($shas[$i])" } else { 'no verified-at' }))" }) -join ', ') + '; read the one for the area before answering' }
+    $text = "Phoenix kit: $noteText; branch $branch (protected: $prot)."
+    if (-not $dotnetFound) { $text += ' .NET SDK not found, so builds cannot run here.' }
+    $text += ' Context for you; do not repeat it to the user unless it matters.'
+
+    # Snapshot for stop-check (once per session id). Silent on any error.
+    if ($evt -and $evt.session_id) {
+        try {
+            $snapPath = Get-StatePath $evt.session_id 'snapshot'
+            if (-not [IO.File]::Exists($snapPath)) {
+                $top = Find-RepoTop $proj
+                $withCode = -not $dotnetFound
+                Save-Snapshot $snapPath (Get-StatusMap $top $withCode) $withCode
+            }
+        } catch { }
+    }
 
     if ($onWindows -and $v.Major -lt 7) {
         $pwshDirs = @()
