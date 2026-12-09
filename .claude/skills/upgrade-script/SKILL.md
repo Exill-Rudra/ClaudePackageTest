@@ -17,7 +17,8 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
   change belongs there too; default no [assumption: confirm with Ketan].
 - **Which databases**: every company database (company tables), or master only (`Phoenix.EFCore.Master` tables).
 - **Dependants**: `sql-refs.ps1 -Name <object>` lists the procs, views, functions, triggers and indexes that use
-  it; name any list proc that should return a new column. A column in an index (key or INCLUDE) or a constraint
+  it (for a column, run it on the column name: the table name misses the column's indexes); name any list proc
+  that should return a new column. A column in an index (key or INCLUDE) or a constraint
   can't change type or shrink until that index or constraint is dropped; the script drops and recreates it.
 
 ## 2. The script (in the reply, not a file)
