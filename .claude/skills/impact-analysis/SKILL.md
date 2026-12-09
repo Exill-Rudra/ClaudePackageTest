@@ -9,13 +9,14 @@ Read-only. **Never edit, write or create a file in this skill**, and run no scri
 Copy the format of `output-template.md` (beside this file) exactly (except an early stop, §9): its sections, in
 that order, and no extra blocks. Extra findings go under History or What was not checked.
 Each fact gets evidence: `file › symbol  path:line` (or a commit). Cite a line only after `git grep -n`,
-sql-refs or sql-tracer gave it. If a search wasn't run, say so; never guess.
-Search C# with a file filter (`-- '*.cs'`); never open config files.
+sql-refs or sql-tracer gave it. If a search wasn't run, say so; never guess. Search C# with a file filter (`-- '*.cs'`); never open config files.
+**No absence claim without a search:** "there is no X", "X is blank" or "X is not set" needs a search result behind
+it (`git grep` on the entity, the screens and the BLL; `sql-refs.ps1 -Name X` for SQL); otherwise write "not checked".
 
 ## 1. Change and starting symbols
 - Restate the change in one line. Name the starting symbols: the methods, classes, screens, procs or tables the
   request points at. Find each one: `git grep -n -w -E '<Name>(Async)?' -- '*.cs'`.
-- Read `.claude/docs/modules/<area>.md` when it exists (pricing, stock, orders).
+- Read the area's note (`.claude/docs/modules/<area>.md`) and its row in `.claude/docs/code-map.md`.
 
 ## 2. C# callers, screens, API endpoints
 - For each starting method, find its callers by both names: `git grep -n -w -E '<Name>(Async)?' -- '*.cs'`.
@@ -59,8 +60,7 @@ pricing" and why, but still note any touched symbol that the script lists.
   script, drafted in the reply (a file only when the developer asks), never an edit to an existing script in
   `PhoenixRepository/Assets/DB/` (`rules/db-scripts.md`; the upgrade-script skill drafts it).
 - A proc whose result shape changes: the EF procedure mapping and `*Result.cs` must be regenerated (`rules/efcore.md`).
-- New seed rows (e.g. a form action): name the seed table; the seed goes in the new script too.
-- None: write "none" and why.
+- New seed rows (e.g. a form action): name the seed table; the seed goes in the new script too. None: "none" and why.
 
 ## 6. All company databases?
 There is one master database (`Phoenix.EFCore.Master`: Company, AppSetting, TenantChangeTrackingVersion) and one
@@ -80,9 +80,9 @@ like this. For pricing: for each commit that changed one copy's rate or total lo
 List what was not checked: e.g. dynamic SQL strings, reflection, `*.Designer.cs` wiring, other repos, live data.
 
 ## 9. STOP
-**Early stop.** If after step 2 the request itself is unclear (what it applies to, its base or when it applies),
-skip the template: give your recommendation in 2–3 lines, then the questions, and end your turn. The full report
-comes after the answers.
+**Early stop.** If after steps 1–2, run in full (note, code-map row, every caller), the request itself is unclear
+(what it applies to, its base or when it applies), skip the template: give your recommendation in 2–3 lines, then
+the questions, and end your turn. The full report comes after the answers.
 Otherwise, after the report, STOP if **any** holds: confidence is low; a pricing copy other than the one asked
 about is affected or unsure; every company database is affected.
 Either way: at most 2 questions, each with your proposed default ("Default: …"). Then end your turn: do not plan
