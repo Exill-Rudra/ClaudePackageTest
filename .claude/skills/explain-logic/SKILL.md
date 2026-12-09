@@ -1,0 +1,38 @@
+---
+name: explain-logic
+description: Plain-English explanation of how a piece of Phoenix logic works today, traced through the code in this repository (screen → C# → SQL → table), for a developer who has to explain it to Samuel or another non-developer, or put it in a ticket, email or handover. Use when someone working in the Phoenix repo asks "how does X work", "explain to Samuel…", "in plain English, how is … worked out", or "why does … come out as …". Read-only. Before changing the logic, use impact-analysis instead.
+---
+
+# explain-logic
+
+Read-only. **Never edit, write or create a file**, and run nothing but searches, `git log`/`git blame` and the kit's
+`sql-refs.ps1` and `pricing-copies.ps1`. The reader is not a developer: plain English is the product, and a
+wrong fact is worse than a missing one.
+
+## 1. Trace first (before writing)
+- Notes first: `.claude/docs/modules/<area>.md`, then `code-map.md` (screen → BLL → DAL → procedure → tables) and
+  `glossary.md` for the business terms.
+- Then confirm in the code each step you will state, in the file that IS that step (`git grep -n -w … -- '*.cs'`;
+  SQL with `sql-refs.ps1 -Definition <name>`). Follow every branch: new line vs existing line, UK vs non-UK, etc.
+- Code and note differ: trust the code, and tell the developer in one line (offer the note fix).
+- "Why is it like this?" only when asked: `git log -S`, `git log -L`, `git blame` on `*.cs`; cite the commit.
+
+## 2. Answer shape (at most 250 words before the developer line; about 400 only when asked for detail)
+1. **Answer**: one or two sentences in business words (orders, schools, prices, VAT, stock).
+2. **How it works**: at most 5 numbered steps, one line each. Explain a technical word once ("stored procedure:
+   a named query kept in the database"). **No class, method, table or file names here, and no code.**
+3. **Example**: one worked example with round made-up figures, marked "example figures, not real data". Reuse
+   the note's example when there is one.
+4. **Watch out**: at most 3 surprises a business reader would not expect (the note's Known quirks), one line each.
+5. **How sure**: end each step and each watch-out with exactly one label in brackets:
+   **checked by Ketan** (a note says Ketan confirmed it) / **from the checked notes** / **read from the code**
+   (you read it this session) / **not confirmed** (anything else, including `[assumption: confirm with Ketan]`).
+6. **For developers**: ONE last line, `file › symbol` for the main steps. The only place for code names.
+
+## 3. Rules
+- Never invent a rule, figure or name. If the notes and the code don't answer it, say what is not known and that
+  Ketan can check.
+- Logic that is copied (pricing) can differ by screen: say which case you explained and, in one line, how the
+  others differ.
+- No kit chatter, no report footer, no commands for the reader. End with one offer, e.g. "Want this shorter for
+  Samuel's phone, or as a ticket?"

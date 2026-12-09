@@ -1,0 +1,37 @@
+---
+name: upgrade-script
+description: Drafts a SQL upgrade script for a Phoenix database change (add or change a column, table, index, view, function, stored procedure, trigger or seed row) for the developer to review and run through the team's own process. Use when asked to "write the database script", an "upgrade script", a "migration", an "ALTER TABLE", or to "add a column to <table>". It never runs SQL and never edits the existing scripts.
+---
+
+# upgrade-script
+
+Follow `.claude/rules/db-scripts.md`; nothing here overrides it. **Never run SQL or connect to a database, and
+never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
+
+## 1. Check first (before drafting)
+- **Does it exist already?** Recipe step 1: `git grep -n '<Column>' -- 'Phoenix.EFCore/<Entity>.cs' 'PhoenixRepository/DTO/*.cs'`,
+  and `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <Table>` for the current columns and types.
+  If it exists, **say so first** (type, entity, DTO, screen) and ask what is really wanted (longer? another type?
+  a second field?), with your default. **Write no script in that reply**; draft it once the developer answers.
+- **Archive copies**: `Customers`, `Items` and `PriceBands` have `_2024` and `_2025` tables. Say whether the
+  change belongs there too; default no [assumption: confirm with Ketan].
+- **Which databases**: every company database (company tables), or master only (`Phoenix.EFCore.Master` tables).
+- **Dependants**: `sql-refs.ps1 -Name <object>` lists the procs, views, functions, triggers and indexes that use
+  it; name any list proc that should return a new column. A column in an index (key or INCLUDE) or a constraint
+  can't change type or shrink until that index or constraint is dropped; the script drops and recreates it.
+
+## 2. The script (in the reply, not a file)
+- Header comment: purpose, "Run on: EVERY company database" (or master), "Re-runnable: yes", the date.
+- Re-runnable: guard each step, e.g. `IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id =
+  OBJECT_ID(N'dbo.<Table>') AND name = N'<Column>')`; `CREATE OR ALTER` for procs, functions and views;
+  `IF OBJECT_ID(N'dbo.<Table>', N'U') IS NULL` for a table. New columns are `NULL` or have a named DEFAULT.
+- Match `1_DBObjects.sql`'s style: `[dbo].[Name]`, `GO` between batches, one `PRINT N'…';` per step.
+- Format, file name and folder: [assumption: confirm with Ketan]. There is no numbered upgrade folder and no
+  released sample yet (access tracker row 27). Never add the change to `1_DBObjects.sql`.
+- Write a file only when the developer asks, at the path and name they give, as UTF-8.
+
+## 3. After the script (point to the recipe, don't repeat it)
+- EF regeneration of entity, procedure result and `CompiledModel/` is a developer step (efcore rule; recipe step 3).
+- C# load and save places: recipe steps 4–7 (DTO and mapping, the edit screen's save line, the list grid, the
+  API). Name the actual files for this table.
+- One offer, e.g. "Shall I run impact-analysis on the procs that read it?"
