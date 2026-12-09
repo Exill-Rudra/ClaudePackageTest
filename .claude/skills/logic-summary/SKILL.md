@@ -5,7 +5,8 @@ description: Writes the plain-English pull request summary for a change to Phoen
 
 # logic-summary
 
-Read-only: write the summary in the reply, ready to paste. Never commit, push or open the PR.
+Read-only: write the summary in the reply, ready to paste into `.github/pull_request_template.md` (if the repo has it;
+its headings match §2). Never commit, push or open the PR.
 
 ## 1. Gather
 - **The diff**: `git diff <base>...HEAD --stat`, then the changed hunks (`-- '*.cs'` and any new SQL file). Base

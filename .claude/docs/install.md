@@ -213,7 +213,17 @@ pwsh -NoProfile -File .claude/scripts/tests/sql-refs.tests.ps1
 - Claude picks it up by itself, or the developer types `/impact-analysis <the change>`.
 - It reports, in a fixed format (`output-template.md`): C# callers, screens and API endpoints; SQL objects and tables; the scripts needed; the pricing copies (via `pricing-copies.ps1`); whether every company database is affected; history; and confidence.
 - For SQL it calls the `sql-tracer` agent (below), or runs `sql-refs.ps1` itself, without a prompt.
-- It never edits. It **stops for you to confirm scope** if confidence is low, another pricing copy is affected, or every company database is affected: at most 3 questions, each with a default.
+- It never edits. It **stops for you to confirm scope** if confidence is low, another pricing copy is affected, or every company database is affected: at most 2 questions, each with a default. If the request itself is unclear, it gives its recommendation and the questions first, and the full report after your answers.
+
+The other skills (each starts on a plain request, or type `/<name>`):
+- **`explain-logic`**: how something works today, in plain English for Samuel, a ticket or a handover. Read-only.
+- **`error-fix`**: a crash, error or wrong figure. Reproduces it first (failing test or written steps), then the smallest root-cause fix.
+- **`write-tests`**: xUnit tests in `Phoenix.xUnitTest`, isolated from SQL Server; lists the cases first, then runs them or says why it can't.
+- **`review`**: reviews a diff, branch or commits before the PR; findings ranked, each with `file:line` and a fix. Read-only.
+- **`logic-summary`**: the pull request summary for a logic change (also before the change exists), in the headings the PR template uses.
+- **`upgrade-script`**: drafts a database upgrade script in the reply for every company database. Never runs SQL.
+- **`compat-check`**: outdated, deprecated or vulnerable packages and .NET support. A report only; Ketan decides.
+- **`kit-update`**: when a note and the code disagree, the corrected note line as a diff for Ketan to confirm. It writes nothing.
 
 ## Agents
 

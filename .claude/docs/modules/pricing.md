@@ -1,6 +1,6 @@
 # Pricing
 
-verified-at: 5b26475 (25 Nov 2026). Scope: line price, VAT and line total on orders, back orders, returns, invoices.
+verified-at: 5b26475 (9 Dec 2026). Scope: line price, VAT and line total on orders, back orders, returns, invoices; additional charges.
 Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
@@ -12,10 +12,13 @@ Trust the code over this note; if they differ, say so and propose the fix with t
 | Batch repricing | none | [inferred from code: 1_DBObjects.sql › CalculateOldPricing_Orders @ 5b26475] (also `_BackOrders`, `_Invoices`) |
 
 ## Every line-price copy (the one tagged list)
-Find them: `git grep -nE 'Calculate\w*Columns|GetSchoolRate'` (C# only; `1_DBObjects.sql` is UTF-16, search it with `iconv`).
+Find them: `git grep -nE 'Calculate\w*Columns|GetSchoolRate'` (C# only; for `1_DBObjects.sql` use `sql-refs.ps1`).
 - **Full price** (school band or discount, finishes, VAT). The OrdersBLL copy serves the API and the customers-screen web import. [inferred from code: OrdersBLL.cs › CalculateOrderDetailsColumnsAsync; PhoenixERPController.cs › PostOrderAsync; frmXtraFormCustomers.cs › ImportBulkWebOrdersAsync; OrderDetailsBLL.cs › CalculateOrderDetailsColumnsForAVUnits(Async); frmXtraFormOrdersAddEdit.cs › CalculateOrderDetailsColumnsAsync; FrmXtraFormBackOrdersAddEdit.cs › CalculateOrderDetailsColumns(Async); FrmXtraFormInvoicesAddEdit.cs › CalculateInvoiceDetailsColumns @ 5b26475]
 - **Full price, no finishes** (returns). [inferred from code: OrderReturnDetailsBLL.cs › CalculateOrderReturnDetailsColumnsForAVUnits(Async); FrmXtraFormOrderCreditReturnAddEdit.cs › CalculateOrderDetailsColumnsAsync @ 5b26475]
 - **Total and VAT only**, keeping the line's selling price (back-order conversion, shared helpers, packing, picking). [inferred from code: FrmXtraFormBackOrders.cs › CalculateOrderDetailsColumns, CalculateBackOrderDetailsColumns, CalculateBackOrderDetailsColumnsForReport; frmXtraFormCommon.cs › CalculateBackOrderDetailsColumns(Async), CalculateInvoiceDetailsColumnsAsync, CalculateInvoiceDetailsColumnsOrderReturnAsync; frmXtraFormOrdersPacking.cs › CalculateBackOrderDetailsColumnsAsync; frmXtraFormOrdersPicking.cs › CalculateBackOrderDetailsColumnsAsync @ 5b26475]
+
+## Additional charges (extras on top of the lines: a surcharge goes here, not into the line price)
+A charge type is a `Charges` row; its `CalculationMethod` is `FR` (flat: SellingPrice × the charge's Units) or `QB` (SellingPrice × the lines' units, per VAT group). It is copied to `OrderAdditionalCharges`, `BackOrderAdditionalCharges`, `InvoiceAdditionalCharges` and `OrderReturnAdditionalCharges` (default `FR`); VAT only for `T1`, rounded to 2 dp. Each method is a branch in 11 C# files (`git grep -n 'CalculationMethod == "FR"' -- '*.cs'`: the order, back-order, invoice, credit-return, packing and picking screens, their charge dialogs and frmXtraFormCommon). A new method, such as a percentage, needs every branch plus the SQL procs `Get(Order|BackOrder|Invoice)AdditionalCharges` and the two `…AdditionalChargesReport` procs. [inferred from code: Charge.cs › CalculationMethod; frmXtraFormCommon.cs › GetAdditionalChargeAsync, GetAdditionalChargeForBackOrder(Async); 1_DBObjects.sql › GetOrderAdditionalChargesReport, GetInvoiceAdditionalChargesReport @ 5b26475]
 
 ## Rules [inferred from code: OrderDetailsBLL.cs › CalculateOrderDetailsColumnsForAVUnits; 1_DBObjects.sql › GetDiscountRate @ 5b26475]
 1. **School band.** Price band `FlatDiscountable`: rate = band `Discount`. Selling += Selling × rate (2 dp, half away from zero); no discount.

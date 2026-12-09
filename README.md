@@ -12,7 +12,7 @@ The kit adds new folders only. It does not change any existing Innovation file.
 | --- | --- |
 | `.claude/` | All guidance and tooling (see the layout below) |
 | `eval/` | Evaluations A, B, C, the runner and dated results. Answer keys and hidden acceptance tests are never committed |
-| `.github/` | PR template, CODEOWNERS, a CI workflow offered to Ketan. Optional: Ketan decides |
+| `.github/` | PR template (`pull_request_template.md`). CODEOWNERS and a CI workflow are planned, not written yet. Optional: Ketan decides |
 
 The one exception is `Phoenix.xUnitTest/`. The worked-example tests and the test-project fix change client code, so they are delivered only with Ketan's approval (tracker row 40).
 

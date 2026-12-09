@@ -1,6 +1,6 @@
 ---
 name: impact-analysis
-description: Read-only impact report for Phoenix, run BEFORE planning or editing any change to existing behaviour. Use it before changing shared logic, pricing, discounts, rates, VAT, stock, orders, invoices, permissions, exports or integrations (SAGE), SQL functions, procedures, views or tables, or anything called from more than one place. It finds every C# caller, screen, API endpoint, SQL object, table, pricing copy and company database the change reaches, with file:line evidence, then stops for the developer to confirm scope.
+description: Read-only impact report for Phoenix, run BEFORE planning or editing any change to existing behaviour. Use it before changing shared logic, pricing, discounts, rates, VAT, stock, orders, invoices, permissions, exports or integrations (SAGE), SQL functions, procedures, views or tables, or anything called from more than one place; also for a request to add a charge, field or value to a screen, report, invoice or export ("customers want to see X on…", "add a surcharge for…"). It finds every C# caller, screen, API endpoint, SQL object, table, pricing copy and company database the change reaches, with file:line evidence, then stops for the developer to confirm scope.
 ---
 
 # impact-analysis
