@@ -23,7 +23,7 @@ A read-only answer ends there: no report, no list of commands, no kit status.
 1. **Pricing is copied, not shared.** 10 full line-price copies: `OrdersBLL.CalculateOrderDetailsColumnsAsync` (serves the API `PostOrder` and the customers-screen web import), `OrderDetailsBLL` and `OrderReturnDetailsBLL` (sync + async each), and the order, back-order (2), invoice and credit-return screens. SQL may price too (`CalculateOldPricing_*`, `GetInvoiceDetailsSAGE`, the additional-charges reports). Total/VAT-only copies in `frmXtraFormCommon`, packing, picking and `FrmXtraFormBackOrders`. Change one, change all, and list them. Full tagged list: `.claude/docs/modules/pricing.md`.
 2. **Rates are whole numbers in SQL.** `GetSchoolRate` and `GetDiscountRate` (`1_DBObjects.sql`) `return decimal`, i.e. decimal(18,0): 7.5% becomes 8% before any C# runs. The school band is a markup although its column is called `Discount`.
 3. **Logic is split C#/SQL.** The DAL calls stored procedures and SQL functions; stock figures are kept by SQL triggers (`stock.md`). Follow every value into SQL. `PhoenixRepository/Assets/DB/1_DBObjects.sql` is UTF-16: search it with `iconv -f UTF-16LE -t UTF-8 <file> | grep -n …`.
-4. **One database per company**, listed in a master database; desktop picks at startup, API per request (`TenantFilter`). A schema or proc change is a NEW script in `PhoenixRepository/Assets/DB/` that must run on every company, plus EF regeneration by a developer if the model changes. Say so every time.
+4. **One database per company**, listed in a master database; desktop picks at startup, API per request (`TenantFilter`). A schema or proc change needs a NEW upgrade script (drafted in your reply; a file in `PhoenixRepository/Assets/DB/` only when the developer asks) that must run on every company, plus EF regeneration by a developer if the model changes. Say so every time.
 5. **Statuses and permissions are data:** rows by type (`SOSTATUS`, `POSTATUS`, `ACTION`, …) matched by `Code`; never hard-code an ID. Ribbon buttons are shown by role through `RoleWiseFormActions` (`frmXtraFormCommon`).
 6. **Two entry points reach the same BLL:** desktop screens and `Phoneix.API` (folder spelled that way). Check both.
 
@@ -46,7 +46,7 @@ Search with a file filter (`git grep -n … -- '*.cs'`, `--include='*.cs'`, Grep
 
 ## Never (the kit's guards enforce most of these)
 - Read or repeat secrets: `appsettings*.json`, `App.config`, `Web.config`, `NuGet.config`, `*.pubxml`, `*.pfx`, `*.publishsettings`.
-- Touch a database with any tool (`sqlcmd`, `bcp`, `dotnet ef`, …); scripts are drafted as files only.
+- Touch a database with any tool (`sqlcmd`, `bcp`, `dotnet ef`, …); scripts are drafted for the developer, never run.
 - Add, remove or update a package or version: report it and let Ketan decide.
 - Hand-edit EF generated files or existing scripts in `PhoenixRepository/Assets/DB/`; edit `.claude/`, `eval/` or `.git/`.
 - Force-push, or push to a protected branch.

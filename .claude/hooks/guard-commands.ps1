@@ -66,7 +66,7 @@ $WriteVerb = '(?i)\bsed\b[^;&|\n]*\s-[A-Za-z]*i|\btee\b|(?<![0-9&>])>>?(?![&>])(
              "|$GitWord$GitGlobal\s+(?:restore\b|rm\b|mv\b|clean\b|reset\b[^;&|\n]*--hard\b|checkout\b[^;&|\n]*\s--(?:\s|$)|checkout\s+\.(?:\s|$))"
 # .claude as a whole word (also before ) ; | and quotes); eval/ with a slash, or eval at the end of an argument list.
 $KitPath = '(?i)(?<![\w.-])\.claude(?![\w.-])|(?<![\w.-])eval(?:[/\\]|(?=\s*(?:$|[;&|)"''])))'
-$CommitLike = "(?i)$GitWord$GitGlobal\s+(commit|merge|cherry-pick|revert|am|rebase)\b"
+$CommitLike = "(?i)$GitWord$GitGlobal\s+(commit|merge|cherry-pick|revert|am|rebase)(?!-(?:base|tree|graph)\b)\b"  # merge-base, merge-tree, commit-graph only read
 # Exclusion forms are allowed to name config files: they keep them OUT of a search.
 $ExclusionText = '(?i)--exclude(-dir)?(=|\s+)("[^"]*"|''[^'']*''|\S+)|(-g|--glob|--iglob)(=|\s+)["'']?!("[^"]*"|[^\s"'']+)["'']?|["'']?:(!|\^|\(exclude\))[^\s"'']*["'']?|-Exclude\s+("[^"]*"|''[^'']*''|\S+)'
 # One example name per config type; a search is safe only if none of them can be read.

@@ -55,7 +55,8 @@ pricing" and why, but still note any touched symbol that the script lists.
 
 ## 5. Scripts needed
 - Any schema change (table, column, index) or SQL-object change (proc, function, view, trigger): a NEW upgrade
-  script in `PhoenixRepository/Assets/DB/`, never an edit to an existing one (`rules/db-scripts.md`).
+  script, drafted in the reply (a file only when the developer asks), never an edit to an existing script in
+  `PhoenixRepository/Assets/DB/` (`rules/db-scripts.md`; the upgrade-script skill drafts it).
 - A proc whose result shape changes: the EF procedure mapping and `*Result.cs` must be regenerated (`rules/efcore.md`).
 - New seed rows (e.g. a form action): name the seed table; the seed goes in the new script too.
 - None: write "none" and why.
