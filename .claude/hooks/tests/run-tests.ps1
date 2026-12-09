@@ -116,7 +116,22 @@ $savedWslEnv = $env:WSLENV; $savedPath = $env:PATH
 $StateRoot = Join-Path $root 'state'
 $savedTmp = @{ TMPDIR = $env:TMPDIR; TMP = $env:TMP; TEMP = $env:TEMP }
 # A dotnet stand-in on PATH, so the stop cases below see "dotnet found" unless a case takes it away (dotnet-missing).
+# K4b: the cases never see a real dotnet. Off Windows, PATH drops every folder holding one (a login shell can add
+# ~/.local/bin/dotnet); the other programs in such a folder (git, pwsh, ...) are linked from a test folder instead.
 $FakeBin = Join-Path $root 'fakebin'
+$NoDotnetPath = $savedPath
+if ($Interp -ne 'ps51') {
+    $ToolBin = Join-Path $root 'toolbin'; New-Item -ItemType Directory -Force $ToolBin | Out-Null
+    $keep = foreach ($d in ($savedPath -split [IO.Path]::PathSeparator)) {
+        if (-not $d) { continue }
+        if (-not [IO.File]::Exists([IO.Path]::Combine($d, 'dotnet'))) { $d; continue }
+        foreach ($f in [IO.Directory]::GetFiles($d)) {
+            $to = Join-Path $ToolBin ([IO.Path]::GetFileName($f))
+            if ([IO.Path]::GetFileName($f) -ne 'dotnet' -and -not (Test-Path $to)) { New-Item -ItemType SymbolicLink -Path $to -Target $f | Out-Null }
+        }
+    }
+    $NoDotnetPath = (@($ToolBin) + @($keep)) -join [IO.Path]::PathSeparator
+}
 $FakeDotnet = Join-Path $FakeBin $(if ($Interp -eq 'ps51') { 'dotnet.exe' } else { 'dotnet' })
 $rows = [System.Collections.Generic.List[object]]::new()
 $counts = [ordered]@{}
@@ -136,7 +151,7 @@ exit $LASTEXITCODE
         $env:TMP = $StateRoot; $env:TEMP = $StateRoot          # /p in WSLENV: turned into the Windows path
         $env:WSLENV = "WSL_DISTRO_NAME:KIT_PATH_ADD/l:CLAUDE_PROJECT_DIR/p:KIT_TEST_LAD/p:TMP/p:TEMP/p:$savedWslEnv"
     } else {
-        $env:PATH = "$FakeBin$([IO.Path]::PathSeparator)$savedPath"
+        $env:PATH = "$FakeBin$([IO.Path]::PathSeparator)$NoDotnetPath"
         $env:TMPDIR = $StateRoot
     }
     New-Item -ItemType Directory -Force $StateRoot | Out-Null
@@ -468,7 +483,7 @@ exit $LASTEXITCODE
     # offers winget only on Windows, and stays quiet when dotnet is found.
     function Set-Dotnet([bool]$On) {
         if ($Interp -eq 'ps51') { $env:KIT_PATH_ADD = $(if ($On) { "$shim`:$FakeBin" } else { $shim }) }
-        else { $env:PATH = $(if ($On) { "$FakeBin$([IO.Path]::PathSeparator)$savedPath" } else { $savedPath }) }
+        else { $env:PATH = $(if ($On) { "$FakeBin$([IO.Path]::PathSeparator)$NoDotnetPath" } else { $NoDotnetPath }) }
     }
     $pass = 0; $fail = 0
     Reset-TestRepo; Set-Dotnet $false

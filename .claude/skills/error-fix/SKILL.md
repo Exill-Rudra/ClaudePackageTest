@@ -1,0 +1,35 @@
+---
+name: error-fix
+description: Finds and fixes a reported Phoenix bug. Use whenever someone reports that something crashes, throws, errors, hangs or gives a wrong figure and wants it found or fixed: "saving X crashes when…", "X throws…", "find and fix", "debug", "why does X fail", or a stack trace or error text. Reproduces the fault first (failing test or written repro steps), then fixes the root cause with the smallest change. Not for explaining working logic (explain-logic) or a planned change of behaviour (impact-analysis).
+---
+
+# error-fix
+
+Fix the cause, not the symptom. **Reproduce first; never guess a fix.**
+
+## 1. Reproduce (before any fix)
+- Read the error, then the code on its path (`git grep -n -w … -- '*.cs'`; SQL with `sql-refs.ps1 -Definition`).
+- Prove the fault one of two ways, and **say which**:
+  - **Failing test** in `Phoenix.xUnitTest` (see the write-tests skill), when the faulty code can run without a database;
+  - **Written repro steps**: screen or endpoint, the data needed (e.g. "a customer with credit limit 0"), the click,
+    and the line that fails, with the input that makes it fail (`file:line`, the value).
+- Can't reproduce or pin it to an input? **Stop and report** what you checked and what you need (stack trace,
+  data, screen). Do not edit on a hunch.
+
+## 2. Root cause
+- One sentence: the input, the `file:line`, and why it fails there (e.g. divides by a value that can be 0).
+- **Same pattern elsewhere**: search for the same expression or call (`git grep -n -F '<expr>' -- '*.cs'`); check
+  the twin screen (order vs forward order vs back order, desktop vs API) and, near prices, every copy in
+  `pricing.md`. Say which already handle it: an existing guard is the model for the fix.
+
+## 3. Fix
+- The smallest change that removes the cause, copied from the existing guard when one exists. No refactor, no
+  unrelated edits, no new package.
+- **Money or data logic** (pricing, VAT, stock, order status, credit, DB scripts): give the plan (files, lines,
+  the change, which copies) and **wait for "go"**. Otherwise make the fix on a `feature/` branch.
+- A database cause: draft the script with the upgrade-script skill; never run it.
+
+## 4. Prove and report
+- Re-run the failing test (now passing) or walk the repro steps against the fixed code; build the changed project.
+- Report: cause (`file:line`), fix, other places with the same pattern (fixed or left, and why), how it was proven,
+  what was not verified. Offer one next step, e.g. "Shall I add the test case to Phoenix.xUnitTest?"

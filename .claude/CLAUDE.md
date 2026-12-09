@@ -17,6 +17,7 @@ A read-only answer ends there: no report, no list of commands, no kit status.
 - Never ask which pricing copies to change: name them yourself from `pricing.md` (or `pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1`), and say which you would change.
 - Money or data logic (pricing, VAT, stock, order status, DB scripts): give a short plan (files + approach) and wait for "go".
 - Any other edit: go ahead and say what you did. Edits are blocked on protected branches (`main`, `Development`, `QA`, `Staging…`, `Production…`) and detached HEAD: make a `feature/<ticket>-<name>` branch first.
+- A crash, error or wrong figure to fix: reproduce it first (a failing test or written repro steps; say which); if you can't, stop and report (`error-fix` skill).
 - Never invent a business rule. If the notes and the code don't answer it, say so and give your best reading of the code.
 
 ## Phoenix traps (check these on every change)
@@ -29,9 +30,9 @@ A read-only answer ends there: no report, no list of commands, no kit status.
 
 ## Notes (read the one for the area before answering)
 Start here for "where is" and "how do I add" questions: `.claude/docs/code-map.md` (screen → BLL → DAL → procedure → tables, API, base forms) and `.claude/docs/glossary.md` (terms and status codes). How-to recipes are in `.claude/rules/`.
-**Skills (they start on a plain request):** `impact-analysis` before changing existing behaviour; `explain-logic` to explain how something works in plain English (for Samuel, a ticket or a handover); `upgrade-script` to draft a database script in the reply (never run); `logic-summary` for the pull request summary of a logic change (also before the change exists).
+**Skills: use the matching one before you answer (they start on a plain request):** `impact-analysis` before changing existing behaviour; `explain-logic` to explain how something works in plain English (for Samuel, a ticket or a handover); `error-fix` for a crash, error or wrong figure (reproduce first); `write-tests` for xUnit tests in `Phoenix.xUnitTest` (no database); `review` to review a diff or branch before the PR; `logic-summary` for the pull request summary of a logic change (also before the change exists); `upgrade-script` to draft a database script in the reply (never run); `compat-check` for outdated, deprecated or vulnerable packages (report only); `kit-update` when a note and the code disagree.
 `.claude/docs/modules/`: `pricing.md`, `stock.md`, `orders.md`, `customers.md` (bands, discounts, credit), `invoices.md` (order → invoice, statuses, credit notes, Sage hand-off), `api.md` (endpoints, company per request, order import), `purchasing.md` (POs, goods in). Each fact names `file › symbol` and the commit it was checked at. If the code differs, trust the code and say so.
-**A Phoenix fact the notes lack:** say it in one line and offer the exact note text to add (file, section, line), until `/kit-update` exists. You cannot write `.claude/` yourself.
+**A note is wrong, or lacks a Phoenix fact:** answer from the code, say so in one line, and end with the corrected line as a diff with a new verified-at (`kit-update` skill). You cannot write `.claude/` yourself.
 **Why is it like this?** Use git history (`git log -S`, `git log -L`, `git blame`) and cite the commit.
 **Noticed a problem outside the task?** Mention it in one line (`file › symbol`, why). Call it a bug only with an input that gives a wrong result, else a pattern-risk. Security problems: tell the developer in this session only; never write them down.
 
@@ -40,12 +41,12 @@ Search with a file filter (`git grep -n … -- '*.cs'`, `--include='*.cs'`, Grep
 
 ## Build, test, done
 - Windows: `dotnet build Phoenix.sln` [assumption: confirm with Ketan]. WSL: build Phoenix.EFCore, Phoenix.EFCore.Master, PhoenixRepository/Phoenix.Repository and Phoneix.API/Phoenix.API `.csproj` files; the desktop app and Sage build on Windows only.
-- No working test suite yet: say what you checked instead.
+- Tests: `Phoenix.xUnitTest` has no real tests yet and targets Windows (write-tests skill); otherwise say what you checked.
 - Done means: changed projects build with 0 errors (else `build blocked: <reason>`), and a logic change ends with a plain-English summary naming the copies and companies affected.
 - **After a task that changed files or ran state-changing commands**, end with a short report: files changed, build/test result, what was not verified. Nothing else.
 
 ## Never (the kit's guards enforce most of these)
-- Read or repeat secrets: `appsettings*.json`, `App.config`, `Web.config`, `NuGet.config`, `*.pubxml`, `*.pfx`, `*.publishsettings`.
+- Read or repeat secrets: `appsettings*.json`, `App.config`, `Web.config`, `NuGet.config`, `Properties/Settings.Designer.cs`, `*.pubxml`, `*.pfx`, `*.publishsettings`.
 - Touch a database with any tool (`sqlcmd`, `bcp`, `dotnet ef`, …); scripts are drafted for the developer, never run.
 - Add, remove or update a package or version: report it and let Ketan decide.
 - Hand-edit EF generated files or existing scripts in `PhoenixRepository/Assets/DB/`; edit `.claude/`, `eval/` or `.git/`.

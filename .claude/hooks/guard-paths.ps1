@@ -26,7 +26,7 @@ function Stop-Call([string]$Rule, [string]$Message) {
 
 # Protected: main, Development, QA, Staging, Staging/*, Production, Production/* (any case). Detached HEAD too.
 $ProtectedBranch = '^(main|development|qa|staging|staging/.+|production|production/.+)$'
-$SecretName      = '^(appsettings.*\.json|app\.config|nuget\.config)$|\.(pubxml|pubxml\.user|pfx|publishsettings)$'
+$SecretName      = '^(appsettings.*\.json|app\.config|nuget\.config|settings\.designer\.cs)$|\.(pubxml|pubxml\.user|pfx|publishsettings)$'
 $WriteTools      = @('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
 
 # Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
@@ -81,7 +81,7 @@ try {
     $filter = if ($tool -eq 'Grep') { [string]$in.glob } elseif ($tool -eq 'Glob') { [string]$in.pattern } else { '' }
     if ($filter) {
         $g = $filter -replace '[\*\?\{\}\[\]]', ''
-        if ($g -match '(?i)appsettings|app\.config|nuget\.config|pubxml|pfx|publishsettings') {
+        if ($g -match '(?i)appsettings|app\.config|nuget\.config|pubxml|pfx|publishsettings|settings\.designer') {
             Stop-Call 'config' 'config and secret files are not read by Claude. Ask the developer for the setting name you need.'
         }
     }

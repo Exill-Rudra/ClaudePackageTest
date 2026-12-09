@@ -6,23 +6,23 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database               862  a database tool, also behind a wrapper
-#   packages               866  adding, removing or updating a package
-#   config (names)         870  a config file named in the command
-#   config (reads)         874  a reader given a wildcard or a file list that could include a config file
-#   config (searches)      876  a search over a folder or the whole repo
-#   push-force/-protected  879  force pushes (any abbreviation: --forc, --mi); pushes to protected branches
-#   git-config             907  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager              911  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           915  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files              919  a shell write into .claude/ or eval/
-#   protected-branch       923  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option             927  an option that runs a program or writes a file (git --output/--ext-diff/--textconv and
+#   database               863  a database tool, also behind a wrapper
+#   packages               867  adding, removing or updating a package
+#   config (names)         871  a config file named in the command
+#   config (reads)         875  a reader given a wildcard or a file list that could include a config file
+#   config (searches)      877  a search over a folder or the whole repo
+#   push-force/-protected  880  force pushes (any abbreviation: --forc, --mi); pushes to protected branches
+#   git-config             908  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager              912  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           916  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files              920  a shell write into .claude/ or eval/
+#   protected-branch       924  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option             928  an option that runs a program or writes a file (git --output/--ext-diff/--textconv and
 #                                their abbreviations, -c program settings, editor/pager variables set in any form,
 #                                rg --pre, iconv -o/--output)
-#   unparseable            947  ASKS (like destructive) when the command can't be split into its parts; blocked on a
+#   unparseable            948  ASKS (like destructive) when the command can't be split into its parts; blocked on a
 #                                protected branch, in any other mode and in a headless run
-#   destructive            952  ASKS first, on a feature branch in default/acceptEdits/plan mode, before a command that
+#   destructive            953  ASKS first, on a feature branch in default/acceptEdits/plan mode, before a command that
 #                                throws work away (any git reset but --soft/--mixed/-q/--no-refresh/paths, clean
 #                                unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f,
 #                                worktree remove --force, recursive deletes; abbreviated options too);
@@ -64,8 +64,8 @@ $GitPush = "(?i)$GitWord$GitGlobal\s+(?:push|send-pack|subtree\s+push)\b([^;&|\n
 $WriteVerb = '(?i)\bsed\b[^;&|\n]*\s-[A-Za-z]*i|\btee\b|(?<![0-9&>])>>?(?![&>])(?!\s*/dev/null)|\b(mv|cp|rm|rmdir|mkdir|touch|truncate|dd|ln)\b|\b(set-content|add-content|out-file|clear-content|new-item|remove-item|move-item|copy-item|rename-item)\b' +
              '|(?<![\w-])--output(?:=|\s)' +                                                                 # git diff --output=<file> and similar
              "|$GitWord$GitGlobal\s+(?:restore\b|rm\b|mv\b|clean\b|reset\b[^;&|\n]*--hard\b|checkout\b[^;&|\n]*\s--(?:\s|$)|checkout\s+\.(?:\s|$))"
-# .claude as a whole word (also before ) ; | and quotes); eval/ with a slash, or eval at the end of an argument list.
-$KitPath = '(?i)(?<![\w.-])\.claude(?![\w.-])|(?<![\w.-])eval(?:[/\\]|(?=\s*(?:$|[;&|)"''])))'
+# .claude as a whole word (also before ) ; | and quotes), not ~/.claude or $HOME/.claude (K4b); eval/ with a slash, or eval at the end of a list.
+$KitPath = '(?i)(?<![\w.-])(?<!(?:~|\$HOME|\$\{HOME\}|\$env:USERPROFILE)[/\\])\.claude(?![\w.-])|(?<![\w.-])eval(?:[/\\]|(?=\s*(?:$|[;&|)"''])))'
 $CommitLike = "(?i)$GitWord$GitGlobal\s+(commit|merge|cherry-pick|revert|am|rebase)(?!-(?:base|tree|graph)\b)\b"  # merge-base, merge-tree, commit-graph only read
 # Exclusion forms are allowed to name config files: they keep them OUT of a search.
 $ExclusionText = '(?i)--exclude(-dir)?(=|\s+)("[^"]*"|''[^'']*''|\S+)|(-g|--glob|--iglob)(=|\s+)["'']?!("[^"]*"|[^\s"'']+)["'']?|["'']?:(!|\^|\(exclude\))[^\s"'']*["'']?|-Exclude\s+("[^"]*"|''[^'']*''|\S+)'
@@ -449,6 +449,7 @@ function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
             $a = @(); if ($start -lt $tk.Count) { $a = @($tk[$start..($tk.Count - 1)]) }
             for ($k = 0; $k -lt $a.Count; $k++) {
                 $x = [string]$a[$k]; $next = if ($k + 1 -lt $a.Count) { [string]$a[$k + 1] } else { '' }
+                if ($x -match '^\d*(>>?|<)') { if ($x -match '^\d*(>>?|<)&?$') { $k++ }; continue }   # a redirect (2>/dev/null), not a path
                 if ($tool -eq 'git-grep' -and $afterDD) {
                     if ($x -match '^:(!|\^)(.*)$') { $excl += $Matches[2] } elseif ($x -match '^:\(exclude\)(.*)$') { $excl += $Matches[1] }
                     else { $incl += $x; $pos += $x }

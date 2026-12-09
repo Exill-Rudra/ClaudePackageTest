@@ -1,7 +1,7 @@
 # Purchasing
 
 verified-at: 5b26475 (8 Dec 2026). Scope: purchase orders (POs), PO statuses and numbers, goods in (receive, then allocate to locations), and how each step changes stock. Stock figures themselves: `stock.md`.
-Trust the code over this note; if they differ, say so and propose /kit-update (planned).
+Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
 | Step | C# | SQL |

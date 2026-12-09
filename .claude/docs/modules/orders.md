@@ -1,7 +1,7 @@
 # Orders
 
 verified-at: 5b26475 (25 Nov 2026). Scope: sales-order statuses, numbering, back orders, returns. See also `pricing.md`, `stock.md`.
-Trust the code over this note; if they differ, say so and propose /kit-update (planned).
+Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
 | Step | C# | SQL |

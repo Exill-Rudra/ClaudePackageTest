@@ -1,7 +1,7 @@
 # API (`Phoneix.API`, folder spelled that way)
 
 verified-at: 5b26475 (8 Dec 2026). Scope: what the API does for callers (endpoint → BLL), how a request picks its company, the order-import path. Auth by name and flow only. Controller list: `code-map.md` › API.
-Trust the code over this note; if they differ, say so and propose /kit-update (planned).
+Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
 | Step | C# | SQL |

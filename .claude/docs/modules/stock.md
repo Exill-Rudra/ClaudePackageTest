@@ -1,7 +1,7 @@
 # Stock
 
 verified-at: 5b26475 (25 Nov 2026). Scope: per-item stock figures, the SQL that keeps them, the C# that reads them.
-Trust the code over this note; if they differ, say so and propose /kit-update (planned).
+Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
 C# writes the source rows (orders, POs, `Stock`); triggers keep table `Inventory` (one row per item).
