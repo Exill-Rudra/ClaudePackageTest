@@ -1,6 +1,6 @@
 # Customers
 
-verified-at: 5b26475 (8 Dec 2026). Scope: customers, price bands, customer-product discounts, account status and credit, and how a band reaches a line price. The pricing rules themselves: `pricing.md`.
+verified-at: 5b26475 (9 Dec 2026). Scope: customers, price bands, customer-product discounts, account status and credit, and how a band reaches a line price. The pricing rules themselves: `pricing.md`.
 Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
@@ -30,5 +30,5 @@ Trust the code over this note; if they differ, say so and propose the fix with t
 ## Known quirks [assumption: confirm each with Ketan]
 - **School flag not editable** (difference). The band edit screen's `FlatDiscountable` save is commented out, so a band becomes a school band only by data. [inferred from code: frmXtraFormCustomersPriceBandAddEdit.cs › Save @ 5b26475]
 - **Forward-order credit % divides by the limit** (bug). With `CreditLimit` 0 the forward-order screen divides by zero; the order screen guards it (`== 0 ? 1`). [inferred from code: FrmXtraFormForwardOrders.cs › (percentage) @ 5b26475]
-- **Pricing-year tables** (difference): only `Customers_2024` exists in the EF model; is a new `Customers_<year>` made each year, and by whom?
+- **Pricing-year tables** (difference): SQL creates `Customers_2024` and `Customers_2025`, but the EF model has only `Customers_2024`. Is a new `Customers_<year>` made each year, and by whom? [inferred from code: 1_DBObjects.sql › CREATE TABLE Customers_2024, Customers_2025; Phoenix.EFCore/Customers_2024.cs @ 5b26475]
 - **`IsCustomerCreditLimitReached`** (difference): its only caller is commented out.

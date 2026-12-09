@@ -1,6 +1,6 @@
 # Invoices
 
-verified-at: 5b26475 (8 Dec 2026). Scope: how an order or credit return becomes an invoice, invoice statuses and numbers, the Sage hand-off (by name only). Line pricing: `pricing.md`; order statuses: `orders.md`.
+verified-at: 5b26475 (9 Dec 2026). Scope: how an order or credit return becomes an invoice, invoice statuses and numbers, the Sage hand-off (by name only). Line pricing: `pricing.md`; order statuses: `orders.md`.
 Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
@@ -20,7 +20,7 @@ Trust the code over this note; if they differ, say so and propose the fix with t
 4. **Statuses** (`INVOICESTATUS`): `PENDINGDRAFT`, `PROFORMA`, `READYTOEXPORT`, `EXPORTED`. New invoices and credit notes start `READYTOEXPORT`. The edit screen has Proforma, Pending/Draft and Ready-to-export buttons. An `EXPORTED` invoice can't be edited. [inferred from code: 3.2_DataSeed.sql › INVOICESTATUS rows; FrmXtraFormInvoicesAddEdit.cs › BarButtonItemReadyExport_ItemClick, BindDataAsync @ 5b26475]
 5. **Numbers.** `InvoiceNo` is a computed column, 500000 + `ID`; credit notes share the sequence. [inferred from code: 1_DBObjects.sql › CREATE TABLE Invoices @ 5b26475]
 6. **Credit notes.** Approving a credit return sets it `ORDERCOMPLETED` and creates one `CRD` invoice; its `OrderID` holds the **return's** ID. Return lines are priced without finishes; the credit-note helper adds them. The list relabels "View order" as "View credit note". [inferred from code: FrmXtraFormOrderCreditReturnAddEdit.cs › ApproveOrderAsync; frmXtraFormCommon.cs › CreateInvoiceOrderReturnAsync; FrmXtraFormInvoices.cs › (CRD caption) @ 5b26475]
-7. **Sage boundary.** `Phoenix.SAGEService` (out of scope) picks up `READYTOEXPORT` invoices through `GetInvoicesSAGE`, writes Sage XML and sets `EXPORTED`. The edit screen's "Export to XML" writes the same XML to a chosen folder without changing status. [inferred from code: FrmXtraFormSAGEService.cs › ProcessInvoicesAsync; FrmXtraFormInvoicesAddEdit.cs › BarButtonItemExportToXML_ItemClick @ 5b26475]
+7. **Sage boundary.** `Phoenix.SAGEService` (out of scope) lists `READYTOEXPORT` invoices per active company (`InvoicesBLL.GetInvoicesAsync`), builds each one's Sage XML with `GetInvoicesSAGE` + `GetInvoiceDetailsSAGE`, sets `EXPORTED` once the file exists, then runs the Sage import (ImportPlus; release builds only). The edit screen's "Export to XML" writes the same XML to a chosen folder without changing status. [inferred from code: FrmXtraFormSAGEService.cs › ProcessInvoicesAsync, ExportSAGEInvoiceXMLAsync; FrmXtraFormInvoicesAddEdit.cs › BarButtonItemExportToXML_ItemClick @ 5b26475]
 
 ## Examples (illustrative inputs, not Phoenix data)
 - **Number.** Invoice row `ID` 1234 → `InvoiceNo` 501234; the next credit note, `ID` 1235 → 501235.
@@ -29,4 +29,5 @@ Trust the code over this note; if they differ, say so and propose the fix with t
 ## Known quirks [assumption: confirm each with Ketan]
 - **`OrderID` is shared by orders and returns** (bug). `CreateInvoiceAsync` checks "any invoice with this `OrderID`" without the type. If return 42 already has a `CRD` with `OrderID` 42, shipping order 42 creates no invoice (packing says "Invoice data already created"). [inferred from code: frmXtraFormCommon.cs › CreateInvoiceAsync, CreateInvoiceOrderReturnAsync; frmXtraFormOrdersPacking.cs › CreateInvoiceForShippedOrder @ 5b26475]
 - **`OrderReturn` tables and procs** (difference): not defined in `Assets/DB`, like `GetOrderReturns`; where is their script?
+- **`EXPORTED` before the Sage import** (pattern-risk). Invoices are saved as `EXPORTED` before ImportPlus runs, and the invoice run never checks its exit code (the customer run does). If the import fails, the invoices stay `EXPORTED` and are never sent again; debug builds never run the import. [inferred from code: FrmXtraFormSAGEService.cs › ProcessInvoicesAsync, ProcessCustomersAsync @ 5b26475]
 - **Proforma vs `ACCSTATUS` 9** (difference): how the Proforma invoice status relates to "Proforma only" customers isn't set in one place.

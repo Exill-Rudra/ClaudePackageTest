@@ -6,8 +6,8 @@ description: Read-only impact report for Phoenix, run BEFORE planning or editing
 # impact-analysis
 
 Read-only. **Never edit, write or create a file in this skill**, and run no script except `pricing-copies.ps1` and `sql-refs.ps1`.
-Copy the format of `output-template.md` (beside this file) exactly: its sections, in that order, and no extra
-blocks. Extra findings go under History or What was not checked.
+Copy the format of `output-template.md` (beside this file) exactly (except an early stop, §9): its sections, in
+that order, and no extra blocks. Extra findings go under History or What was not checked.
 Each fact gets evidence: `file › symbol  path:line` (or a commit). Cite a line only after `git grep -n`,
 sql-refs or sql-tracer gave it. If a search wasn't run, say so; never guess.
 Search C# with a file filter (`-- '*.cs'`); never open config files.
@@ -24,6 +24,8 @@ Search C# with a file filter (`-- '*.cs'`); never open config files.
   - an API endpoint: `Phoneix.API/Controllers/**`: verb + route from `[Route]`/`[Http*]` (ASP.NET Core drops
     the `Async` suffix from `[action]` names).
 - List every caller, not only the first one. A BLL method can have a desktop caller and an API caller at once.
+- A chain you could not follow to an entry point: write `stopped at <file › method  path:line>: <why>`, never only
+  "not traced".
 - For an export, report or integration, trace **every** BLL/DAL method and proc it calls, not only the first
   (the SAGE export uses `InvoicesBLL` → GetInvoicesSAGE **and** `InvoiceDetailsBLL` → GetInvoiceDetailsSAGE).
 
@@ -46,10 +48,9 @@ pricing" and why, but still note any touched symbol that the script lists.
   command, never a loop or a chain: `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name <identifier>`
   It runs without a permission prompt (the kit allows `-Name *` and `-Definition *`). If it fails, say so under
   "what was not checked".
-- Reading a definition to check parameter, return and column types is expected (`sql-refs.ps1 -Definition
-  <identifier>` prints one object from `1_DBObjects.sql`); report the types and any
-  narrowing (e.g. a `numeric(5,2)` value through `RETURNS decimal`, which is `decimal(18,0)`).
-  **"Never print SQL text" is about the report**: SQL appears there only as `object › path:line` and declared types.
+- Read a definition for its types (`sql-refs.ps1 -Definition <identifier>`); report them and any narrowing (e.g.
+  `numeric(5,2)` through `RETURNS decimal`, i.e. `decimal(18,0)`). **Never print SQL text in the report**: only
+  `object › path:line` and declared types.
 - Tables: the tables the touched procs, views and C# entities read or write. Check triggers on them (sql-refs lists
   them as `references trigger`); stock is kept by triggers (`stock.md`).
 
@@ -79,10 +80,11 @@ like this. For pricing: for each commit that changed one copy's rate or total lo
 List what was not checked: e.g. dynamic SQL strings, reflection, `*.Designer.cs` wiring, other repos, live data.
 
 ## 9. STOP
-STOP and ask the developer to confirm scope if **any** of these holds:
-- confidence is low;
-- a pricing copy other than the one asked about is affected or unsure;
-- every company database is affected.
-Ask at most 3 questions, each with your proposed default ("Default: …"). Then end your turn. Do not plan the edit
-and do not edit until the developer answers. If none holds, write "No stop: <reason>".
+**Early stop.** If after step 2 the request itself is unclear (what it applies to, its base or when it applies),
+skip the template: give your recommendation in 2–3 lines, then the questions, and end your turn. The full report
+comes after the answers.
+Otherwise, after the report, STOP if **any** holds: confidence is low; a pricing copy other than the one asked
+about is affected or unsure; every company database is affected.
+Either way: at most 2 questions, each with your proposed default ("Default: …"). Then end your turn: do not plan
+or make the edit until the developer answers. If none holds, write "No stop: <reason>".
 The STOP block (or "No stop") ends your reply: no end-of-task report after it; nothing was edited.

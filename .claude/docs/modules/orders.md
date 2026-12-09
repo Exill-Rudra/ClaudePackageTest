@@ -1,6 +1,6 @@
 # Orders
 
-verified-at: 5b26475 (25 Nov 2026). Scope: sales-order statuses, numbering, back orders, returns. See also `pricing.md`, `stock.md`.
+verified-at: 5b26475 (9 Dec 2026). Scope: sales-order statuses, numbering, back orders, returns. See also `pricing.md`, `stock.md`.
 Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
@@ -25,6 +25,6 @@ Trust the code over this note; if they differ, say so and propose the fix with t
 
 ## Known quirks [assumption: confirm each with Ketan]
 - **Number from the latest row** (pattern-risk). The next SO number is read from the latest order by ID with `NOLOCK`; two simultaneous saves could compute the same number, and the unique constraint would reject one.
-- **4-digit back-order sequence** (pattern-risk). After `BO269999` the number becomes `BO260000`, which the unique constraint rejects. What is the yearly volume?
+- **4-digit back-order sequence** (bug at 10,000 back orders a year). `RIGHT('0000' + n, 4)` turns 10000 into `0000`: after `BO269999` comes `BO260000`, never used, so it saves. The next call reads it and gives `BO260001`, already used, so every later save fails the `IX_BackOrders` unique key until the year changes. What is the yearly volume? [inferred from code: 1_DBObjects.sql › GenerateBONumber, IX_BackOrders @ 5b26475]
 - **Raw status IDs in SQL** (pattern-risk). One trigger compares status IDs directly instead of codes. [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel @ 5b26475]
 - **Unallocated back-order units** (difference): what happens to them isn't visible in `CreateOrders`.

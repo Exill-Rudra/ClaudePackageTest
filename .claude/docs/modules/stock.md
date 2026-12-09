@@ -1,6 +1,6 @@
 # Stock
 
-verified-at: 5b26475 (25 Nov 2026). Scope: per-item stock figures, the SQL that keeps them, the C# that reads them.
+verified-at: 5b26475 (9 Dec 2026). Scope: per-item stock figures, the SQL that keeps them, the C# that reads them.
 Trust the code over this note; if they differ, say so and propose the fix with the kit-update skill.
 
 ## Where it lives
@@ -20,7 +20,7 @@ C# writes the source rows (orders, POs, `Stock`); triggers keep table `Inventory
 3. `FORWARDORDER` lines add to forward-order units. Picked/packed counts packed units once non-zero, else picked.
 4. **Allocate and release** (order types `THP`, `CHG` skipped).
    - A forward order moving from `FORWARDORDER` to `ORDERAWAITINGPAYMENT` or `ORDERAWAITINGPICKING` adds its lines' allocated units to `Items.UnitsAllocated`, which is copied into `Inventory`.
-   - `ORDERCANCELLED` subtracts them (not below 0) and returns picked units to `Stock`. This is skipped when a forward order or quotation is cancelled from awaiting approval, on hold or forward order.
+   - `ORDERCANCELLED`, per allocated line, one way or the other: units picked go back to `Stock` and `Items.UnitsAllocated` is left as it is; with nothing picked, `Items.UnitsAllocated` falls by the line's allocated units (not below 0) and an `OUT` row goes to `AllocatedStockMovements`. Either way `OrderDetails.UnitsAllocated` becomes 0 (old value kept in `UnitsDeallocated`). Skipped when a forward order or quotation is cancelled from awaiting approval, on hold or forward order. [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel @ 5b26475]
 5. **Goods in.** A receipt on a PO line in status `OUTSTANDING` or `COMPLETED` adds received − allocated. Outstanding falls by received, for `OUTSTANDING` lines only.
 6. **Reading.** Total = warehouse + showroom + goods in. Available = Total − allocated, never below 0; SoldOver is the negative shortfall. Sold YTD and prior year go by the invoice date's calendar year.
 
@@ -32,3 +32,5 @@ C# writes the source rows (orders, POs, `Stock`); triggers keep table `Inventory
 - **Disabled and duplicate triggers** (difference). `TRG_Stock_INS_UPD_OLD` and `TRG_StockMovementLog_UPD` are disabled, and `_NEW`/`_OLD` variants coexist; check which is live.
 - **`GetInventoryUnits*`** (difference): only the older view `VW_InventoryItems` calls them. Is that view still used?
 - **Other PO statuses** (pattern-risk): receipts on lines not `OUTSTANDING`/`COMPLETED` don't change goods in.
+- **Picked lines on cancel keep their allocation** (difference). Cancel never lowers `Items.UnitsAllocated` for a line with units picked, and no release on a normal pick was found (only "Pick Cancelled" releases it). Where is that allocation released? [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel; frmXtraFormOrdersPicking.cs › StockManagementForDeallocationAsync @ 5b26475]
+- **One order per update** (pattern-risk). The cancel trigger reads status and order number into single variables, so an `UPDATE` of several orders at once is handled as one. One order can't hold two lines of one item (`UK_OrderDetails`). [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel @ 5b26475]

@@ -15,6 +15,7 @@ never SQL text.
 - <file › caller  path:line>  calls <symbol>   (one row per caller; both sync and Async names searched)
 - for each proc or function the export/report calls: <proc>: BLL <file › method  path:line> → DAL <file › method  path:line>;
   called from <screen or service file › method  path:line> (one row per screen or service)
+- stopped at <file › method  path:line>: <why the chain could not be followed further>
 
 **Screens**
 - <form › handler  path:line>  → <caller chain>   (PhoenixWin/Views, Phoenix.SAGEService)
@@ -49,7 +50,7 @@ never SQL text.
 
 **STOP** (if confidence is low, another pricing copy is affected, or every company DB is affected)
 1. <question>? Default: <proposed answer>
-2. …   (at most 3)
+2. …   (at most 2; an early stop has only the recommendation and these questions)
 or: No stop: <reason>
 ```
 
