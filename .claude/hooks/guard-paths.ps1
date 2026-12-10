@@ -4,18 +4,18 @@
 # Fail closed: any unexpected error exits 2. Never prints file contents, values or full paths.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   network                70    K4f: a WebFetch to any site but learn.microsoft.com and docs.devexpress.com
-#   secret-search          78    K4f: a Grep whose pattern looks for a password, key, token or connection string
-#   config                 98    a config or secret file, by name or by a Grep glob or Glob pattern
-#   eval-answers           158    evaluation answer keys and hidden tests
-#   folder-search          162    a Grep or Glob over a folder (not a file) that holds a config or secret file
+#   network                73    K4g: WebFetch: other sites ASK; blocked if the URL could carry data, or nobody can be asked
+#   secret-search          92    K4f: a Grep whose pattern looks for a password, key, token or connection string
+#   config                 112    a config or secret file, by name or by a Grep glob or Glob pattern
+#   eval-answers           172    evaluation answer keys and hidden tests
+#   folder-search          176    a Grep or Glob over a folder (not a file) that holds a config or secret file
 #                                (tracked, untracked or ignored) and has no code-only filter (tag: config); any Grep
 #                                or Glob into eval/ (tag: eval-answers)
-#   kit-files              172   an edit inside .claude/ or eval/
-#   git-dir                176   an edit inside .git/ (config and hooks make git run programs)
-#   released-script        180   an edit to an existing script in PhoenixRepository/Assets/DB/
-#   ef-generated           184   an edit to a generated EF Core file
-#   protected-branch       192  any edit while on a protected branch or a detached HEAD
+#   kit-files              186   an edit inside .claude/ or eval/
+#   git-dir                190   an edit inside .git/ (config and hooks make git run programs)
+#   released-script        194   an edit to an existing script in PhoenixRepository/Assets/DB/
+#   ef-generated           198   an edit to a generated EF Core file
+#   protected-branch       206  any edit while on a protected branch or a detached HEAD
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -30,8 +30,11 @@ function Stop-Call([string]$Rule, [string]$Message) {
 $ProtectedBranch = '^(main|development|qa|staging|staging/.+|production|production/.+)$'
 $SecretName      = '^(appsettings.*\.json|app\.config|nuget\.config|settings\.designer\.cs)$|\.(pubxml|pubxml\.user|pfx|publishsettings)$'
 $WriteTools      = @('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
-# K4f: WebFetch only to the documentation sites in settings.json's allow list (a URL can carry code out in its path or query).
+# K4f/K4g: WebFetch. The documentation sites in settings.json's allow list run; another site ASKS the developer (default,
+# acceptEdits and plan mode). Blocked: a URL that could carry code out (very long, or a long encoded-looking part),
+# and any other site when nobody can answer (auto mode, bypass, headless/SDK run).
 $WebHosts        = @('learn.microsoft.com', 'docs.devexpress.com')
+$AskModes        = @('default', 'acceptEdits', 'plan')
 # K4f: a Grep whose pattern looks for a secret value (the same words as guard-commands.ps1).
 $SecretWord      = '(?i)passw|pwd|connection\s*string|connstr|secret|api[_-]?key|private[_ -]?key|access[_-]?key|access[_-]?token|auth[_-]?token|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*='
 
@@ -49,13 +52,13 @@ function Read-HookInput {
         }
         foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob', 'type', 'pattern', 'url')) { $in[$k] = Get-Text $r @('tool_input', $k) }
         return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
-                                  tool_use_id = (Get-Text $r 'tool_use_id'); tool_input = [pscustomobject]$in }
+                                  tool_use_id = (Get-Text $r 'tool_use_id'); permission_mode = (Get-Text $r 'permission_mode'); tool_input = [pscustomobject]$in }
     }
     $r = $raw | ConvertFrom-Json
     function Get-Str($v) { if ($v -is [string]) { return $v }; return $null }
     foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob', 'type', 'pattern', 'url')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
     return [pscustomobject]@{ tool_name = (Get-Str $r.tool_name); cwd = (Get-Str $r.cwd); session_id = (Get-Str $r.session_id)
-                              tool_use_id = (Get-Str $r.tool_use_id); tool_input = [pscustomobject]$in }
+                              tool_use_id = (Get-Str $r.tool_use_id); permission_mode = (Get-Str $r.permission_mode); tool_input = [pscustomobject]$in }
 }
 
 try {
@@ -70,10 +73,21 @@ try {
     # RULE network
     if ($tool -eq 'WebFetch') {
         $u = $null
-        if (-not [Uri]::TryCreate([string]$in.url, [UriKind]::Absolute, [ref]$u) -or $u.Scheme -notin @('https', 'http') -or ($WebHosts -notcontains $u.Host.ToLowerInvariant())) {
-            Stop-Call 'network' 'Claude fetches only the documentation sites the kit allows (learn.microsoft.com, docs.devexpress.com): a URL can carry code out. Ask the developer to open other pages.'
+        $url = [string]$in.url
+        if (-not [Uri]::TryCreate($url, [UriKind]::Absolute, [ref]$u) -or $u.Scheme -notin @('https', 'http')) {
+            Stop-Call 'network' 'only http and https pages can be fetched.'
         }
-        exit 0
+        if ($WebHosts -contains $u.Host.ToLowerInvariant()) { exit 0 }
+        $longPart = @(($u.PathAndQuery + $u.Fragment) -split '[/?&=#.;,+]' | Where-Object { $_.Length -ge 64 }).Count -gt 0
+        if ($url.Length -gt 300 -or $longPart) {
+            Stop-Call 'network' 'this URL is long enough to carry code or data out, so it is blocked. Fetch the page without the extra text, or ask the developer to open it.'
+        }
+        if ($AskModes -ccontains [string]$evt.permission_mode -and [string]$env:CLAUDE_CODE_ENTRYPOINT -notmatch '^sdk') {
+            $reason = '[kit] network: a page outside the documentation sites the kit allows. Check the full URL in this prompt carries no code or data before you allow it.'
+            [Console]::Out.Write('{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"' + $reason + '"}}')
+            exit 0
+        }
+        Stop-Call 'network' 'a page outside learn.microsoft.com and docs.devexpress.com, and in this mode nobody can be asked first, so it is blocked. Ask the developer to open it, or run the session in default mode.'
     }
     # RULE secret-search
     if ($tool -eq 'Grep' -and ([string]$in.pattern) -match $SecretWord) {
