@@ -35,8 +35,7 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
    - **Asks you first:**
      - `git push` (until GitHub branch protection is on);
      - `dotnet run`;
-     - edits to `*.Designer.cs`, `*.resx`, `*.csproj`, `*.props`, `*.targets` (such as `Directory.Build.targets`) and `Directory.Build.rsp`;
-     - a web fetch outside `learn.microsoft.com` and `docs.devexpress.com`.
+     - edits to `*.Designer.cs`, `*.resx`, `*.csproj`, `*.props`, `*.targets` (such as `Directory.Build.targets`) and `Directory.Build.rsp`.
    - **Runs without asking:**
      - edits inside the repo;
      - `dotnet build`, `dotnet test` and `dotnet list package`. **`dotnet build` and `dotnet test` run project code by design**: build targets, source generators and the tests themselves. The kit does not try to filter their options (a `-p:` property, a logger). That is why edits to the files that define the build (`*.csproj`, `*.props`, `*.targets`, `Directory.Build.rsp`) ask you first;
@@ -56,6 +55,10 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
      - how to exclude the config files instead: `appsettings*.json`, `App.config`, `*.pubxml`, `*.pfx` and `*.publishsettings`, using `--exclude=…`, `-g '!…'` or `':!…'`;
      - a search of one named file (`grep x src/a.cs`) runs as normal;
    - a database tool behind a wrapper (`bash -c`, `env`, `xargs` …);
+   - *(K4f)* code that opens a database connection (`SqlConnection`, `SqlClient`, `pyodbc`, `sqlalchemy` …), inline (`pwsh -c`, `python -c`, `node -e`) or in a script file Claude runs (`pwsh -File x.ps1`, `python x.py`, `./x.sh`): the guard reads the script before it runs. A search for those names (`git grep -n SqlConnection -- '*.cs'`) still runs;
+   - *(K4f)* anything that sends data to another computer: `curl`, `wget`, `Invoke-WebRequest`/`Invoke-RestMethod`, `scp`, `sftp`, `ssh`, `rsync`, `nc`, code that uploads (`WebClient`, `HttpClient`, `requests`, `fetch(`), a push to a URL instead of a named remote, `git remote add`/`set-url`, the same inside a script Claude runs, and a web fetch to any site but `learn.microsoft.com` and `docs.devexpress.com` (a URL can carry code out);
+   - *(K4f)* a search whose pattern looks for a secret value (password, pwd, connection string, secret, API key, private key, access token …), in the shell or with Grep: the matches would print it. Only the pattern is checked, so `cat SecretService.cs` or a search for `LoginForm` runs;
+   - *(K4f)* a shell write that names `PhoenixRepository/Assets/DB/` or a released script (`sed -i`, `>`, `tee`, `Add-Content` …). Reading `1_DBObjects.sql` (`sql-refs.ps1`, or `iconv … | grep`) still runs;
    - a push worded differently (`HEAD:main`, `refs/heads/QA`, `-uf`, `--all`, `git -C`, `git.exe`, `send-pack`, `subtree push`, `git pu""sh`);
    - a push the guard can't read: `git $x`, a push target in a variable or `$(…)`, a wildcard refspec, or a shell alias or function that pushes;
    - git settings that can hide or redirect a push: aliases, includes, `push.default`, `remote.*.push`, `GIT_CONFIG_*` variables, and writes to `.git/config` or `.gitconfig`;
@@ -100,14 +103,14 @@ The messages never repeat the command, a file's contents or a value.
 
 ## What the guards can't stop
 
-- **The before-each-action guards match text.** A command worded in a way the patterns don't know can get through. Examples: a script file that runs `sqlcmd`, a config file name built in a variable, or a symlink. For `.claude/`, `eval/` and git settings the outcome check catches the result; for reads and pushes nothing can be undone afterwards, which is why the text rules for them are strict.
+- **The before-each-action guards match text.** A command worded in a way the patterns don't know can get through. Examples: a script that builds its command at run time, a config file name built in a variable, or a symlink. *(K4f)* A script file is read before it runs, but one it calls in turn is not. For `.claude/`, `eval/` and git settings the outcome check catches the result; for reads and pushes nothing can be undone afterwards, which is why the text rules for them are strict.
 - **Git aliases and settings that already exist can't be seen.** If a developer's own git config already has an alias such as `p = push`, or `push.default = matching`, the guard can't know that `git p` pushes. The outcome check only sees settings that change during a session.
-- **Pushes through the GitHub CLI or API** (`gh`, `gh api`, a web request) don't use `git push`, so the guards don't see them. GitHub branch protection is the real control for these.
+- **Pushes through the GitHub CLI or API** (`gh`, `gh api`) don't use `git push`, so the guards don't see them. GitHub branch protection is the real control for these.
 - **The outcome check reports, it doesn't undo.** The change has already happened when Claude is told. It also does not see a write made later by a command left running in the background, and a change you make yourself while Claude's command runs is reported as Claude's.
 - **Scripts run by an interpreter can write into the kit folders in auto mode** (for example `python3 -c "open('.claude/x.txt','w')"`); this is detected right after, not prevented; branch protection plus CODEOWNERS on `.claude/` is the real control.
 - **Git history can show config changes.** `git log -p`, `git show <commit>` and `git diff <a> <b>` print old versions of files, config files included. The real fix is to rotate the secrets and remove them from the repository.
 - **Writes outside the repo.** In auto mode, auto mode's own reviewer may allow a write to a temporary folder without asking. The kit does not block this, because it can be normal work.
-- **Secrets inside source files.** Claude must read source files to work, so a secret written into a `.cs` file is visible to it. The fix is to rotate those secrets and move them out of source.
+- **Secrets inside source files.** Claude must read source files to work, so a secret written into a `.cs` file is visible to it. The guard stops searches aimed at secrets, and `CLAUDE.md` tells Claude never to repeat one, but reading the file still shows it. The fix is to rotate those secrets and move them out of source.
 - **A person can approve an "ask" prompt** without reading it.
 - **The end-of-task check is a reporting aid, not a safety gate.** It has no `onFailure`, so if `powershell` can't start, Claude simply stops (the guards before each action already block everything in that case). An error inside the check stops Claude once; without a session id, or without the session's snapshot, it always lets Claude stop. It can't check that the report is true or complete. `.claude/settings.local.json` is left out by name.
 - **The end-of-task check assumes the project folder is the repository root.** It checks `.claude/` and `eval/` at the top of the git work tree that holds the project folder. If Claude Code is opened in a subfolder of the repository, that subfolder's own `.claude/` is not checked.

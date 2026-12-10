@@ -72,6 +72,9 @@ function New-TestRepo([string]$Dir) {
             'PhoenixRepository/Assets/DB/1_DBObjects.sql' = 'FAKE'
             'PhoenixRepository/Assets/DB/1_Café.sql'     = 'FAKE'
             'PhoenixWin/A.cs'                           = 'class A { }'
+            'tools/q.ps1'                               = '$c = New-Object System.Data.SqlClient.SqlConnection "FAKE"'   # K4f: script-file cases
+            'tools/up.py'                               = 'import requests'
+            'tools/ok.ps1'                              = 'Write-Output hello'
         }
         foreach ($k in $files.Keys) { New-Item -ItemType Directory -Force -Path (Split-Path $k -Parent) | Out-Null; Set-Content -Path $k -Value $files[$k] }
         git add -A; git -c user.name=test -c user.email=test@test.invalid commit -qm init
@@ -760,6 +763,7 @@ exit $LASTEXITCODE
     foreach ($r in @('Edit(**/*.csproj)', 'Edit(**/*.props)', 'Edit(**/*.targets)', 'Edit(**/Directory.Build.rsp)')) { Add-Case 'settings' "settings: $r asks first" ($ask -ccontains $r) ($ask -join ' ') }
     $pm = @($cfg.hooks.PreToolUse | Where-Object { $_.hooks[0].args[5] -ceq (Get-StartCommand 'guard-paths') })[0].matcher
     Add-Case 'settings' 'settings: guard-paths matcher includes Glob' (($pm -split '\|') -ccontains 'Glob') $pm
+    Add-Case 'settings' 'settings: guard-paths matcher includes WebFetch (K4f)' (($pm -split '\|') -ccontains 'WebFetch') $pm
     $counts['settings hooks'] = "$pass pass, $fail fail"
 
     # ---- 3. Each script's header: every "rule -> line" points at its "# RULE" marker.

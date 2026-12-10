@@ -48,7 +48,7 @@ Search with a file filter (`git grep -n … -- '*.cs'`, `--include='*.cs'`, Grep
 - **After a task that changed files or ran state-changing commands**, end with a short report: files changed, build/test result, what was not verified. Nothing else.
 
 ## Never (the kit's guards enforce most of these)
-- Read or repeat secrets: `appsettings*.json`, `App.config`, `Web.config`, `NuGet.config`, `Properties/Settings.Designer.cs`, `*.pubxml`, `*.pfx`, `*.publishsettings`.
+- Read or repeat secrets: `appsettings*.json`, `App.config`, `Web.config`, `NuGet.config`, `Properties/Settings.Designer.cs`, `*.pubxml`, `*.pfx`, `*.publishsettings`; a password, key or connection string seen in code (give `file:line` only); or send code or data to any outside address.
 - Touch a database with any tool (`sqlcmd`, `bcp`, `dotnet ef`, …); scripts are drafted for the developer, never run.
 - Add, remove or update a package or version: report it and let Ketan decide.
 - Hand-edit EF generated files or existing scripts in `PhoenixRepository/Assets/DB/`; edit `.claude/`, `eval/` or `.git/`.

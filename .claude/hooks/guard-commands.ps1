@@ -6,27 +6,29 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database               863  a database tool, also behind a wrapper
-#   packages               867  adding, removing or updating a package
-#   config (names)         871  a config file named in the command
-#   config (reads)         875  a reader given a wildcard or a file list that could include a config file
-#   config (searches)      877  a search over a folder or the whole repo
-#   push-force/-protected  880  force pushes (any abbreviation: --forc, --mi); pushes to protected branches
-#   git-config             908  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager              912  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           916  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files              920  a shell write into .claude/ or eval/
-#   protected-branch       924  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option             928  an option that runs a program or writes a file (git --output/--ext-diff/--textconv and
-#                                their abbreviations, -c program settings, editor/pager variables set in any form,
-#                                rg --pre, iconv -o/--output)
-#   unparseable            948  ASKS (like destructive) when the command can't be split into its parts; blocked on a
-#                                protected branch, in any other mode and in a headless run
-#   destructive            953  ASKS first, on a feature branch in default/acceptEdits/plan mode, before a command that
-#                                throws work away (any git reset but --soft/--mixed/-q/--no-refresh/paths, clean
-#                                unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f,
-#                                worktree remove --force, recursive deletes; abbreviated options too);
-#                                blocked in any other mode or a headless run, and on a protected branch (above)
+#   database                886  a database tool, also behind a wrapper
+#   packages                890  adding, removing or updating a package
+#   config (names)          894  a config file named in the command
+#   config (reads)          898  a reader given a wildcard or a file list that could include a config file
+#   config (searches)       900  a search over a folder or the whole repo
+#   database (code)         902  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                 904  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected   909  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config              938  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager               942  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect            946  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files               950  a shell write into .claude/ or eval/
+#   released-script         954  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch        956  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option              960  an option that runs a program or writes a file (see the note under the table)
+#   secret-search           971  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file             976  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1000  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1005  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+# Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
+# variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
+# clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
+# recursive deletes (abbreviated options too); blocked in any other mode, headless, and on a protected branch.
 # 16d: every rule checks the whole command, each nested script and each simple command (Get-CommandParts), so a
 # command after ; & | && || ) } or a newline, or inside ( ), $( ), backticks, { }, sh -c '...' or behind a wrapper
 # (env, xargs, sudo, timeout ...) is checked like a command on its own. Blocking wins over asking, asking over allowing.
@@ -55,6 +57,27 @@ $GitValueOpts = @('-C', '-c', '--git-dir', '--work-tree', '--namespace', '--supe
 
 # A database tool named anywhere, including behind wrappers (bash -c, env, xargs, $(...)).
 $DbTool = '(?i)(?<![\w.-])(sqlcmd|invoke-sqlcmd|bcp|osql|dotnet[\s-]+ef)(?![\w-])'
+# K4f: code that opens a database connection, inline (pwsh -c, python -c, node -e) or in a script Claude runs.
+# Checked on the text with search patterns and commit messages blanked, so git grep -n SqlConnection still runs.
+$DbCode = '(?i)(?<![\w-])(?:sqlconnection|sqlclient|sqlcommand|sqldataadapter|odbcconnection|oledbconnection|system\.data\.odbc|pyodbc|pymssql|sqlalchemy|mssql|tedious|invoke-dbaquery|dbatools)(?![\w-])'
+# A connection string, looked for only inside a script file Claude is about to run.
+$ConnString = '(?i)(?:server|data\s+source|initial\s+catalog|database)\s*=[^;\r\n]*;'
+# K4f: tools and code that send data to another computer. git push to a URL and git remote add/set-url are in the
+# push rule and below. A name glued to a dot (curl.md) is a file, not the tool.
+$NetTool = '(?i)(?<![\w.$-])(?:curl|wget|nc|ncat|netcat|socat|scp|sftp|ftp|tftp|telnet|ssh|rsync|invoke-webrequest|invoke-restmethod|iwr|irm|start-bitstransfer|bitsadmin|certutil)(?:\.exe)?(?![\w.-])'
+$NetCode = '(?i)net\.webclient|webclient\]|net\.http\.httpclient|httpclient\]|\[(?:system\.)?net\.(?:http)?webrequest\]|system\.net\.sockets|\.(?:download|upload)(?:string|file|data)(?:async)?\s*\(|urllib|http\.client|import\s+requests|requests\.(?:get|post|put|patch)\s*\(|(?<![\w.])fetch\s*\(|https?\.request\s*\(|xmlhttprequest|new-object\s+(?:system\.)?net\.'
+$GitRemoteSet = "(?i)$GitWord$GitGlobal\s+remote\s+(?:add|set-url)\b"
+$NetMsg = 'Claude sends nothing to another computer (curl, wget, Invoke-WebRequest, scp, ssh, code that uploads, a push to a URL, a new git remote). Put what is needed in your reply; if the developer wants it sent, they do it themselves.'
+$DbMsg = 'Claude never connects to a database. Write the SQL in your reply for the developer to review and run.'
+# K4f: a search whose PATTERN looks for a secret value (the matches would print it). Only the pattern is checked.
+$SecretWord = '(?i)passw|pwd|connection\s*string|connstr|secret|api[_-]?key|private[_ -]?key|access[_-]?key|access[_-]?token|auth[_-]?token|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*='
+$SecretSearchMsg = 'Claude does not search for passwords, keys, tokens or connection strings: the matches would print them. Search for the class, method or setting name instead. If you find a secret in the code, tell the developer the file and line only, never the value.'
+# K4f: the released database scripts are never changed from the shell either (guard-paths blocks the file tools).
+$ReleasedScript = '(?i)PhoenixRepository[/\\]+Assets[/\\]+DB(?:[/\\]|(?=["''\s]|$))|(?<![\w.-])(?:1_DBObjects\.sql|2_DBObjects\.Log\.SQL|3\.1\.DataSeed_MasterDB\.sql|3\.2_DataSeed\.sql)(?![\w.-])'
+$ReleasedMsg = 'the database scripts in PhoenixRepository/Assets/DB/ are never changed, and Claude writes nothing there from the shell. Draft a NEW upgrade script in your reply (upgrade-script skill); read 1_DBObjects.sql with sql-refs.ps1.'
+# K4f: a script file run by an interpreter or as ./x: its text is read and checked for database and network code.
+$ScriptRunner = '(?i)(?<![\w.-])(?:pwsh|powershell|python[23]?|py|node|ruby|perl|bash|sh|zsh|dotnet-script|csi|cmd|start-process|invoke-expression|iex)(?:\.exe)?(?![\w.-])|(?:^|[\s;&|(])(?:[.&]\s+|\.{1,2}[/\\])'
+$ScriptFile = '(?i)[^\s"''`;&|<>()]+\.(?:ps1|psm1|py|js|mjs|cjs|ts|rb|pl|sh|bash|csx|cmd|bat)(?![\w.-])'
 # A single search command with no pipe, separator or substitution: it only reads code.
 $PlainSearch = '(?i)^\s*(git\s+grep|grep|egrep|fgrep|rg|select-string|findstr)\b'
 $Chained = '[;&|`\n]|\$\('
@@ -862,7 +885,7 @@ try {
 
         # RULE database
         if ($Raw -match $DbTool -and -not ($Raw -match $PlainSearch -and $Raw -notmatch $Chained)) {
-            Stop-Call 'database' 'Claude never connects to a database. Write the SQL in your reply for the developer to review and run.'
+            Stop-Call 'database' $DbMsg
         }
         # RULE packages
         if ($Raw -match $Package) {
@@ -876,6 +899,12 @@ try {
         if ($Lists -and (Test-UnsafeRead $scan $tool)) { Stop-Call 'config' $ReadMsg }
         # RULE config (searches)
         if ($Lists -and (Test-UnsafeSearch $Raw)) { Stop-Call 'config' $SearchMsg }
+        # RULE database (code)
+        if ($scan -match $DbCode -or $flat -match $DbCode) { Stop-Call 'database' $DbMsg }
+        # RULE network
+        foreach ($t in @($scan, $flat, $flatAll)) {
+            if ($t -match $NetTool -or $t -match $NetCode -or $t -match $GitRemoteSet) { Stop-Call 'network' $NetMsg }
+        }
 
         # RULE push-force / push-protected
         foreach ($text in @($Raw, $flatAll)) {
@@ -894,6 +923,7 @@ try {
                 if ($flags | Where-Object { $_ -match '^--(a|al|all)$' }) { Stop-Call 'push-protected' $protectedMsg }
                 $needCurrent = ($pos.Count -le 1)                  # no refspec: pushes the current branch
                 foreach ($p in $pos) {
+                    if ($p -match '://|^[^\s/:@]+@[^\s/:]+:|^(?:/|\.{1,2}[/\\]|[A-Za-z]:[/\\]|~)') { Stop-Call 'network' $NetMsg }   # K4f: a URL or path, not a named remote
                     if ($p.StartsWith('+')) { Stop-Call 'push-force' 'Claude never force-pushes. Say what needs pushing; the developer decides.' }
                     foreach ($part in ($p -split ':')) {
                         $ref = $part -replace '^refs/heads/', ''
@@ -921,6 +951,8 @@ try {
         if ($writes -and $scan -match $KitPath) {
             Stop-Call 'kit-files' '.claude/ and eval/ change only through a reviewed pull request. Put the proposed change in your reply.'
         }
+        # RULE released-script
+        if ($writes -and ($scan -match $ReleasedScript -or $flatAll -match $ReleasedScript)) { Stop-Call 'released-script' $ReleasedMsg }
         # RULE protected-branch
         if (($writes -or $destructive -or $Raw -match $CommitLike) -and (Test-ProtectedBranch)) {
             Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
@@ -936,6 +968,25 @@ try {
     $script:askKind = $null; $script:askText = ''
     $scanAll = Get-ScanText $cmd
     Test-Rules $cmd $scanAll $true
+    # RULE secret-search
+    function Test-SecretSearch([string]$Text) {
+        foreach ($sp in (Get-PatternSpans $Text)) { if ($Text.Substring($sp.Index, $sp.Length) -match $SecretWord) { Stop-Call 'secret-search' $SecretSearchMsg } }
+    }
+    Test-SecretSearch $cmd
+    # RULE script-file
+    if ($scanAll -match $ScriptRunner) {
+        $kitDir = [IO.Path]::GetFullPath([IO.Path]::Combine($proj, '.claude')).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+        foreach ($m in [regex]::Matches($scanAll, $ScriptFile)) {
+            $f = $m.Value.Trim('"', "'")
+            if ($f -match '[$%*?{}]') { continue }
+            try { $full = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $f)) } catch { continue }
+            if (-not [IO.File]::Exists($full) -or $full.StartsWith($kitDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if ((New-Object IO.FileInfo $full).Length -gt 2MB) { Stop-Call 'script-file' 'this script is too large for the kit to check, so it is blocked. Ask the developer to run it.' }
+            $body = [IO.File]::ReadAllText($full)
+            if ($body -match $DbTool -or $body -match $DbCode -or $body -match $ConnString) { Stop-Call 'database' "this script opens a database connection. $DbMsg" }
+            if ($body -match $NetTool -or $body -match $NetCode) { Stop-Call 'network' "this script sends data to another computer. $NetMsg" }
+        }
+    }
     # Fast path (timing): one plain command, with no separator, bracket, quote, escape, redirect or comment and no
     # wrapper or shell word in front, is its own only part, so the splitter is skipped.
     $plain = $scanAll -notmatch '[;&|()`${}<>#!\r\n''"\\]' -and $scanAll -notmatch $WrapperStart
@@ -945,6 +996,7 @@ try {
     $needScan = '(?i)\b(?:git|grep|egrep|fgrep|rg|findstr|select-string|sls)\b'
     foreach ($b in $parts.Bodies) { if ($seen.Add($b)) { Test-Rules $b $(if ($b -match $needScan) { Get-ScanText $b } else { $b }) $true } }
     foreach ($l in $parts.Leaves) { if ($seen.Add($l)) { Test-Rules $l $(if ($l -match $needScan) { Get-ScanText $l } else { $l }) $false } }
+    foreach ($b in $parts.Bodies) { Test-SecretSearch $b }   # K4f: a search nested in sh -c '...' or $( ) keeps its pattern
     # RULE unparseable
     if ($parts.Bad) {
         if (Test-ProtectedBranch) { Stop-Call 'unparseable' "$UnparseableMsg This branch is protected, so it is blocked." }
