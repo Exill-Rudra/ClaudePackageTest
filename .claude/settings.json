@@ -1,5 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledPlugins": {
+    "phoenix@synced": false
+  },
   "permissions": {
     "defaultMode": "default",
     "disableBypassPermissionsMode": "disable",
@@ -209,6 +212,7 @@
               "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) kit-outcome post; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
             ],
             "timeout": 30,
+            "asyncRewake": true,
             "onFailure": "block"
           }
         ]
@@ -249,6 +253,7 @@
               "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) kit-outcome post; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
             ],
             "timeout": 30,
+            "asyncRewake": true,
             "onFailure": "block"
           }
         ]

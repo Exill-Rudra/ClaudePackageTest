@@ -758,6 +758,16 @@ exit $LASTEXITCODE
         }
         Add-Case 'settings' "settings: $ev has exactly $($want[$ev].Count) hook(s)" ($got.Count -eq $want[$ev].Count) "$($got.Count)"
     }
+    # 10 Dec: the after-command check runs in the background (asyncRewake); a guard must never do so, because a
+    # background hook cannot block.
+    foreach ($ev in @('PostToolUse', 'PostToolUseFailure')) {
+        $h = @(foreach ($g in $cfg.hooks.$ev) { foreach ($x in $g.hooks) { $x } })[0]
+        Add-Case 'settings' "settings: $ev kit-outcome post runs in the background (asyncRewake)" ($h -and $h.asyncRewake -eq $true -and -not $h.async) "asyncRewake=$($h.asyncRewake) async=$($h.async)"
+    }
+    foreach ($ev in @('PreToolUse', 'SessionStart', 'Stop')) {
+        $bg = @(foreach ($g in $cfg.hooks.$ev) { foreach ($x in $g.hooks) { if ($x.async -or $x.asyncRewake) { $x.args[5] } } })
+        Add-Case 'settings' "settings: no $ev hook runs in the background" ($bg.Count -eq 0) ($bg -join ' | ')
+    }
     Add-Case 'settings' 'settings: one allow rule for ps7-offer, exactly -Decline' (@($allow | Where-Object { $_ -match 'ps7-offer' }).Count -eq 1 -and ($allow -ccontains 'Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline)')) (($allow | Where-Object { $_ -match 'ps7-offer' }) -join ' ')
     # 16d: build-definition files ask before an edit; Glob goes through the path guard (folder searches).
     $ask = @($cfg.permissions.ask)

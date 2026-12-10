@@ -1,5 +1,9 @@
 # Installing the Phoenix Claude Code kit
 
+New here? Start with `.claude/docs/start-developer.md` (one page). This file is the full reference.
+
+**Kit version:** `.claude/VERSION` holds one line, `kit <claude-kit commit> <date>`. It is written when the kit is copied out of the claude-kit branch, so it names that branch's commit, not its own.
+
 ## Requirements
 
 - **Windows: nothing to install.** The guard hooks run on Windows PowerShell 5.1 (`powershell.exe`), which is part of every Windows 10 and 11 PC. Each hook in `settings.json` is `"command": "powershell"` with `-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { & <project>/.claude/hooks/kit-run.ps1 <hook>; exit $LASTEXITCODE } catch { ...; exit 2 }"` in `"args"`: no shell, so Git Bash doesn't matter. The project folder comes from the `CLAUDE_PROJECT_DIR` variable Claude Code sets for hooks. `kit-run.ps1` runs the hook in the same PowerShell process, on 5.1 or 7 alike.
@@ -74,9 +78,9 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
    - Text that is not a command is ignored by the name, kit-path and redirect checks: a quoted commit message (`-m "…"`, or the `"$(cat <<'EOF' … EOF)"` form) and a search pattern. So `git grep -n appsettings -- '*.cs'` runs.
 3. **Outcome check after each shell command** (`.claude/hooks/kit-outcome.ps1`). The text guards can miss a differently worded write (`python -c`, `node -e`, a script file). So the kit also checks the result:
    - before each shell command it records a SHA-256 of every file under `.claude/` and `eval/` (untracked and ignored files too, such as `.claude/settings.local.json`) and of the git alias, include and push settings;
-   - after the command it compares. If the command changed a kit file, Claude is told to stop and tell you before continuing, with each changed file and its undo, for example:
+   - after the command it compares, in the background (`asyncRewake`, 10 Dec): Claude doesn't wait for it, and if something changed the message reaches Claude a moment later, waking it if it has stopped. If the command changed a kit file, Claude is told to stop and tell you before continuing, naming the command, with each changed file and its undo, for example:
      ```
-     [kit] kit-files: your last command changed files in .claude/ or eval/. Stop and tell the user before continuing: ...
+     [kit] kit-files: the command `python fix.py` changed files in .claude/ or eval/. Stop and tell the user before continuing: ...
        modified  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'
        new  .claude/x.txt  undo: rm -- '.claude/x.txt'
      ```
@@ -123,6 +127,12 @@ The messages never repeat the command, a file's contents or a value.
 
 The guards are an extra layer on top of these, not a replacement for them.
 
+## Auto mode (Samuel, 10 Dec)
+
+Use auto mode only on your own working branch, never on Development, QA, Staging or main. If Claude or the kit ever reports that kit files (`.claude/`) changed, stop and check with Ketan before you go on.
+
+Why: in auto mode a script run by an interpreter can still change kit files (see "What the guards can't stop"). The outcome check reports it straight after, but does not undo it. The real control is Ketan's review of any `.claude/` change in the pull request.
+
 ## Permission mode
 
 The kit sets `"defaultMode": "default"`. Safe work runs without prompts because of the allow list above. Project settings cannot turn on auto mode or bypass-permissions mode.
@@ -139,11 +149,18 @@ Do not add broad allow rules for `Bash`, or for paths outside the repo, in your 
 
 ## Speed
 
-Each shell command starts PowerShell (5.1 on Windows, 7 on WSL and Linux) three times: the guard and the "before" record in parallel, then the "after" check. Most of the cost is PowerShell's start-up (about 0.4 s each), not the checks.
+**Since 10 Dec** each shell command makes Claude wait for one round of PowerShell (5.1 on Windows, 7 on WSL and Linux): the guard and the "before" record start in parallel. The "after" check also starts PowerShell, but in the background, so Claude doesn't wait for it. The checks also use .NET calls only, never a cmdlet such as `Test-Path` or `Join-Path`, because loading the cmdlet's module costs about 0.2 s on every call.
 
-The outcome check adds about 1 to 1.5 s to each shell command in WSL. Measured on the WSL test machine (30 Nov), hook time for one `git status`:
-- repo on the Linux file system: about 0.9 s before the outcome check was added, about 1.9 s after;
-- repo on `/mnt/c` (slow file access from WSL): about 1.5 s before, about 3.0 s after.
+Measured on the WSL test machine (10 Dec, 8 cores, PowerShell 7, median of 10 `git status` calls, the full hook sequence as Claude Code runs it, kit untracked as on a developer PC):
+
+| Repo on | Before (K4h) | After (10 Dec) |
+|---|---|---|
+| Linux file system | 2.37 s per command | 0.96 s |
+| `/mnt/c` (slow file access from WSL) | 3.85 s | 1.71 s |
+
+Most of what is left is PowerShell's own start-up (0.4 to 0.7 s). Putting the two "before" steps in one process was measured as well and was slower here, because they already run side by side. File tools (Read, Edit, Grep) run only `guard-paths.ps1`: about 0.6 s, unchanged.
+
+Earlier figures (30 Nov, before these changes): the outcome check added about 1 to 1.5 s to each shell command in WSL.
 
 The end-of-task check runs once each time Claude finishes, not per command: one PowerShell start and one `git status`. Measured on the WSL test machine (1 Dec), median of 10 runs: about 1.0 s with the repo on the Linux file system and about 1.5 s with the repo on `/mnt/c` (PowerShell's start-up alone is about 0.45 s; `git status` on `/mnt/c` about 0.25 s). The test run prints this figure for the test repo. *(8 Dec, K1)* The check now compares against the session's snapshot instead of HEAD, and session-start takes that snapshot (one `git status`). Measured on the WSL test machine, median of 10 through the launcher, against a worktree with the kit untracked and its git folder on `/mnt/c`: session-start 513 ms before, 944 ms after (once per session); stop-check 1,303 ms before, 789 ms after (every time Claude finishes). The hooks use .NET calls only, because loading a cmdlet module such as Sort-Object costs about 0.4 s here.
 

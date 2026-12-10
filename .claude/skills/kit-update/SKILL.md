@@ -1,6 +1,6 @@
 ---
 name: kit-update
-description: Proposes a correction to the Phoenix kit's notes (.claude/docs/modules, code-map.md, glossary.md, .claude/rules). Use whenever, while answering ANY question, you find that a note says something the code contradicts (a type, rule, file or name), or a Phoenix fact is missing from the notes; and when asked to "update the notes" or "kit-update". It writes nothing: it gives the corrected line(s) as a diff in the reply, with a new verified-at, for Ketan to confirm.
+description: Proposes a correction to the Phoenix kit's notes (.claude/docs/modules, code-map.md, glossary.md, .claude/rules). Use whenever, while answering ANY question, you find that a note says something the code contradicts (a type, rule, file or name), or a Phoenix fact is missing from the notes. Also use when asked: "the note says X but the code does Y", "is pricing.md still right about…", "that note is out of date", "the notes are wrong about…", "update the notes" or "kit-update". It writes nothing: it gives the corrected line(s) as a diff in the reply, with a new verified-at, for Ketan to confirm.
 ---
 
 # kit-update
@@ -30,4 +30,5 @@ the note is wrong. **Never edit `.claude/`** (the guards block it): the proposal
 ## 3. Hand over
 - **Who confirms: Ketan** (or the developer who owns the area). Until team memory exists, Ketan applies it
   to the kit's source, not to a PC's `.claude/` copy.
+- End the proposal with `kit version: <the line in .claude/VERSION>` (or `kit version: unknown`).
 - Then go back to the user's question, answered from the code.

@@ -6,25 +6,25 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database                906  a database tool, also behind a wrapper
-#   packages                910  adding, removing or updating a package
-#   config (names)          914  a config file named in the command
-#   config (reads)          918  a reader given a wildcard or a file list that could include a config file
-#   config (searches)       920  a search over a folder or the whole repo
-#   database (code)         922  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
-#   network                 924  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
-#   push-force/-protected   929  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
-#   git-config              958  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager               962  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect            966  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files               970  a shell write into .claude/ or eval/
-#   released-script         974  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
-#   protected-branch        976  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option              980  an option that runs a program or writes a file (see the note under the table)
-#   secret-search           991  K4f: a search whose pattern looks for a password, key, token or connection string
-#   script-file             1000  K4f: running a script whose text connects to a database or sends data out (tag database/network)
-#   unparseable            1024  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
-#   destructive            1029  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+#   database                917  a database tool, also behind a wrapper
+#   packages                921  adding, removing or updating a package
+#   config (names)          925  a config file named in the command
+#   config (reads)          929  a reader given a wildcard or a file list that could include a config file
+#   config (searches)       931  a search over a folder or the whole repo
+#   database (code)         933  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                 935  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected   940  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config              969  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager               973  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect            977  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files               981  a shell write into .claude/ or eval/
+#   released-script         985  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch        987  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option              991  an option that runs a program or writes a file (see the note under the table)
+#   secret-search           1002  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file             1011  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1035  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1040  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
 # Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
 # variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
 # clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
@@ -37,6 +37,17 @@
 
 $ErrorActionPreference = 'Stop'
 
+# .NET and engine calls instead of Test-Path, Split-Path, Set-Location, Get-Location and Select-Object: those cmdlets
+# load a module, about 0.2 s on every call of this hook (measured 10 Dec). Relative paths resolve against the
+# session's folder (set below from the hook input), as Test-Path did; a leading ~ means the home folder.
+function Get-Here { return $ExecutionContext.SessionState.Path.CurrentLocation.ProviderPath }
+function Resolve-ArgPath([string]$P) {
+    if ($P -eq '~' -or $P.StartsWith('~/') -or $P.StartsWith('~\')) { $h = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }; $P = $h + $P.Substring(1) }
+    return [IO.Path]::Combine((Get-Here), $P)
+}
+function Test-Leaf([string]$P) { if (-not $P) { return $false }; try { return [IO.File]::Exists((Resolve-ArgPath $P)) } catch { return $false } }
+function Test-AnyPath([string]$P) { if (-not $P) { return $false }; try { $f = Resolve-ArgPath $P; return ([IO.File]::Exists($f) -or [IO.Directory]::Exists($f)) } catch { return $false } }
+function Skip-First($Items, [int]$N) { $a = @($Items); if ($a.Count -le $N) { return }; return $a[$N..($a.Count - 1)] }
 function Stop-Call([string]$Rule, [string]$Message) {
     [Console]::Error.WriteLine("[kit] ${Rule}: $Message")
     exit 2
@@ -243,7 +254,7 @@ function Test-SearchSafe([string[]]$Excl, [string[]]$Incl, [bool]$InclStrict) {
     # ... or the search is limited to files that can't be config files.
     if ($Incl.Count -eq 0) { return $false }
     foreach ($i in $Incl) {
-        if ($InclStrict -and $i -notmatch '[\*\?\[]' -and -not (Test-Path -LiteralPath $i -PathType Leaf)) { return $false }  # git pathspec: a folder
+        if ($InclStrict -and $i -notmatch '[\*\?\[]' -and -not (Test-Leaf $i)) { return $false }  # git pathspec: a folder
         if (Test-GlobHitsConfig $i) { return $false }
     }
     return $true
@@ -350,7 +361,7 @@ function Get-PatternSpans([string]$s, [switch]$All) {   # K4h: -All keeps quoted
             foreach ($p in $pats) {
                 if (-not $All -and -not (Test-Literal $p.Value)) { continue }
                 $plain = Get-Plain $p.Value
-                if (-not $All -and $plain -and $plain.IndexOfAny([IO.Path]::GetInvalidPathChars()) -lt 0 -and (Test-Path -LiteralPath $plain)) { continue }                   # it names a real file: keep it
+                if (-not $All -and $plain -and $plain.IndexOfAny([IO.Path]::GetInvalidPathChars()) -lt 0 -and (Test-AnyPath $plain)) { continue }                   # it names a real file: keep it
                 $spans += [pscustomobject]@{ Index = $p.Index; Length = $p.Value.Length }
             }
             break                                                                                # one search per segment
@@ -400,12 +411,12 @@ function Get-ListFilters([string]$s) {
                 break
             }
             if ($base -eq 'git' -and $rest.Count -and $rest[0] -eq 'ls-files') {
-                $names = @($rest | Select-Object -Skip 1 | Where-Object { $_ -notlike '-*' })
-                if ($names.Count -eq 0 -or ($names | Where-Object { $_ -notmatch '[\*\?\[]' -and -not (Test-Path -LiteralPath $_ -PathType Leaf) })) { $f += '*' } else { $f += $names }
+                $names = @((Skip-First $rest 1) | Where-Object { $_ -notlike '-*' })
+                if ($names.Count -eq 0 -or ($names | Where-Object { $_ -notmatch '[\*\?\[]' -and -not (Test-Leaf $_) })) { $f += '*' } else { $f += $names }
                 break
             }
             if ($base -eq 'for' -and $rest.Count -gt 1 -and $rest[1] -eq 'in') {
-                foreach ($w in ($rest | Select-Object -Skip 2)) { if ($w -eq 'do') { break }; if ($w -match '[$`]') { $f += '*' } else { $f += $w } }
+                foreach ($w in (Skip-First $rest 2)) { if ($w -eq 'do') { break }; if ($w -match '[$`]') { $f += '*' } else { $f += $w } }
                 break
             }
         }
@@ -455,7 +466,7 @@ function Test-UnsafeRead([string]$s, [string]$Tool) {
 # K4h: does a folder hold a config or secret file (tracked, untracked or git-ignored)? A file: only its own name counts.
 # Not in a git work tree, or git fails: treated as yes (fail closed).
 function Test-HasSecret([string]$Path) {
-    if (Test-Path -LiteralPath $Path -PathType Leaf) { return ((Split-Path $Path -Leaf) -match $SecretFile) }
+    if (Test-Leaf $Path) { return ([IO.Path]::GetFileName($Path) -match $SecretFile) }
     $spec = @('appsettings*.json', 'app.config', 'web.config', '*.pubxml', '*.pubxml.user', '*.pfx', '*.publishsettings', 'nuget.config', 'settings.designer.cs') | ForEach-Object { ":(glob,icase)**/$_" }
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { $o = @(& git -C $Path ls-files --cached --others -- @spec 2>$null); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
@@ -527,21 +538,21 @@ function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
                 if ($x -match '^/' -and $tool -ne 'findstr') { $pos += $x }
             }
             if (-not $patGiven -and $tool -ne 'select-string' -and $tool -ne 'sls' -and $pos.Count -gt 0 -and -not ($tool -eq 'git-grep' -and $afterDD -and $pos.Count -eq $incl.Count)) {
-                $pos = @($pos | Select-Object -Skip 1)            # first positional is the pattern
+                $pos = @(Skip-First $pos 1)            # first positional is the pattern
             }
-            if ($tool -eq 'git-grep') { $pos = @($pos | Where-Object { $incl -contains $_ -or (Test-Path -LiteralPath $_) }) }  # drop revisions
+            if ($tool -eq 'git-grep') { $pos = @($pos | Where-Object { $incl -contains $_ -or (Test-AnyPath $_) }) }  # drop revisions
             if ($tool -in @('select-string', 'sls')) { $recursive = $psRecurse -and $seg.Piped; $incl += $pos | Where-Object { $_ -match '[\*\?]' } }
             if ($external) { $incl += @(Get-ListFilters $s) }                                      # the file list it is fed
 
             $tree = $recursive -or $external -or ($tool -in @('rg', 'git-grep'))
             if ($tool -eq 'rg' -and $pos.Count -eq 0 -and $seg.Piped) { $tree = $false }            # rg reading a pipe
-            if ($tree -and -not $external -and $pos.Count -gt 0 -and -not ($pos | Where-Object { $_ -match '[\*\?\[]' -or -not (Test-Path -LiteralPath $_ -PathType Leaf) })) {
+            if ($tree -and -not $external -and $pos.Count -gt 0 -and -not ($pos | Where-Object { $_ -match '[\*\?\[]' -or -not (Test-Leaf $_) })) {
                 $tree = $false                                                                       # only named files
             }
             $wild = [bool]($pos | Where-Object { $_ -match '[\*\?\[]' -and (Test-GlobHitsConfig $_) })
             if (($tree -or $wild) -and -not (Test-SearchSafe $excl $incl ($tool -eq 'git-grep'))) {
                 # K4h: named folders (no wildcard, no file list) that hold no config file, tracked, untracked or ignored, are safe.
-                $named = -not $wild -and -not $external -and $pos.Count -gt 0 -and -not ($pos | Where-Object { -not (Test-Path -LiteralPath $_) })
+                $named = -not $wild -and -not $external -and $pos.Count -gt 0 -and -not ($pos | Where-Object { -not (Test-AnyPath $_) })
                 if (-not ($named -and -not ($pos | Where-Object { Test-HasSecret $_ }))) { return $true }
             }
             break                                                                                    # one search per segment
@@ -838,7 +849,7 @@ try {
     $tool = [string]$evt.tool_name
     $proj = if ($env:CLAUDE_PROJECT_DIR) { $env:CLAUDE_PROJECT_DIR } else { [string]$evt.cwd }
     if (-not $proj) { throw 'no project directory' }
-    if ($evt.cwd -and (Test-Path -LiteralPath ([string]$evt.cwd))) { Set-Location -LiteralPath ([string]$evt.cwd) }
+    if ($evt.cwd -and [IO.Directory]::Exists([string]$evt.cwd)) { [void]$ExecutionContext.SessionState.Path.SetLocation([Management.Automation.WildcardPattern]::Escape([string]$evt.cwd)) }
 
     $script:branchState = $null
     function Test-ProtectedBranch {
@@ -878,7 +889,7 @@ try {
             'branch'   {
                 $merged = 'could not be checked'
                 $bm = [regex]::Match($script:askText, "(?i)$GitPre(branch\b[^;&|\n]*)")
-                $names = @(($bm.Groups[1].Value -split '\s+') | Select-Object -Skip 1 | Where-Object { $_ -and -not $_.StartsWith('-') })
+                $names = @((Skip-First ($bm.Groups[1].Value -split '\s+') 1) | Where-Object { $_ -and -not $_.StartsWith('-') })
                 if ($bm.Success -and $bm.Value -notmatch '\s-C\s*\S' -and $names.Count -eq 1 -and $names[0] -match '^[\w./-]+$' -and $names[0] -notmatch '\.\.') {
                     $mb = Invoke-Git @('merge-base', '--is-ancestor', "refs/heads/$($names[0])", 'HEAD') @(0, 1, 128)
                     $merged = switch ($mb.Code) { 0 { 'is merged into the current branch, so no commits are lost' } 1 { 'is NOT merged into the current branch: its unmerged commits would be lost' } default { 'could not be checked (no such local branch)' } }
@@ -1003,7 +1014,7 @@ try {
         foreach ($m in [regex]::Matches($scanAll, $ScriptFile)) {
             $f = $m.Value.Trim('"', "'")
             if ($f -match '[$%*?{}]') { continue }
-            try { $full = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $f)) } catch { continue }
+            try { $full = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Here), $f)) } catch { continue }
             if (-not [IO.File]::Exists($full) -or $full.StartsWith($kitDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
             if ((New-Object IO.FileInfo $full).Length -gt 2MB) { Stop-Call 'script-file' 'this script is too large for the kit to check, so it is blocked. Ask the developer to run it.' }
             $body = [IO.File]::ReadAllText($full)

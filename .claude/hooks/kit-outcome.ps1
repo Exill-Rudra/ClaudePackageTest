@@ -1,16 +1,17 @@
 # Outcome check for shell commands (Bash, PowerShell): did THIS command change .claude/, eval/ or git's push settings?
 # Catches any wording (python -c, node -e, git diff --output, ...) because it compares the RESULT, not the text.
 #   pre  (PreToolUse):                     saves a fingerprint before the command runs.
-#   post (PostToolUse, PostToolUseFailure): compares; if it changed, exit 2 and the message goes to Claude.
+#   post (PostToolUse, PostToolUseFailure, in the background: asyncRewake): compares; if it changed, exit 2 and the
+#        message goes to Claude, waking it if idle. Claude does not wait for it (saves ~1 s per command, 10 Dec).
 # The fingerprint (temp folder, keyed by session and tool call) holds the branch, a hash of the git settings, and a
 # SHA-256 per kit file with its path. Never file contents or setting values. A developer's own earlier edits are in
 # both fingerprints, so they never trigger it. No git process runs unless a change is seen (git costs ~120 ms per call).
 # Fail closed: if the "pre" step can't run, the command is blocked (exit 2).
 #
 # Rule ([kit] tag)        line  what it reports
-#   kit-files              214   the command changed a file under .claude/ or eval/ (tracked, untracked or ignored);
+#   kit-files              223   the command changed a file under .claude/ or eval/ (tracked, untracked or ignored);
 #                                lists each file with its undo (git checkout HEAD -- <path>, or delete if new). Never reverts.
-#   git-config             219  the command changed git aliases, includes or push settings
+#   git-config             228  the command changed git aliases, includes or push settings
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 param([Parameter(Mandatory)][ValidateSet('pre', 'post')][string]$Phase)
 
@@ -35,13 +36,13 @@ function Get-Hash([byte[]]$Bytes) { return ([BitConverter]::ToString([Security.C
 function Find-Repo([string]$Start) {
     $d = [IO.DirectoryInfo]::new([IO.Path]::GetFullPath($Start))
     while ($d) {
-        $dot = Join-Path $d.FullName '.git'
+        $dot = [IO.Path]::Combine($d.FullName, '.git')
         if ([IO.Directory]::Exists($dot)) { return @{ Top = $d.FullName; Git = $dot; Common = $dot } }
         if ([IO.File]::Exists($dot)) {
             if ([IO.File]::ReadAllText($dot).Trim() -notmatch '^gitdir:\s*(.+)$') { throw 'bad .git file' }
-            $g = $Matches[1]; if (-not [IO.Path]::IsPathRooted($g)) { $g = Join-Path $d.FullName $g }
-            $common = $g; $cf = Join-Path $g 'commondir'
-            if ([IO.File]::Exists($cf)) { $c = [IO.File]::ReadAllText($cf).Trim(); $common = if ([IO.Path]::IsPathRooted($c)) { $c } else { Join-Path $g $c } }
+            $g = $Matches[1]; if (-not [IO.Path]::IsPathRooted($g)) { $g = [IO.Path]::Combine($d.FullName, $g) }
+            $common = $g; $cf = [IO.Path]::Combine($g, 'commondir')
+            if ([IO.File]::Exists($cf)) { $c = [IO.File]::ReadAllText($cf).Trim(); $common = if ([IO.Path]::IsPathRooted($c)) { $c } else { [IO.Path]::Combine($g, $c) } }
             return @{ Top = $d.FullName; Git = $g; Common = $common }
         }
         $d = $d.Parent
@@ -52,12 +53,12 @@ function Find-Repo([string]$Start) {
 # Fingerprint: HEAD (branch or commit), a hash of the push-related git settings, and path -> SHA-256 for every file
 # under .claude/ and eval/ on disk (untracked and ignored files too, so .claude/settings.local.json counts).
 function Get-Fingerprint($Repo) {
-    $head = [IO.File]::ReadAllText((Join-Path $Repo.Git 'HEAD')).Trim()
+    $head = [IO.File]::ReadAllText(([IO.Path]::Combine($Repo.Git, 'HEAD'))).Trim()
     $cfg = [Text.StringBuilder]::new()
     $home_ = if ($env:HOME) { $env:HOME } else { $HOME }
-    $xdg = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $home_ '.config' }
-    $cfgFiles = @((Join-Path $Repo.Common 'config'), (Join-Path $Repo.Git 'config.worktree'))
-    $cfgFiles += if ($env:GIT_CONFIG_GLOBAL) { @($env:GIT_CONFIG_GLOBAL) } else { @((Join-Path $home_ '.gitconfig'), (Join-Path $xdg 'git/config')) }
+    $xdg = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { [IO.Path]::Combine($home_, '.config') }
+    $cfgFiles = @(([IO.Path]::Combine($Repo.Common, 'config')), ([IO.Path]::Combine($Repo.Git, 'config.worktree')))
+    $cfgFiles += if ($env:GIT_CONFIG_GLOBAL) { @($env:GIT_CONFIG_GLOBAL) } else { @(([IO.Path]::Combine($home_, '.gitconfig')), ([IO.Path]::Combine($xdg, 'git/config'))) }
     foreach ($f in $cfgFiles) {
         if (-not [IO.File]::Exists($f)) { continue }
         [void]$cfg.Append("#$f`n"); $keep = $false
@@ -68,7 +69,7 @@ function Get-Fingerprint($Repo) {
     }
     $files = [Collections.Generic.SortedDictionary[string, string]]::new([StringComparer]::Ordinal)
     foreach ($k in $KitDirs) {
-        $dir = Join-Path $Repo.Top $k
+        $dir = [IO.Path]::Combine($Repo.Top, $k)
         if (-not [IO.Directory]::Exists($dir)) { continue }
         foreach ($f in [IO.Directory]::EnumerateFiles($dir, '*', [IO.SearchOption]::AllDirectories)) {
             $rel = $f.Substring($Repo.Top.TrimEnd('\', '/').Length + 1) -replace '\\', '/'   # $f is under $Repo.Top (GetRelativePath is not in .NET Framework)
@@ -84,7 +85,7 @@ function Save-Fingerprint($Fp, [string]$Path) {
 function Read-Fingerprint([string]$Path) {
     $lines = [IO.File]::ReadAllLines($Path)
     $files = [Collections.Generic.SortedDictionary[string, string]]::new([StringComparer]::Ordinal)
-    foreach ($l in ($lines | Select-Object -Skip 2)) { $h, $p = $l -split "`t", 2; $files[$p] = $h }
+    for ($i = 2; $i -lt $lines.Count; $i++) { $h, $p = $lines[$i] -split "`t", 2; $files[$p] = $h }
     return @{ Head = $lines[0]; Cfg = $lines[1]; Files = $files }
 }
 # Kit files whose content, presence or absence differs between two fingerprints.
@@ -143,8 +144,8 @@ function Get-StatePath($evt) {
     $sid = ([string]$evt.session_id) -replace '[^\w-]', ''
     $tid = ([string]$evt.tool_use_id) -replace '[^\w-]', ''
     if (-not $sid -or -not $tid) { throw 'no session or tool call id' }
-    $dir = Join-Path ([IO.Path]::GetTempPath()) "claude-kit-check/$sid"
-    return @{ Dir = $dir; File = (Join-Path $dir "$tid.txt") }
+    $dir = [IO.Path]::Combine(([IO.Path]::GetTempPath()), "claude-kit-check/$sid")
+    return @{ Dir = $dir; File = ([IO.Path]::Combine($dir, "$tid.txt")) }
 }
 
 # Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
@@ -181,22 +182,27 @@ try {
 
     if ($Phase -eq 'pre') {
         # Remove fingerprints older than a day (a blocked call never reaches "post").
-        $base = Split-Path $state.Dir -Parent
-        if (Test-Path -LiteralPath $base) {
-            Get-ChildItem -LiteralPath $base -Recurse -File -ErrorAction SilentlyContinue |
-                Where-Object { $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddDays(-1) } | Remove-Item -Force -ErrorAction SilentlyContinue
-        }
+        # .NET calls only: Get-ChildItem, Remove-Item and New-Item load a module (~0.2 s on every command).
+        $base = [IO.Path]::GetDirectoryName($state.Dir)
+        try {
+            if ([IO.Directory]::Exists($base)) {
+                $old = [DateTime]::UtcNow.AddDays(-1)
+                foreach ($f in [IO.Directory]::GetFiles($base, '*', [IO.SearchOption]::AllDirectories)) {
+                    try { if ([IO.File]::GetLastWriteTimeUtc($f) -lt $old) { [IO.File]::Delete($f) } } catch { }
+                }
+            }
+        } catch { }                                       # tidying only: another session may be removing files too
         $fp = Get-Fingerprint $repo
-        [void](New-Item -ItemType Directory -Force -Path $state.Dir)
+        [void][IO.Directory]::CreateDirectory($state.Dir)
         Save-Fingerprint $fp $state.File
         exit 0
     }
 
     # post
     $tag = 'kit-check-error'
-    if (-not (Test-Path -LiteralPath $state.File)) { throw 'no fingerprint from before the command' }
+    if (-not [IO.File]::Exists($state.File)) { throw 'no fingerprint from before the command' }
     $before = Read-Fingerprint $state.File
-    Remove-Item -LiteralPath $state.File -Force
+    [IO.File]::Delete($state.File)
     $after = Get-Fingerprint $repo
     $changed = @(Get-ChangedFiles $before $after)
     $report = $changed
@@ -210,15 +216,18 @@ try {
         $dirty = if ($switched.Count) { @(Get-StatusPaths $switched) } else { @() }
         $report = @($changed | Where-Object { $_ -cnotin $byCheckout -or $_ -cin $dirty })
     }
+    # This check runs in the background (asyncRewake), so its message can reach Claude after a later step: name the command.
+    $cmdShown = ([string]$evt.tool_input.command) -replace '\s+', ' '
+    if ($cmdShown.Length -gt 160) { $cmdShown = $cmdShown.Substring(0, 160) + '...' }
     $msg = @()
     # RULE kit-files
     if ($report.Count -gt 0) {
-        $msg += '[kit] kit-files: your last command changed files in .claude/ or eval/. Stop and tell the user before continuing: name the command and show them this list. Do not undo it yourself; the undo is for the user to run.'
+        $msg += "[kit] kit-files: the command ``$cmdShown`` changed files in .claude/ or eval/. Stop and tell the user before continuing: name the command and show them this list. Do not undo it yourself; the undo is for the user to run."
         $msg += Format-Undo $before $after $report
     }
     # RULE git-config
     if ($after.Cfg -ne $before.Cfg) {
-        $msg += '[kit] git-config: your last command changed git aliases, includes or push settings. Stop and tell the user before continuing: name the command. Do not try to undo it yourself.'
+        $msg += "[kit] git-config: the command ``$cmdShown`` changed git aliases, includes or push settings. Stop and tell the user before continuing. Do not try to undo it yourself."
     }
     if ($msg.Count) { [Console]::Error.WriteLine(($msg -join "`n")); exit 2 }
     exit 0
@@ -227,7 +236,7 @@ catch {
     if ($tag -eq 'guard-error') {
         [Console]::Error.WriteLine('[kit] guard-error: the kit-file check could not run, so this command is blocked (the kit blocks when it is unsure). Next: tell the user; check that git is on PATH, and see .claude/docs/install.md (Requirements). Do not retry or work around it.')
     } else {
-        [Console]::Error.WriteLine('[kit] kit-check-error: the kit-file check could not compare after your last command. Tell the developer; do not retry the command.')
+        [Console]::Error.WriteLine('[kit] kit-check-error: the kit-file check could not compare after a recent command. Tell the developer; do not retry the command.')
     }
     exit 2
 }
