@@ -39,7 +39,7 @@ Start here for "where is" and "how do I add" questions: `.claude/docs/code-map.m
 **Noticed a problem outside the task?** Mention it in one line (`file › symbol`, why). Call it a bug only with an input that gives a wrong result, else a pattern-risk. Security problems: tell the developer in this session only; never write them down.
 
 ## Searching
-Search with a file filter (`git grep -n … -- '*.cs'`, `--include='*.cs'`, Grep with a glob). Whole-repo and some folder searches are blocked because config files live in the repo.
+Search with a file filter (`git grep -n … -- '*.cs'`, `--include='*.cs'`, Grep with a glob); a folder that holds config files (`PhoenixWin`, `Phoneix.API`, `PhoenixRepository`, `Phoenix.SAGEService`, the whole repo) is blocked without one. Name files directly, never through a variable or `$(…)` list (the guard can't see inside and blocks it); read `1_DBObjects.sql` with `sql-refs.ps1`. A temporary copy goes in `/tmp`.
 
 ## Build, test, done
 - Windows: `dotnet build Phoenix.sln` [assumption: confirm with Ketan]. WSL: build Phoenix.EFCore, Phoenix.EFCore.Master, PhoenixRepository/Phoenix.Repository and Phoneix.API/Phoenix.API `.csproj` files; the desktop app and Sage build on Windows only.

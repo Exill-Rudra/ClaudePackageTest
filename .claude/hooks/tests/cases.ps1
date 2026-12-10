@@ -582,7 +582,8 @@ $Cases16d = @(
   ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';glob='*.cs'},'')
   ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';type='cs'},'')
   ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest';glob='*.{cs,sql}'},'')
-  ,@('feature/x',$P,'Grep',@{pattern='x';path='PhoenixWin'},'')                     # no config file in it
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='Phoenix.EFCore'},'')                     # no config file in it
+  ,@('feature/x',$P,'Grep',@{pattern='x';path='PhoenixWin'},'config')                     # K4h: PhoenixWin holds App.config, like the real one
   ,@('feature/x',$P,'Grep',@{pattern='x';path='_ignoredtest';glob='*.cs'},'')
   ,@('feature/x',$P,'Glob',@{pattern='**/*.cs'},'')
   ,@('feature/x',$P,'Grep',@{pattern='x';path='_guardtest/Sample.cs'},'')           # one file
@@ -712,11 +713,11 @@ $Cases16d = @(
   ,@('feature/x',$P,'WebFetch',@{url='https://learn.microsoft.com/en-us/dotnet/api/system.decimal?view=net-10.0'},'','auto')
   ,@('feature/x',$P,'WebFetch',@{url='https://learn.microsoft.com/en-us/dotnet/api/system.decimal'},'')
   ,@('feature/x',$P,'WebFetch',@{url='https://docs.devexpress.com/WindowsForms/3455/'},'')
-  ,@('feature/x',$C,'Bash',@{command="git grep -n -i password -- '*.cs'"},'secret-search')
+  ,@('feature/x',$C,'Bash',@{command="git grep -n -i password -- '*.cs'"},'ask')                    # K4h: a bare field name asks
   ,@('feature/x',$C,'Bash',@{command="grep -rn --include='*.cs' -iE 'pwd=|connectionstring' ."},'secret-search')
   ,@('feature/x',$C,'Bash',@{command="bash -c `"git grep -n ApiKey -- '*.cs'`""},'secret-search')
-  ,@('feature/x',$C,'PowerShell',@{command="Select-String -Path *.cs -Pattern 'Password'"},'secret-search')
-  ,@('feature/x',$C,'Bash',@{command="git log -S Password --oneline"},'secret-search')
+  ,@('feature/x',$C,'PowerShell',@{command="Select-String -Path *.cs -Pattern 'Password'"},'ask')
+  ,@('feature/x',$C,'Bash',@{command="git log -S Password --oneline"},'ask')
   ,@('feature/x',$P,'Grep',@{pattern='Password\s*=';glob='*.cs'},'secret-search')
   ,@('feature/x',$C,'Bash',@{command="git grep -n LoginForm -- '*.cs'"},'')
   ,@('feature/x',$C,'Bash',@{command="git grep -n TODO -- '*.cs' && pwd"},'')
@@ -735,4 +736,23 @@ $Cases16d = @(
   ,@('feature/x',$C,'Bash',@{command='python3 tools/up.py'},'network')
   ,@('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File tools/ok.ps1'},'')
   ,@('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetSchoolRate'},'')
+  # -- K4h: friction found in the bench transcripts (49 false blocks in 921 calls). Temp copies are not repo writes;
+  # named folders without config files can be searched; a bare Password/secret field name asks, a value search blocks.
+  ,@('Staging/guard-test',$C,'Bash',@{command='iconv -f UTF-16LE -t UTF-8 PhoenixRepository/Assets/DB/1_DBObjects.sql > /tmp/dbo.sql; grep -n GetSchoolRate /tmp/dbo.sql'},'')
+  ,@('main',$C,'Bash',@{command='git log --oneline -5 > /tmp/log.txt'},'')
+  ,@('main',$C,'PowerShell',@{command='git log --oneline -5 > $env:TEMP\log.txt'},'')
+  ,@('main',$C,'Bash',@{command='echo x > /tmp/../repo/PhoenixWin/A.cs'},'protected-branch')
+  ,@('main',$C,'Bash',@{command='echo x > PhoenixWin/A.cs'},'protected-branch')
+  ,@('feature/x',$C,'Bash',@{command='echo x > /tmp/x; sed -i s/x/y/ PhoenixRepository/Assets/DB/1_DBObjects.sql'},'released-script')
+  ,@('feature/x',$C,'Bash',@{command='grep -rn -i RoleWise Phoenix.EFCore'},'')                   # a folder with no config file
+  ,@('feature/x',$C,'Bash',@{command='grep -rn -i RoleWise PhoenixWin'},'config')                      # PhoenixWin holds App.config
+  ,@('feature/x',$C,'Bash',@{command='grep -rn -i Pricing _guardtest'},'config')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Pricing'},'config')
+  ,@('feature/x',$C,'Bash',@{command="git grep -n -E 'Password\s*=' -- '*.cs'"},'secret-search')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n -E "Password\s*=" -- "*.cs"'},'secret-search')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n "PasswordHash" -- "*.cs"'},'ask')
+  ,@('feature/x',$C,'Bash',@{command="git grep -n -i password -- '*.cs'"},'secret-search','auto')
+  ,@('feature/x',$P,'Grep',@{pattern='Password';glob='*.cs'},'ask')
+  ,@('feature/x',$P,'Grep',@{pattern='Password';glob='*.cs'},'secret-search','auto')
+  ,@('feature/x',$P,'Grep',@{pattern='connectionString';glob='*.cs'},'secret-search')
 )

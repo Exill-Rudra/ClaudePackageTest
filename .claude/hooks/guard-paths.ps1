@@ -4,18 +4,18 @@
 # Fail closed: any unexpected error exits 2. Never prints file contents, values or full paths.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   network                73    K4g: WebFetch: other sites ASK; blocked if the URL could carry data, or nobody can be asked
-#   secret-search          92    K4f: a Grep whose pattern looks for a password, key, token or connection string
-#   config                 112    a config or secret file, by name or by a Grep glob or Glob pattern
-#   eval-answers           172    evaluation answer keys and hidden tests
-#   folder-search          176    a Grep or Glob over a folder (not a file) that holds a config or secret file
+#   network                74    K4g: WebFetch: other sites ASK; blocked if the URL could carry data, or nobody can be asked
+#   secret-search          93    K4f: a Grep whose pattern looks for a password, key, token or connection string
+#   config                 115    a config or secret file, by name or by a Grep glob or Glob pattern
+#   eval-answers           175    evaluation answer keys and hidden tests
+#   folder-search          179    a Grep or Glob over a folder (not a file) that holds a config or secret file
 #                                (tracked, untracked or ignored) and has no code-only filter (tag: config); any Grep
 #                                or Glob into eval/ (tag: eval-answers)
-#   kit-files              186   an edit inside .claude/ or eval/
-#   git-dir                190   an edit inside .git/ (config and hooks make git run programs)
-#   released-script        194   an edit to an existing script in PhoenixRepository/Assets/DB/
-#   ef-generated           198   an edit to a generated EF Core file
-#   protected-branch       206  any edit while on a protected branch or a detached HEAD
+#   kit-files              189   an edit inside .claude/ or eval/
+#   git-dir                193   an edit inside .git/ (config and hooks make git run programs)
+#   released-script        197   an edit to an existing script in PhoenixRepository/Assets/DB/
+#   ef-generated           201   an edit to a generated EF Core file
+#   protected-branch       209  any edit while on a protected branch or a detached HEAD
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -35,8 +35,9 @@ $WriteTools      = @('Edit', 'Write', 'MultiEdit', 'NotebookEdit')
 # and any other site when nobody can answer (auto mode, bypass, headless/SDK run).
 $WebHosts        = @('learn.microsoft.com', 'docs.devexpress.com')
 $AskModes        = @('default', 'acceptEdits', 'plan')
-# K4f: a Grep whose pattern looks for a secret value (the same words as guard-commands.ps1).
-$SecretWord      = '(?i)passw|pwd|connection\s*string|connstr|secret|api[_-]?key|private[_ -]?key|access[_-]?key|access[_-]?token|auth[_-]?token|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*='
+# K4f/K4h: a Grep pattern aimed at a secret VALUE is blocked; a bare field name (Password) asks (same as guard-commands.ps1).
+$SecretValue     = '(?i)pass(?:word|wd)?(?:\\\w|[^\w=:]){0,10}[=:]|pwd(?:\\\w|[^\w=:]){0,10}[=:]|connection\s*string|connstr|api[_-]?key|private[_ -]?key|access[_-]?(?:key|token)|auth[_-]?token|client[_-]?secret|secret(?:\\\w|[^\w=:]){0,10}[=:]|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*=|(?<![a-z])server\s*=|data\s+source\s*='
+$SecretWord      = '(?i)passw|(?<![a-z])pwd(?![a-z])|secret|credential'
 
 # Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
 # non-ASCII name such as a cafe-with-accent .sql would not match). On PowerShell 7 it is parsed with System.Text.Json (about 150 ms faster than
@@ -90,9 +91,11 @@ try {
         Stop-Call 'network' 'a page outside learn.microsoft.com and docs.devexpress.com, and in this mode nobody can be asked first, so it is blocked. Ask the developer to open it, or run the session in default mode.'
     }
     # RULE secret-search
-    if ($tool -eq 'Grep' -and ([string]$in.pattern) -match $SecretWord) {
-        Stop-Call 'secret-search' 'Claude does not search for passwords, keys, tokens or connection strings: the matches would print them. Search for the class, method or setting name instead. If you find a secret in the code, tell the developer the file and line only, never the value.'
+    $secretAsk = $false
+    if ($tool -eq 'Grep' -and ([string]$in.pattern) -match $SecretValue) {
+        Stop-Call 'secret-search' 'Claude does not search for password, key, token or connection-string VALUES: the matches would print them. Search for the class, method or setting name instead. If you find a secret in the code, tell the developer the file and line only, never the value.'
     }
+    if ($tool -eq 'Grep' -and ([string]$in.pattern) -match $SecretWord) { $secretAsk = $true }   # asked at the end, if nothing blocks
 
     function ConvertTo-FullPath([string]$p) {
         $p = $p -replace '\\', '/'
@@ -215,6 +218,14 @@ try {
         if ($onProtected) {
             Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
         }
+    }
+    if ($secretAsk) {
+        $msg = 'this search looks for password or secret fields, and a match can show a secret value. Allow it if you need those lines; Claude must never repeat a value it sees.'
+        if ($AskModes -ccontains [string]$evt.permission_mode -and [string]$env:CLAUDE_CODE_ENTRYPOINT -notmatch '^sdk') {
+            [Console]::Out.Write('{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"[kit] secret-search: ' + $msg + '"}}')
+            exit 0
+        }
+        Stop-Call 'secret-search' "$msg In this mode nobody can be asked first, so it is blocked."
     }
     exit 0
 }

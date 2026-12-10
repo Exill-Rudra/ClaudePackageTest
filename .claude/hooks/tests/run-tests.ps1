@@ -72,6 +72,7 @@ function New-TestRepo([string]$Dir) {
             'PhoenixRepository/Assets/DB/1_DBObjects.sql' = 'FAKE'
             'PhoenixRepository/Assets/DB/1_Café.sql'     = 'FAKE'
             'PhoenixWin/A.cs'                           = 'class A { }'
+            'PhoenixWin/App.config'                     = '<configuration>FAKE</configuration>'   # K4h: like the real PhoenixWin
             'tools/q.ps1'                               = '$c = New-Object System.Data.SqlClient.SqlConnection "FAKE"'   # K4f: script-file cases
             'tools/up.py'                               = 'import requests'
             'tools/ok.ps1'                              = 'Write-Output hello'

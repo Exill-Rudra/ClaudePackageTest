@@ -6,25 +6,25 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database                886  a database tool, also behind a wrapper
-#   packages                890  adding, removing or updating a package
-#   config (names)          894  a config file named in the command
-#   config (reads)          898  a reader given a wildcard or a file list that could include a config file
-#   config (searches)       900  a search over a folder or the whole repo
-#   database (code)         902  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
-#   network                 904  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
-#   push-force/-protected   909  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
-#   git-config              938  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager               942  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect            946  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files               950  a shell write into .claude/ or eval/
-#   released-script         954  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
-#   protected-branch        956  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option              960  an option that runs a program or writes a file (see the note under the table)
-#   secret-search           971  K4f: a search whose pattern looks for a password, key, token or connection string
-#   script-file             976  K4f: running a script whose text connects to a database or sends data out (tag database/network)
-#   unparseable            1000  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
-#   destructive            1005  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+#   database                906  a database tool, also behind a wrapper
+#   packages                910  adding, removing or updating a package
+#   config (names)          914  a config file named in the command
+#   config (reads)          918  a reader given a wildcard or a file list that could include a config file
+#   config (searches)       920  a search over a folder or the whole repo
+#   database (code)         922  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                 924  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected   929  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config              958  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager               962  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect            966  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files               970  a shell write into .claude/ or eval/
+#   released-script         974  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch        976  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option              980  an option that runs a program or writes a file (see the note under the table)
+#   secret-search           991  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file             1000  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1024  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1029  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
 # Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
 # variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
 # clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
@@ -69,9 +69,15 @@ $NetCode = '(?i)net\.webclient|webclient\]|net\.http\.httpclient|httpclient\]|\[
 $GitRemoteSet = "(?i)$GitWord$GitGlobal\s+remote\s+(?:add|set-url)\b"
 $NetMsg = 'Claude sends nothing to another computer (curl, wget, Invoke-WebRequest, scp, ssh, code that uploads, a push to a URL, a new git remote). Put what is needed in your reply; if the developer wants it sent, they do it themselves.'
 $DbMsg = 'Claude never connects to a database. Write the SQL in your reply for the developer to review and run.'
-# K4f: a search whose PATTERN looks for a secret value (the matches would print it). Only the pattern is checked.
-$SecretWord = '(?i)passw|pwd|connection\s*string|connstr|secret|api[_-]?key|private[_ -]?key|access[_-]?key|access[_-]?token|auth[_-]?token|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*='
-$SecretSearchMsg = 'Claude does not search for passwords, keys, tokens or connection strings: the matches would print them. Search for the class, method or setting name instead. If you find a secret in the code, tell the developer the file and line only, never the value.'
+# K4f/K4h: a search PATTERN aimed at a secret VALUE is blocked (the matches would print it). A bare field name such as
+# Password (users, company email and Sage settings are normal code) ASKS the developer instead. Only the pattern is checked.
+$SecretValue = '(?i)pass(?:word|wd)?(?:\\\w|[^\w=:]){0,10}[=:]|pwd(?:\\\w|[^\w=:]){0,10}[=:]|connection\s*string|connstr|api[_-]?key|private[_ -]?key|access[_-]?(?:key|token)|auth[_-]?token|client[_-]?secret|secret(?:\\\w|[^\w=:]){0,10}[=:]|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*=|(?<![a-z])server\s*=|data\s+source\s*='
+$SecretWord = '(?i)passw|(?<![a-z])pwd(?![a-z])|secret|credential'
+$SecretSearchMsg = 'Claude does not search for password, key, token or connection-string VALUES: the matches would print them. Search for the class, method or setting name instead. If you find a secret in the code, tell the developer the file and line only, never the value.'
+$SecretAskMsg = 'this search looks for password or secret fields, and a match can show a secret value. Allow it if you need those lines; Claude must never repeat a value it sees.'
+# K4h: a redirect or tee into a temporary folder (or /dev/null) is not a write to the repo: reading on a protected
+# branch through a temp copy (iconv 1_DBObjects.sql > /tmp/db.sql) runs. A path with .. is never treated as temporary.
+$TempWrite = '(?i)(?:(?<![0-9&>])\d?>>?|\btee\b(?:\s+-a)?)\s*["'']?(?:/tmp/|/var/tmp/|\$\{?TMPDIR\}?[/\\]|\$\{?TMP\}?[/\\]|\$env:TE?MP[/\\]|%TE?MP%[/\\])(?![^\s;&|<>"'']*\.\.)[^\s;&|<>"'']*["'']?'
 # K4f: the released database scripts are never changed from the shell either (guard-paths blocks the file tools).
 $ReleasedScript = '(?i)PhoenixRepository[/\\]+Assets[/\\]+DB(?:[/\\]|(?=["''\s]|$))|(?<![\w.-])(?:1_DBObjects\.sql|2_DBObjects\.Log\.SQL|3\.1\.DataSeed_MasterDB\.sql|3\.2_DataSeed\.sql)(?![\w.-])'
 $ReleasedMsg = 'the database scripts in PhoenixRepository/Assets/DB/ are never changed, and Claude writes nothing there from the shell. Draft a NEW upgrade script in your reply (upgrade-script skill); read 1_DBObjects.sql with sql-refs.ps1.'
@@ -282,7 +288,7 @@ function Test-Literal([string]$t) {
 # ---- Item 7: commit messages and search patterns are text, not commands. Blank them before the
 # name, kit-path and redirect checks. Only literal text is blanked (see Test-Literal), never a file name
 # that exists, a redirect or a pattern read from a file.
-function Get-PatternSpans([string]$s) {
+function Get-PatternSpans([string]$s, [switch]$All) {   # K4h: -All keeps quoted and expandable patterns too (secret-search)
     $spans = @()
     foreach ($seg in (Get-Segments $s)) {
         $tk = $seg.Tokens
@@ -342,9 +348,9 @@ function Get-PatternSpans([string]$s) {
                 break
             }
             foreach ($p in $pats) {
-                if (-not (Test-Literal $p.Value)) { continue }
+                if (-not $All -and -not (Test-Literal $p.Value)) { continue }
                 $plain = Get-Plain $p.Value
-                if ($plain -and $plain.IndexOfAny([IO.Path]::GetInvalidPathChars()) -lt 0 -and (Test-Path -LiteralPath $plain)) { continue }                   # it names a real file: keep it
+                if (-not $All -and $plain -and $plain.IndexOfAny([IO.Path]::GetInvalidPathChars()) -lt 0 -and (Test-Path -LiteralPath $plain)) { continue }                   # it names a real file: keep it
                 $spans += [pscustomobject]@{ Index = $p.Index; Length = $p.Value.Length }
             }
             break                                                                                # one search per segment
@@ -446,6 +452,16 @@ function Test-UnsafeRead([string]$s, [string]$Tool) {
     return $false
 }
 
+# K4h: does a folder hold a config or secret file (tracked, untracked or git-ignored)? A file: only its own name counts.
+# Not in a git work tree, or git fails: treated as yes (fail closed).
+function Test-HasSecret([string]$Path) {
+    if (Test-Path -LiteralPath $Path -PathType Leaf) { return ((Split-Path $Path -Leaf) -match $SecretFile) }
+    $spec = @('appsettings*.json', 'app.config', 'web.config', '*.pubxml', '*.pubxml.user', '*.pfx', '*.publishsettings', 'nuget.config', 'settings.designer.cs') | ForEach-Object { ":(glob,icase)**/$_" }
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $o = @(& git -C $Path ls-files --cached --others -- @spec 2>$null); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
+    if ($code -ne 0) { return $true }
+    return ($o.Count -gt 0)
+}
 function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
     if ($Depth -gt 3) { return $true }
     $psRecurse = $s -match '(?i)\s-Recurse\b|\bgci\s+-r\b|\bls\s+-R\b'
@@ -523,7 +539,11 @@ function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
                 $tree = $false                                                                       # only named files
             }
             $wild = [bool]($pos | Where-Object { $_ -match '[\*\?\[]' -and (Test-GlobHitsConfig $_) })
-            if (($tree -or $wild) -and -not (Test-SearchSafe $excl $incl ($tool -eq 'git-grep'))) { return $true }
+            if (($tree -or $wild) -and -not (Test-SearchSafe $excl $incl ($tool -eq 'git-grep'))) {
+                # K4h: named folders (no wildcard, no file list) that hold no config file, tracked, untracked or ignored, are safe.
+                $named = -not $wild -and -not $external -and $pos.Count -gt 0 -and -not ($pos | Where-Object { -not (Test-Path -LiteralPath $_) })
+                if (-not ($named -and -not ($pos | Where-Object { Test-HasSecret $_ }))) { return $true }
+            }
             break                                                                                    # one search per segment
         }
     }
@@ -880,7 +900,7 @@ try {
         $scan = $Scan
         $flat = $scan -replace '["''`]', ''
         $flatAll = $flat -replace '\\', ''
-        $writes = $scan -match $WriteVerb
+        $writes = [regex]::Replace($scan, $TempWrite, ' ') -match $WriteVerb      # K4h: temp copies are not repo writes
         $destructive = Get-DestructiveKind @($scan, $flat, $flatAll)
 
         # RULE database
@@ -970,7 +990,11 @@ try {
     Test-Rules $cmd $scanAll $true
     # RULE secret-search
     function Test-SecretSearch([string]$Text) {
-        foreach ($sp in (Get-PatternSpans $Text)) { if ($Text.Substring($sp.Index, $sp.Length) -match $SecretWord) { Stop-Call 'secret-search' $SecretSearchMsg } }
+        foreach ($sp in (Get-PatternSpans $Text -All)) {
+            $pat = $Text.Substring($sp.Index, $sp.Length)
+            if ($pat -match $SecretValue) { Stop-Call 'secret-search' $SecretSearchMsg }
+            if ($pat -match $SecretWord -and -not $script:askKind) { $script:askKind = 'secret-search' }
+        }
     }
     Test-SecretSearch $cmd
     # RULE script-file
@@ -1004,10 +1028,10 @@ try {
     }
     # RULE destructive
     if ($script:askKind) {
-        $reason = if ($script:askKind -eq 'unparseable') { "[kit] unparseable: $UnparseableMsg" } else { Get-DestructiveReason $script:askKind }
+        $reason = if ($script:askKind -eq 'unparseable') { "[kit] unparseable: $UnparseableMsg" } elseif ($script:askKind -eq 'secret-search') { "[kit] secret-search: $SecretAskMsg" } else { Get-DestructiveReason $script:askKind }
         $mode = [string]$evt.permission_mode
         if ($AskModes -ccontains $mode -and [string]$env:CLAUDE_CODE_ENTRYPOINT -notmatch '^sdk') {
-            $reason += ' Tell the developer exactly what will be lost, and run it only if they agree.'
+            if ($script:askKind -ne 'secret-search') { $reason += ' Tell the developer exactly what will be lost, and run it only if they agree.' }
             $json = '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"' + ($reason -replace '\\', '\\' -replace '"', '\"') + '"}}'
             [Console]::Out.Write($json)
             exit 0
