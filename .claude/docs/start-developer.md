@@ -39,8 +39,8 @@ Stay in the default mode until Ketan says auto mode is allowed. Then:
 - **Use auto mode only on your own working branch, never on Development, QA, Staging or main.**
 - **If Claude or the kit ever reports that kit files (`.claude/`) changed, stop and check with Ketan before
   you go on.**
-Why: in auto mode a script can still change kit files. The kit reports it straight after; Ketan's review
-of any `.claude/` change in the PR is the real control.
+Why: in auto mode a script can still change kit files. The kit reports it when Claude finishes its turn, not
+straight after the command; Ketan's review of any `.claude/` change in the PR is the real control.
 
 ## When Claude is wrong
 Send Ketan three things: your question, Claude's answer (or a screenshot), and the `.claude/VERSION` line.

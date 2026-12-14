@@ -121,6 +121,13 @@ $OldCases = @(
   @('Staging/guard-test',$C,'Bash',@{command='sed -i s/a/b/ PhoenixWin/A.cs'},'protected-branch'),
   @('Staging/guard-test',$C,'Bash',@{command='echo x > PhoenixWin/B.cs'},'protected-branch'),
   @('DETACHED',$C,'Bash',@{command='git commit -m x'},'protected-branch'),
+  # v0.3: a read-only search whose double-quoted pattern has \. \( \b is text, not a command (bench 14 Dec: "Math\.Truncate" read as truncate)
+  @('Staging/guard-test',$C,'Bash',@{command='git grep -n -E "MidpointRounding|Math\.Round|Math\.Truncate" -- PhoenixWin/A.cs | cut -c1-230'},''),
+  @('Staging/guard-test',$C,'Bash',@{command='git grep -n -E "rm\(|cp\b|touch\s" -- ''*.cs'''},''),
+  @('Staging/guard-test',$C,'Bash',@{command='grep -rn "Math\.Truncate" PhoenixWin --include=*.cs'},''),
+  @('Staging/guard-test',$C,'Bash',@{command='git grep -n "Math\.Round$(touch PhoenixWin/B.cs)" -- ''*.cs'''},'protected-branch'),
+  @('Staging/guard-test',$C,'Bash',@{command='git grep -n "Math\.Round" -- ''*.cs''; touch PhoenixWin/B.cs'},'protected-branch'),
+  @('Staging/guard-test',$C,'Bash',@{command='git grep -n "Math\.Round`touch PhoenixWin/B.cs`" -- ''*.cs'''},'protected-branch'),
   @('Staging/guard-test',$C,'Bash',@{command='git switch -c feature/new'},''),
   @('Staging/guard-test',$C,'Bash',@{command='dotnet build Phoenix.EFCore 2>&1 | tail -3'},''),
   @('Staging/guard-test',$C,'Bash',@{command='git status'},''),

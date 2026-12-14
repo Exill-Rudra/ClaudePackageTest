@@ -1,6 +1,6 @@
 # impact-analysis: what the answer contains
 
-Order: answer → design → impact → not checked → confidence → questions → one next step. Keep each part short; write
+Order: answer → design → impact → also noticed → not checked → confidence → questions → one next step. Keep each part short; write
 "none: <why>" for an empty impact row, never leave one out. Evidence is `file › symbol  path:line` from this session.
 SQL: `object › path:line` and declared types only, never SQL text.
 
@@ -19,6 +19,7 @@ SQL: `object › path:line` and declared types only, never SQL text.
 - Scripts and EF: <new upgrade script; EF regeneration; seed rows>
 - Company databases: <every company | master only | none>: <why>
 
+**Also noticed:** <outside the checklist, in code you read: one line each, `file › symbol  path:line`, bug or pattern-risk; or "none">
 **Not checked:** <searches not run, dynamic SQL, reflection, other repos, live data>
 **Confidence:** <high | medium | low>: <why>
 

@@ -83,6 +83,16 @@ try {
     Add-Row '-In footer counts only that folder' ($r.Out[-1] -match '^searched under PhoenixRepository/BLL: 1 tracked') $r.Out[-1]
     $r = Invoke-Script @('FlatFake', '-In', 'PhoenixRepository/Assets/DB')
     Add-Row '-In on the DB folder keeps SQL' ($r.Text -match 'Bands_Log' -and $r.Text -notmatch 'BandBLL') $r.Text
+    # v0.3: a guessed folder that doesn't exist (VM Q1: PhoenixWin/Views/PriceBands) must not end in "not found in the repo"
+    $r = Invoke-Script @('FlatFake', '-In', 'PhoenixWin/Views/NoSuchFolder')
+    Add-Row '-In missing folder: says so' ($r.Text -match '-In PhoenixWin/Views/NoSuchFolder matches no tracked file') $r.Text
+    Add-Row '-In missing folder: searches whole repo' ($r.Text -match 'BandBLL\.cs' -and $r.Text -match 'BandEdit\.Designer\.cs' -and $r.Out[-1] -match '^searched: ') $r.Text
+    $r = Invoke-Script @('ZzNothing', '-In', 'PhoenixWin/Views/NoSuchFolder')
+    Add-Row '-In missing folder, no hits: repo-wide not-found' ($r.Text -match 'matches no tracked file' -and $r.Text -match 'not found in the repo at') $r.Text
+    $r = Invoke-Script @('ZzNothing', '-In', 'PhoenixRepository/BLL')
+    Add-Row '-In real folder, no hits: never "not found in the repo"' ($r.Text -notmatch 'not found in the repo' -and $r.Text -match 'not a repo-wide result') $r.Text
+    $r = Invoke-Script @('FlatFake', '-In', 'phoenixrepository/bll')
+    Add-Row '-In folder case ignored' ($r.Text -notmatch 'matches no tracked file' -and $r.Text -match 'BandBLL\.cs:3' -and $r.Text -notmatch 'Band\.cs:1') $r.Text
 
     $r = Invoke-Script @('ZzNothing')
     Add-Row 'zero hits: exit 0 and a not-found line' ($r.Code -eq 0 -and $r.Text -match 'not found in the repo at') $r.Text

@@ -54,10 +54,14 @@ flag a past commit that changed one copy but not the others (`git show --stat <s
 
 ## 7. Answer
 Follow `output-template.md`: the answer and the **full recommended design on stated defaults** first, then the
-impact list, what was not checked, confidence, at most 2 questions (each with the default the design already uses),
-and one offered next step as the last line.
+impact list, anything else noticed, what was not checked, confidence, at most 2 questions (each with the default the
+design already uses), and one offered next step as the last line.
 - Hold the design back only when two readings of the request lead to different designs: then give each in two lines
   and ask which.
 - Money or data logic (pricing, VAT, stock, order status, DB scripts): after the answer, wait for "go" before any edit.
 - Confidence: **high** (every caller traced to an entry point, SQL checked, no unsure rows), **medium** (traced, some
   rows unsure or a search skipped), **low** (a starting symbol not found, SQL not checked).
+- **Look past the checklist** before you send: anything else in the code you read that can give a wrong result goes
+  under **Also noticed** (a bug only with an input that gives a wrong result, else a pattern-risk).
+- **Re-read the answer once:** every count, type and claim must agree (e.g. "no C# change" and "all 10 copies change"
+  can't both stand). A fact you didn't read in code this session is labelled `(per <note>, not re-checked)`.

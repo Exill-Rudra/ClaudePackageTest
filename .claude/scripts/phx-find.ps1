@@ -17,7 +17,9 @@
 # for one (password, secret, token, ...) are refused: use git grep, which the guard checks.
 # Read-only: writes nothing; runs git only for rev-parse, ls-files and grep. Exit 0 (also when nothing is found), 2 on a
 # bad term or if it could not run. At most -Max rows per layer (default 25); the rest are counted. In each C# layer the
-# lines that SET the term (Term = ..., not ==) come first. -In <folder or file prefix> narrows the search to that path.
+# lines that SET the term (Term = ..., not ==) come first. -In <folder or file prefix> narrows the search to that path;
+# an -In that matches no tracked file is reported and the whole repo is searched instead, and a narrowed search with no
+# hits never says "not found in the repo".
 param([Parameter(Position = 0)][string]$Term = '', [int]$Max = 25, [string]$In = '')
 
 $ErrorActionPreference = 'Stop'
@@ -91,9 +93,16 @@ try {
     $setRx = [regex]('(?i)(?<![A-Za-z0-9_])' + (($words | ForEach-Object { [regex]::Escape($_) }) -join '[\s_.:-]*') + '(?:\.Value)?\s*[-+*/?]?=(?!=)')
     if ($In -and ($In -cnotmatch '^[A-Za-z0-9_.][A-Za-z0-9_./ -]{0,199}$' -or $In -match '(^|[\\/])\.\.([\\/]|$)')) { throw 'give -In a repo-relative folder or file prefix' }
     $In = ($In.Trim() -replace '\\', '/').TrimStart('.', '/').TrimEnd('/')
+    # v0.3: an -In that matches no tracked file (a guessed folder name) used to search nothing and then allow "not found
+    # in the repo". Now it says so and searches the whole repo instead.
+    $inNote = ''
+    if ($In -and @(& git ls-files -- ":(glob,icase)$In/**" ":(glob,icase)$In*").Count -eq 0) {
+        $inNote = "-In $In matches no tracked file (wrong folder name?), so the whole repo was searched instead."
+        $In = ''
+    }
 
     # C# (git grep: fast, tracked files only, binary files skipped)
-    $spec = if ($In) { @(":(glob)$In/**/*.cs", ":(glob)$In*.cs") } else { @('*.cs') }
+    $spec = if ($In) { @(":(glob,icase)$In/**/*.cs", ":(glob,icase)$In*.cs") } else { @('*.cs') }
     $csCount = @(& git ls-files -- @spec ':(exclude,icase,glob)**/Settings.Designer.cs').Count
     $hits = & git -c core.quotepath=off grep -n -I -i -w -E -e $ere -- @spec ':(exclude,icase,glob)**/Settings.Designer.cs' 2>$null
     if ($LASTEXITCODE -gt 1) { throw 'git grep failed' }
@@ -158,6 +167,7 @@ try {
     $total = 0; foreach ($l in $layers.Values) { $total += $l.Rows.Count + $l.Hidden }
     $out = [Collections.Generic.List[string]]::new()
     $out.Add("phx-find `"$Term`" @ ${commit}: $total hit$(if ($total -ne 1) { 's' }) in $($layers.Count) layer$(if ($layers.Count -ne 1) { 's' }) (case ignored, whole word$(if ($words.Count -gt 1) { '; words may be joined by space, _ . : -' }))")
+    if ($inNote) { $out.Add($inNote) }
     foreach ($k in $layers.Keys) {
         $l = $layers[$k]
         $out.Add("## $k  ($($l.Rows.Count + $l.Hidden))")
@@ -168,7 +178,8 @@ try {
             $out.Add("  + $($l.Hidden) $why")
         }
     }
-    if ($total -eq 0) { $out.Add("No hits in any layer listed under 'searched'. You may say `"not found in the repo at $commit`" for this term; try the business words too (e.g. a phrase from the screen or a status description).") }
+    if ($total -eq 0 -and $In) { $out.Add("No hits under $In only. This is not a repo-wide result: run again without -In before saying it is missing.") }
+    elseif ($total -eq 0) { $out.Add("No hits in any layer listed under 'searched'. You may say `"not found in the repo at $commit`" for this term; try the business words too (e.g. a phrase from the screen or a status description).") }
     $scope = if ($In) { " under $In" } else { '' }
     $out.Add("searched$scope`: $csCount tracked .cs files (designer files: binding lines printed; Settings.Designer.cs never), $($sqlFiles.Count) SQL scripts (objects, log DB, seeds). Not searched: config files, .resx, .datasource, other repos, live data.")
     $out | ForEach-Object { [Console]::Out.WriteLine($_) }

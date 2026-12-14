@@ -294,7 +294,7 @@ function Get-Base([string]$t) { return ((Get-Leaf (Get-Plain $t)) -replace '(?i)
 # Literal text the shell passes on unchanged: one quoted string with nothing to expand, or a plain word with no
 # wildcard, variable, escape, redirect or brace.
 function Test-Literal([string]$t) {
-    return ($t -match '^''[^'']*''$' -or $t -match '^"[^"$`\\]*"$' -or $t -match '^[A-Za-z0-9_.:%+=/^-]+$')
+    return ($t -match '^''[^'']*''$' -or $t -match '^"(?:[^"$`\\]|\\[^"$`\\\r\n])*"$' -or $t -match '^[A-Za-z0-9_.:%+=/^-]+$')   # v0.3: "Math\.Round" is literal
 }
 
 # ---- Item 7: commit messages and search patterns are text, not commands. Blank them before the
@@ -849,10 +849,10 @@ function Test-KitScript([string]$Cmd, [string]$Proj) {
     # A trailing '2>&1' and/or '| head [-n] N' / '| Select-Object -First N' only shortens read-only output (v0.2).
     $c = [regex]::Replace($Cmd.Trim(), '(?i)\s*\|\s*(?:head(?:\s+-n)?\s+-?\d{1,4}|Select-Object\s+-First\s+\d{1,4})\s*$', '')
     $c = [regex]::Replace($c, '\s+2>&1\s*$', '')
-    $m = [regex]::Match($c, '(?i)^(?:&\s*)?(?:(?:pwsh|powershell)(?:\.exe)?(?:\s+-(?:NoProfile|NonInteractive|NoLogo)|\s+-ExecutionPolicy\s+Bypass)*\s+-File\s+)?(?<p>"[^"]+"|''[^'']+''|[^\s"'']+)(?<a>(?:\s+(?:"[^"$`]*"|''[^'']*''|[^\s"''$`;&|<>(){}]+))*)\s*$')
+    $m = [regex]::Match($c, '(?i)^(?:&\s*)?(?:(?:pwsh|powershell)(?:\.exe)?(?:\s+-(?:NoProfile|NonInteractive|NoLogo)|\s+-ExecutionPolicy\s+Bypass)*\s+-File\s+)?(?<p>"[A-Za-z0-9_./\\: -]+"|''[A-Za-z0-9_./\\: -]+''|[A-Za-z0-9_./\\:-]+)(?<a>(?:\s+(?:"[^"$`]*"|''[^'']*''|[^\s"''$`;&|<>(){}]+))*)\s*$')
     if (-not $m.Success) { return $false }
     $p = $m.Groups['p'].Value.Trim('"', "'") -replace '\\', '/'
-    if ($p -notmatch '(?i)(^|/)\.claude/scripts/(phx-find|sql-refs|pricing-copies)\.ps1$') { return $false }
+    if ($p -notmatch '(?i)(^|/)\.claude/scripts/(phx-find|sql-refs|pricing-copies)\.ps1$' -or $p -match '(^|/)\.\.(/|$)') { return $false }   # v0.3: no $( ) ; ` or '..' in the path
     $name = $Matches[2].ToLowerInvariant()
     $full = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Here), $p)) -replace '\\', '/'
     $want = [IO.Path]::GetFullPath([IO.Path]::Combine($Proj, '.claude', 'scripts', "$name.ps1")) -replace '\\', '/'

@@ -230,6 +230,17 @@ exit $LASTEXITCODE
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X | tee out.txt'; W = '' }
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X | head -5 > out.txt'; W = '' }
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X | sh'; W = '' }
+        # v0.3 (independent review, 14 Dec): a command hidden in the script PATH, cancelled out by '..', must not be allowed
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File "$(id)/../.claude/scripts/phx-find.ps1" X'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File $(id)/../.claude/scripts/phx-find.ps1 X'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File x;id;/../.claude/scripts/phx-find.ps1 X'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File x&&id&&/../.claude/scripts/phx-find.ps1 X'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File "`id`/../.claude/scripts/phx-find.ps1" X'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File "$(git${IFS}push${IFS}origin${IFS}main)/../.claude/scripts/phx-find.ps1" X'; W = '' }
+        @{ T = 'PowerShell'; C = '& "$(Get-Process)/../.claude/scripts/phx-find.ps1" X'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File PhoenixWin/../.claude/scripts/phx-find.ps1 X'; W = '' }
+        @{ T = 'Bash'; C = 'powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/phx-find.ps1 X'; W = 'allow' }
+        @{ T = 'Bash'; C = "pwsh -NoProfile -File `"$abs/phx-find.ps1`" X"; W = 'allow' }
     )
     foreach ($c in $allowCases) {
         $r = Invoke-Hook 'guard-commands.ps1' @{ session_id = 'test-session'; tool_use_id = 'toolu_allow'; cwd = $Proj; tool_name = $c.T; permission_mode = 'default'; tool_input = @{ command = $c.C } }
