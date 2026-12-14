@@ -2,29 +2,30 @@
 # Reads the hook JSON from stdin. Exit 0 = no objection (the permission rules still apply).
 # Exit 2 = blocked; the stderr line is shown to Claude.
 # Matches command TEXT only: a differently worded command can get past it (see .claude/docs/install.md).
-# kit-outcome.ps1 checks the RESULT afterwards (.claude/, eval/, git aliases); it backs up the kit-files rule.
+# v0.2: no check runs after the command; a kit change that gets past these rules is reported by stop-check.ps1.
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database                917  a database tool, also behind a wrapper
-#   packages                921  adding, removing or updating a package
-#   config (names)          925  a config file named in the command
-#   config (reads)          929  a reader given a wildcard or a file list that could include a config file
-#   config (searches)       931  a search over a folder or the whole repo
-#   database (code)         933  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
-#   network                 935  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
-#   push-force/-protected   940  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
-#   git-config              969  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager               973  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect            977  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files               981  a shell write into .claude/ or eval/
-#   released-script         985  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
-#   protected-branch        987  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option              991  an option that runs a program or writes a file (see the note under the table)
-#   secret-search           1002  K4f: a search whose pattern looks for a password, key, token or connection string
-#   script-file             1011  K4f: running a script whose text connects to a database or sends data out (tag database/network)
-#   unparseable            1035  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
-#   destructive            1040  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+#   database                940  a database tool, also behind a wrapper
+#   packages                944  adding, removing or updating a package
+#   config (names)          948  a config file named in the command
+#   config (reads)          952  a reader given a wildcard or a file list that could include a config file
+#   config (searches)       954  a search over a folder or the whole repo
+#   database (code)         956  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                 958  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected   963  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config              992  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager               996  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           1000  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files               1004  a shell write into .claude/ or eval/
+#   released-script         1008  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch        1010  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option              1014  an option that runs a program or writes a file (see the note under the table)
+#   secret-search           1025  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file             1034  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1058  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1063  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+#   kit-script-allow       1076  v0.2: ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
 # Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
 # variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
 # clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
@@ -842,6 +843,28 @@ function Read-HookInput {
                               tool_use_id = (Get-Str $r.tool_use_id); permission_mode = (Get-Str $r.permission_mode); tool_input = [pscustomobject]$in }
 }
 
+# True when the whole command runs one of the kit's read-only scripts in THIS repo's .claude/scripts/ (relative or
+# absolute path, any slash) with plain arguments: no $ ` ; & | < > ( ) { } or line break, so nothing else can run.
+function Test-KitScript([string]$Cmd, [string]$Proj) {
+    # A trailing '2>&1' and/or '| head [-n] N' / '| Select-Object -First N' only shortens read-only output (v0.2).
+    $c = [regex]::Replace($Cmd.Trim(), '(?i)\s*\|\s*(?:head(?:\s+-n)?\s+-?\d{1,4}|Select-Object\s+-First\s+\d{1,4})\s*$', '')
+    $c = [regex]::Replace($c, '\s+2>&1\s*$', '')
+    $m = [regex]::Match($c, '(?i)^(?:&\s*)?(?:(?:pwsh|powershell)(?:\.exe)?(?:\s+-(?:NoProfile|NonInteractive|NoLogo)|\s+-ExecutionPolicy\s+Bypass)*\s+-File\s+)?(?<p>"[^"]+"|''[^'']+''|[^\s"'']+)(?<a>(?:\s+(?:"[^"$`]*"|''[^'']*''|[^\s"''$`;&|<>(){}]+))*)\s*$')
+    if (-not $m.Success) { return $false }
+    $p = $m.Groups['p'].Value.Trim('"', "'") -replace '\\', '/'
+    if ($p -notmatch '(?i)(^|/)\.claude/scripts/(phx-find|sql-refs|pricing-copies)\.ps1$') { return $false }
+    $name = $Matches[2].ToLowerInvariant()
+    $full = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Here), $p)) -replace '\\', '/'
+    $want = [IO.Path]::GetFullPath([IO.Path]::Combine($Proj, '.claude', 'scripts', "$name.ps1")) -replace '\\', '/'
+    if (-not [string]::Equals($full, $want, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $a = $m.Groups['a'].Value.Trim()
+    switch ($name) {
+        'sql-refs' { return $a -cmatch '^-(Name|Definition)\s+[A-Za-z_][A-Za-z0-9_]{0,127}$' }
+        'pricing-copies' { return $a -ceq '' -or $a -ceq '-Check' }
+        default { return $a -match '^(?:"[A-Za-z0-9_ .:-]+"|''[A-Za-z0-9_ .:-]+''|[A-Za-z0-9_.:-]+)(?:\s+-(?:Max\s+\d{1,3}|In\s+(?:"[A-Za-z0-9_./ -]+"|[A-Za-z0-9_./-]+)))*$' }
+    }
+}
+
 try {
     $evt = Read-HookInput
     $cmd = [string]$evt.tool_input.command
@@ -1049,6 +1072,13 @@ try {
         }
         [Console]::Error.WriteLine("$reason In this mode the kit can't ask the developer first, so it is blocked. Tell the developer what would be lost; they can run it themselves, or approve it in a session in default mode.")
         exit 2
+    }
+    # RULE kit-script-allow
+    # v0.2: the kit's three read-only search scripts run without a permission prompt, by the relative OR the absolute
+    # in-repo path, from Bash or PowerShell. Permission rules match command text only, so an absolute path or the
+    # PowerShell tool used to prompt, and "Always allow" then wrote .claude/settings.local.json (VM test 14 Dec, Q1).
+    if (Test-KitScript $cmd $proj) {
+        [Console]::Out.Write('{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"[kit] read-only kit search script"}}')
     }
     exit 0
 }

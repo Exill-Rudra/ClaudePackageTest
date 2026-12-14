@@ -53,6 +53,7 @@ $HookCall = {
     $out = (@($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Out-String).Trim()
     $msg = ($err | Out-String).Trim()
     $got = if ($code -eq 0 -and $out -match '^\{"hookSpecificOutput":\{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"\[kit\] [\w-]+: [^"\\]*"\}\}$') { $msg = $out; 'ask' }
+           elseif ($code -eq 0 -and $out -ceq '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"[kit] read-only kit search script"}}') { $msg = $out; 'allow' }
            elseif ($code -eq 0) { if ($out) { $msg = $out; 'exit0-stdout' } else { '' } }
            elseif ($code -eq 2 -and $msg -match '^\[kit\] ([\w-]+):') { $Matches[1] } else { "exit$code" }
     return [pscustomobject]@{ Got = $got; Msg = $msg; Ms = $sw.ElapsedMilliseconds; Code = $code }
@@ -189,39 +190,10 @@ exit $LASTEXITCODE
     }
     git -C $Proj checkout -q feature/x
 
-    # ---- 2. Outcome check (kit-outcome.ps1): pre, a change, post.
-    $outcome = @(
-        @{ Name = 'no change';                         Do = { };                                                                           Want = '' }
-        @{ Name = 'script write to .claude/ (python-style)'; Do = { [IO.File]::AppendAllText("$Proj/.claude/CLAUDE.md", 'x') };      Want = 'kit-files' }
-        @{ Name = 'new untracked file in eval/';       Do = { New-Item -ItemType Directory -Force "$Proj/eval" | Out-Null; Set-Content "$Proj/eval/x.md" 'x' }; Want = 'kit-files' }
-        @{ Name = 'ignored file .claude/settings.local.json'; Do = { Set-Content "$Proj/.claude/settings.local.json" '{}' };           Want = 'kit-files' }
-        @{ Name = 'delete a tracked kit file';         Do = { Remove-Item "$Proj/.claude/CLAUDE.md" };                                     Want = 'kit-files' }
-        @{ Name = 'git restore of a kit file';         Do = { git -C $Proj checkout -q -- .claude/CLAUDE.md };                             Want = 'kit-files' }
-        @{ Name = 'developer edit made earlier (no change in the call)'; Do = { };                                                         Want = ''; Before = { Add-Content "$Proj/.claude/CLAUDE.md" 'dev edit' } }
-        @{ Name = 'git add of the developer''s kit edit'; Do = { git -C $Proj add .claude/CLAUDE.md };                                      Want = '' }
-        @{ Name = 'change outside the kit folders';    Do = { Add-Content "$Proj/PhoenixWin/A.cs" '// x' };                                Want = '' }
-        @{ Name = 'git alias defined';                 Do = { git -C $Proj config alias.p push };                                          Want = 'git-config' }
-        @{ Name = 'push.default changed';              Do = { git -C $Proj config push.default matching };                                 Want = 'git-config' }
-        @{ Name = 'switch to a branch with other kit files'; Do = { git -C $Proj switch -q kitdiff };                                     Want = ''; Before = { git -C $Proj stash -q -u; git -C $Proj switch -q -c kitdiff; Set-Content "$Proj/.claude/CLAUDE.md" 'other'; git -C $Proj -c user.name=t -c user.email=t@t.invalid commit -qam kit; git -C $Proj switch -q feature/x } }
-        @{ Name = 'new branch, then a kit write';      Do = { git -C $Proj switch -q -c feature/z; Add-Content "$Proj/.claude/CLAUDE.md" 'x' }; Want = 'kit-files' }
-    )
-    $pass = 0; $fail = 0; $n = 0
-    foreach ($o in $outcome) {
-        $n++
-        if ($o.Before) { & $o.Before }
-        $ev = @{ session_id = 'test-session'; tool_use_id = "toolu_$n"; hook_event_name = 'PreToolUse'; cwd = $Proj; tool_name = 'Bash'; tool_input = @{ command = 'FAKE' } }
-        $pre = Invoke-Hook 'kit-outcome.ps1' $ev @('pre')
-        & $o.Do
-        $ev.hook_event_name = 'PostToolUse'
-        $post = Invoke-Hook 'kit-outcome.ps1' $ev @('post')
-        $ok = ($pre.Got -eq '') -and ($post.Got -eq $o.Want) -and ($post.Msg -notmatch 'FAKE')
-        if ($ok) { $pass++ } else { $fail++ }
-        $rows.Add([pscustomobject]@{ ok = $(if ($ok) { 'PASS' } else { 'FAIL' }); set = 'outcome'; branch = ''; tool = 'Bash'; input = $o.Name; expected = $(if ($o.Want) { $o.Want } else { 'allow' }); actual = "pre:$(if ($pre.Got) { $pre.Got } else { 'ok' }) post:$(if ($post.Got) { $post.Got } else { 'allow' })"; ms = $pre.Ms + $post.Ms })
-    }
-    $counts['outcome check'] = "$pass pass, $fail fail"
+    # ---- 2. (v0.2, 14 Dec) The per-command outcome check (kit-outcome.ps1) was retired: a kit change made through the
+    # shell is reported by the end-of-task check (2c) instead. Its cases were removed with it.
 
-    # ---- 2b. Outcome message: each changed file is named with its exact undo, nothing is reverted by the hook,
-    # and running the printed undo (in PowerShell, and in bash when present) puts the kit folders back as they were.
+    # Helpers kept from the retired outcome cases; the stop-check cases below use them.
     function Reset-TestRepo {
         git -C $Proj checkout -q -f feature/x 2>$null; git -C $Proj reset -q --hard; git -C $Proj clean -qfdx -- .claude eval
         git -C $Proj config --unset-all alias.p 2>$null; git -C $Proj config --unset-all push.default 2>$null
@@ -230,76 +202,41 @@ exit $LASTEXITCODE
         $items = foreach ($k in '.claude', 'eval') { $d = Join-Path $Proj $k; if (Test-Path $d) { Get-ChildItem $d -Recurse -File -Force | ForEach-Object { "$([IO.Path]::GetRelativePath($Proj, $_.FullName) -replace '\\', '/') $((Get-FileHash $_.FullName).Hash)" } } }
         return (@($items) | Sort-Object) -join "`n"
     }
-    $msgCases = @(
-        @{ Name = 'msg: modified tracked file';  Do = { Add-Content "$Proj/.claude/CLAUDE.md" 'x' }
-           Has = @('Stop and tell the user before continuing', "modified  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'") }
-        @{ Name = 'msg: deleted tracked file';   Do = { Remove-Item "$Proj/.claude/CLAUDE.md" }
-           Has = @("deleted  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'") }
-        @{ Name = 'msg: new untracked file';     Do = { New-Item -ItemType Directory -Force "$Proj/eval" | Out-Null; Set-Content "$Proj/eval/x.md" 'x' }
-           Has = @("new  eval/x.md  undo: rm -- 'eval/x.md'") }
-        @{ Name = 'msg: new ignored file';       Do = { Set-Content "$Proj/.claude/settings.local.json" '{}' }
-           Has = @("new  .claude/settings.local.json  undo: rm -- '.claude/settings.local.json'") }
-        @{ Name = 'msg: new file, staged';       Do = { Set-Content "$Proj/.claude/n.md" 'x'; git -C $Proj add .claude/n.md }
-           Has = @("new  .claude/n.md  undo: git rm -f -- '.claude/n.md'") }
-        @{ Name = 'msg: tracked file edited and staged'; Do = { Add-Content "$Proj/.claude/CLAUDE.md" 'x'; git -C $Proj add .claude/CLAUDE.md }
-           Has = @("modified  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'") }
-        @{ Name = 'msg: staged-only file edited'; Before = { Set-Content "$Proj/.claude/s.md" 's'; git -C $Proj add .claude/s.md }; Do = { Add-Content "$Proj/.claude/s.md" 'x' }
-           Has = @("modified  .claude/s.md  undo: git checkout -- '.claude/s.md'") }
-        @{ Name = 'msg: untracked file deleted'; Before = { Set-Content "$Proj/.claude/u.md" 'u' }; Do = { Remove-Item "$Proj/.claude/u.md" }; NoUndo = $true
-           Has = @('deleted  .claude/u.md  (not in git, so git cannot restore it') }
-        @{ Name = 'msg: path with a space';      Do = { Set-Content "$Proj/.claude/a b.md" 'x' }
-           Has = @("new  .claude/a b.md  undo: rm -- '.claude/a b.md'") }
-        @{ Name = 'msg: 25 new files, list capped'; NoUndo = $true; Do = { 1..25 | ForEach-Object { Set-Content "$Proj/.claude/f$_.md" 'x' } }
-           Has = @('... and 5 more; run: git status -- .claude eval') }
-        @{ Name = 'msg: kit file and git alias';  Do = { Add-Content "$Proj/.claude/CLAUDE.md" 'x'; git -C $Proj config alias.p push }; NoUndo = $true
-           Has = @('[kit] kit-files:', '[kit] git-config:') }
-        @{ Name = 'msg: new branch, then a kit write'; Do = { git -C $Proj switch -q -c feature/m; Add-Content "$Proj/.claude/CLAUDE.md" 'x' }; NoUndo = $true
-           Has = @("modified  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'") }
-    )
-    $shells = @('pwsh') + @(if (Get-Command bash -ErrorAction SilentlyContinue) { 'bash' })
-    $pass = 0; $fail = 0
-    foreach ($o in $msgCases) {
-        foreach ($sh in $(if ($o.NoUndo) { @('none') } else { $shells })) {
-            $n++
-            Reset-TestRepo; git -C $Proj branch -q -D feature/m 2>$null
-            if ($o.Before) { & $o.Before }
-            $start = Get-KitState
-            $ev = @{ session_id = 'test-session'; tool_use_id = "toolu_$n"; hook_event_name = 'PreToolUse'; cwd = $Proj; tool_name = 'Bash'; tool_input = @{ command = 'FAKE' } }
-            $pre = Invoke-Hook 'kit-outcome.ps1' $ev @('pre')
-            & $o.Do
-            $changedState = Get-KitState
-            $ev.hook_event_name = 'PostToolUse'
-            $post = Invoke-Hook 'kit-outcome.ps1' $ev @('post')
-            $why = @()
-            if ($pre.Got -ne '' -or $post.Got -ne 'kit-files') { $why += "pre:$($pre.Got) post:$($post.Got)" }
-            foreach ($h in $o.Has) { if (-not $post.Msg.Contains($h)) { $why += "missing: $h" } }
-            if ($post.Msg -match 'FAKE') { $why += 'message echoes content' }
-            if ((Get-KitState) -ne $changedState) { $why += 'hook changed the files' }
-            if ($sh -ne 'none') {
-                $undos = @([regex]::Matches($post.Msg, '(?m)undo: (.+)$') | ForEach-Object { $_.Groups[1].Value.Trim() })
-                if (-not $undos) { $why += 'no undo given' }
-                Push-Location $Proj
-                try { foreach ($u in $undos) { if ($sh -eq 'bash') { bash -c $u 2>&1 | Out-Null } else { pwsh -NoProfile -Command $u 2>&1 | Out-Null } } } finally { Pop-Location }
-                if ((Get-KitState) -ne $start) { $why += "undo in $sh did not restore the files" }
-            }
-            $ok = $why.Count -eq 0
-            if ($ok) { $pass++ } else { $fail++ }
-            $rows.Add([pscustomobject]@{ ok = $(if ($ok) { 'PASS' } else { 'FAIL' }); set = 'outcome-msg'; branch = ''; tool = $sh; input = $o.Name; expected = 'kit-files + list'; actual = $(if ($ok) { 'ok' } else { $why -join '; ' }); ms = $pre.Ms + $post.Ms })
-        }
-    }
-    Reset-TestRepo
-    $counts['outcome message'] = "$pass pass, $fail fail"
 
-    # Fail closed: post with no fingerprint, pre outside a git repo.
+    # ---- 2a. kit-script-allow (v0.2): the kit's read-only scripts run without a prompt by the relative or the absolute
+    # in-repo path, from Bash or PowerShell; anything else on the line, another script, or another repo gets no allow.
     $pass = 0; $fail = 0
-    $r = Invoke-Hook 'kit-outcome.ps1' @{ session_id = 'test-session'; tool_use_id = 'toolu_none'; cwd = $Proj; tool_name = 'Bash'; tool_input = @{ command = 'x' } } @('post')
-    if ($r.Got -eq 'kit-check-error') { $pass++ } else { $fail++; $rows.Add([pscustomobject]@{ ok = 'FAIL'; set = 'outcome'; input = 'post without pre'; expected = 'kit-check-error'; actual = $r.Got }) }
-    $nogit = Join-Path $root 'nogit'; New-Item -ItemType Directory -Force $nogit | Out-Null
-    $saved = $env:CLAUDE_PROJECT_DIR; $env:CLAUDE_PROJECT_DIR = $nogit; $env:GIT_CEILING_DIRECTORIES = $root
-    $r = Invoke-Hook 'kit-outcome.ps1' @{ session_id = 'test-session'; tool_use_id = 'toolu_nogit'; cwd = $nogit; tool_name = 'Bash'; tool_input = @{ command = 'x' } } @('pre')
-    $env:CLAUDE_PROJECT_DIR = $saved; Remove-Item Env:GIT_CEILING_DIRECTORIES
-    if ($r.Got -eq 'guard-error') { $pass++ } else { $fail++; $rows.Add([pscustomobject]@{ ok = 'FAIL'; set = 'outcome'; input = 'pre outside a git repo'; expected = 'guard-error'; actual = $r.Got }) }
-    $counts['outcome fail-closed'] = "$pass pass, $fail fail"
+    $abs = (Join-Path $Proj '.claude/scripts') -replace '\\', '/'
+    $allowCases = @(
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 FlatDiscountable'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 "next day" -In PhoenixWin/Views -Max 40'; W = 'allow' }
+        @{ T = 'PowerShell'; C = 'pwsh -NoProfile -File .claude\scripts\phx-find.ps1 "next day"'; W = 'allow' }
+        @{ T = 'Bash'; C = "pwsh -NoProfile -File $abs/sql-refs.ps1 -Name GetSchoolRate"; W = 'allow' }
+        @{ T = 'PowerShell'; C = '& .claude/scripts/sql-refs.ps1 -Definition GetDiscountRate'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 $(whoami)'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 `whoami`'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File /tmp/other/.claude/scripts/phx-find.ps1 X'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/ps7-offer.ps1 -Decline'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name "x y"'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Fix'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -Command .claude/scripts/phx-find.ps1 X'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X && git status'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X > out.txt'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 GetSchoolRate 2>&1 | head -80'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition GetSchoolRate | head -n 120'; W = 'allow' }
+        @{ T = 'PowerShell'; C = '& .claude/scripts/phx-find.ps1 X | Select-Object -First 40'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X | tee out.txt'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X | head -5 > out.txt'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X | sh'; W = '' }
+    )
+    foreach ($c in $allowCases) {
+        $r = Invoke-Hook 'guard-commands.ps1' @{ session_id = 'test-session'; tool_use_id = 'toolu_allow'; cwd = $Proj; tool_name = $c.T; permission_mode = 'default'; tool_input = @{ command = $c.C } }
+        $ok = ($c.W -eq 'allow' -and $r.Got -eq 'allow') -or ($c.W -eq '' -and $r.Got -ne 'allow')
+        if ($ok) { $pass++ } else { $fail++; $rows.Add([pscustomobject]@{ ok = 'FAIL'; set = 'kit-script-allow'; branch = ''; tool = $c.T; input = $c.C; expected = $(if ($c.W) { $c.W } else { 'no allow' }); actual = "$($r.Got) $($r.Msg)" }) }
+    }
+    $counts['kit-script-allow'] = "$pass pass, $fail fail"
 
     # ---- 2c. Stop check (stop-check.ps1): kit folders against HEAD when Claude finishes. Blocks once, names each file
     # with its undo, never changes a file, and running the printed undo (pwsh, and bash when present) restores HEAD.
@@ -708,7 +645,7 @@ exit $LASTEXITCODE
     # matches an allow rule and no part redirects or substitutes. The hook cases above cover what the hook blocks.
     $pass = 0; $fail = 0
     $allow = @((Get-Content (Join-Path (Split-Path $Hooks -Parent) 'settings.json') -Raw | ConvertFrom-Json).permissions.allow)
-    $sqlAllow = @($allow | Where-Object { $_ -match 'sql-refs' })
+    $sqlAllow = @($allow | Where-Object { $_ -match 'sql-refs' -and $_ -like 'Bash(*' })
     function Test-BashAllow([string]$Cmd) {
         foreach ($part in ($Cmd -split '\s*(?:;|&&|\|\||\||\r?\n)\s*')) {
             if ($part -match '[<>`]|\$\(') { return $false }
@@ -747,8 +684,8 @@ exit $LASTEXITCODE
     # text), keeps onFailure "block" on every guard, and the only new allow rule is the exact ps7-offer -Decline command.
     $pass = 0; $fail = 0
     $cfg = Get-Content (Join-Path (Split-Path $Hooks -Parent) 'settings.json') -Raw | ConvertFrom-Json
-    $want = [ordered]@{ 'SessionStart' = @(,@('session-start', '', 'continue')); 'PreToolUse' = @(@('guard-paths', '', 'block'), @('guard-commands', '', 'block'), @('kit-outcome', 'pre', 'block'))
-                        'PostToolUse' = @(,@('kit-outcome', 'post', 'block')); 'Stop' = @(,@('stop-check', '', $null)); 'PostToolUseFailure' = @(,@('kit-outcome', 'post', 'block')) }
+    $want = [ordered]@{ 'SessionStart' = @(,@('session-start', '', 'continue')); 'PreToolUse' = @(@('guard-paths', '', 'block'), @('guard-commands', '', 'block'))
+                        'Stop' = @(,@('stop-check', '', $null)) }
     foreach ($ev in $want.Keys) {
         $got = @(foreach ($g in $cfg.hooks.$ev) { foreach ($h in $g.hooks) { $h } })
         for ($k = 0; $k -lt $want[$ev].Count; $k++) {
@@ -758,12 +695,8 @@ exit $LASTEXITCODE
         }
         Add-Case 'settings' "settings: $ev has exactly $($want[$ev].Count) hook(s)" ($got.Count -eq $want[$ev].Count) "$($got.Count)"
     }
-    # 10 Dec: the after-command check runs in the background (asyncRewake); a guard must never do so, because a
-    # background hook cannot block.
-    foreach ($ev in @('PostToolUse', 'PostToolUseFailure')) {
-        $h = @(foreach ($g in $cfg.hooks.$ev) { foreach ($x in $g.hooks) { $x } })[0]
-        Add-Case 'settings' "settings: $ev kit-outcome post runs in the background (asyncRewake)" ($h -and $h.asyncRewake -eq $true -and -not $h.async) "asyncRewake=$($h.asyncRewake) async=$($h.async)"
-    }
+    # v0.2: no hook runs after a shell command (kit-outcome retired), so nothing waits on every command.
+    foreach ($ev in @('PostToolUse', 'PostToolUseFailure')) { Add-Case 'settings' "settings: no $ev hook (v0.2)" (-not $cfg.hooks.$ev) "$ev present" }
     foreach ($ev in @('PreToolUse', 'SessionStart', 'Stop')) {
         $bg = @(foreach ($g in $cfg.hooks.$ev) { foreach ($x in $g.hooks) { if ($x.async -or $x.asyncRewake) { $x.args[5] } } })
         Add-Case 'settings' "settings: no $ev hook runs in the background" ($bg.Count -eq 0) ($bg -join ' | ')
@@ -779,7 +712,7 @@ exit $LASTEXITCODE
 
     # ---- 3. Each script's header: every "rule -> line" points at its "# RULE" marker.
     $pass = 0; $fail = 0
-    foreach ($s in @('guard-commands.ps1', 'guard-paths.ps1', 'kit-outcome.ps1', 'stop-check.ps1')) {
+    foreach ($s in @('guard-commands.ps1', 'guard-paths.ps1', 'stop-check.ps1')) {
         $lines = Get-Content (Join-Path $Hooks $s)
         $marks = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -cmatch '^\s*# RULE ') { $i + 1 } })
         $listed = @($lines | Select-Object -First 30 | Where-Object { $_ -match '^#\s{3}\S.*?\s(\d+)\s\s' } | ForEach-Object { [int]([regex]::Match($_, '^#\s{3}\S.*?\s(\d+)\s\s').Groups[1].Value) })

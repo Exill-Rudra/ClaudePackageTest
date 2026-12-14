@@ -11,8 +11,8 @@ Status codes are rows in `Statuses` (type in `StatusTypes`), read with `Statuses
 ## Customers and pricing (details: `docs/modules/pricing.md`)
 - **Price band**: `PriceBands` row on a customer (`Customer.PriceBandID`), with `Discount` NUMERIC(4,2) and `FlatDiscountable`. [inferred from code: Phoenix.EFCore/PriceBand.cs › PriceBand @ 5b26475]
 - **School band**: a price band with `FlatDiscountable` = true. Its `Discount` is a **markup** added to the selling price (`GetSchoolRate`), despite the name. [inferred from code: OrderDetailsDAL.cs › GetSchoolRate @ 5b26475]
-- **Discountable**: flag on products and items; only then does the band `Discount` or a customer-product discount reduce the price (`GetDiscountRate`). [inferred from code: Phoenix.EFCore/GetItemsResult.cs › Discountable @ 5b26475]
-- **Customer product discount**: per-customer, per-product rate (`CustomerProductDiscount`); wins over the band. [inferred from code: CustomerProductDiscountBLL.cs @ 5b26475]
+- **Discountable**: flag on products and items; the band `Discount` applies only when both are 1. A customer-product discount ignores the flag (`GetDiscountRate` checks it first). [inferred from code: 1_DBObjects.sql › GetDiscountRate @ 5b26475] [inferred from code: Phoenix.EFCore/GetItemsResult.cs › Discountable @ 5b26475]
+- **Customer product discount**: per-customer, per-product rate (`CustomerProductDiscount`); wins over a normal band's `Discount`; ignored for school-band customers (markup only, discount 0). [inferred from code: CustomerProductDiscountBLL.cs @ 5b26475]
 - **VAT status** (`VATStatus`): `T1` UK incl. NI (VAT charged), `T0` export outside EU, `T4` inside EU/Ireland. Only `T1` gets VAT on order lines. [inferred from code: 3.2_DataSeed.sql › INSERT INTO dbo.VATStatus @ 5b26475]
 - **Prospect**: a not-yet-customer; screen `FrmXtraFormCustomersProspects`, status type `CPROSPECTSTATUS`. [inferred from code: FrmXtraFormCustomersProspectAddEdit.cs › (CPROSPECTSTATUS) @ 5b26475]
 - **Account status log**: history of a customer's account status (`FrmXtraFormCustomerAccountStatusLogs`).
@@ -37,13 +37,14 @@ Status codes are rows in `Statuses` (type in `StatusTypes`), read with `Statuses
 |---|---|
 | `SOSTATUS` | sales-order status (e.g. `ORDERAWAITINGAPPROVAL`, `ORDERAWAITINGPICKING`, `ORDERPICKED`, `ORDERSHIPPED`, `FORWARDORDER`, `BACKORDERINPROGRESS`, `ORDERCANCELLED`) |
 | `POSTATUS` | purchase-order line status (`OUTSTANDING`, `PENDING`, `COMPLETED`, `CANCEL`) |
-| `INVOICESTATUS` | invoice status (`READYTOEXPORT`, `EXPORTED`) |
+| `INVOICESTATUS` | invoice status (`PENDINGDRAFT`, `PROFORMA`, `READYTOEXPORT`, `EXPORTED`) |
 | `ACTION` | a ribbon permission code; a button's `AccessibleName` must equal it (see `rules/winforms-devexpress.md`) |
-| `DISPATCHCODE` | dispatch method / courier service |
-| `REPORTCODE`, `INVOICEREPORT`, `ORDERACKNOWLEDGE`, `MANIFESTREPORT`, `BACKORDERREPORT`, `DELIVERYNOTE` | which report layout to print |
+| `DISPATCHCODE` | dispatch method (`Order.DispatchID`): `COLLECT` customer collecting, `OWNCOURIOR` customer's courier, `D1` DPD Next Day, `D2` DPD Two Day, `D3` DPD Pre12 Next Day, `D4` DPD Pre10:30am Next Day, `D5` sent with another order, `D6` DPD Sunday, `D7` S & L Transport, `D8` UPS Pickup (Amazon), `D9` (Manual) DPD Next Day, `D10` (Manual) DPD Two Day. **Next-day = D1, D3, D4, D9.** [3.2_DataSeed.sql:115-126] |
+| `DPDNETWORKCODE` | DPD service on the consignment (`Status.NetworkId`): `1^12` Next Day, `1^11` Two Day, `1^13` Pre 12pm, `1^14` Pre 10:30am, `1^01` Sunday, `1^29` Sunday Pre 12pm; linked to courier DPD. [3.2_DataSeed.sql:232-237, :2367] |
+| `REPORTCODE` | report/email layout; codes `ORDERACKNOWLEDGE`, `DELIVERYNOTE`, `ORDERLABLE`, `ORDERFINISHESREPORT`, `MANIFESTREPORT`, `INVOICEREPORT`, `FORWARDORDERCONFIRMATION`, `QUOTATIONCONFIRMATION`, `PROFORMAREPORT`, `BACKORDERREPORT`, `PURCHASEORDERREPORT`, `CUSTOMTEMPLATE`, each row naming its data proc [3.2_DataSeed.sql:240-251] |
 | `CREDITTYPE`, `CREDITRETURNREASON` | credit returns |
 | `FINISHTYPE`, `FINISHPRINTMETHOD`, `BAGGING` | finishes |
 | `STOCKMOVEMENT` | stock movement reasons |
 | `SHIPPINGTERMS`, `CURRENCY` | purchase orders |
-| `CPROSPECTSTATUS`, `ORDERCHECKS`, `DPDNETWORKCODE`, `CALENDAREVENTTYPE`, `CALENDAREVENTLOCATION`, `FORWARDORDERCONFIRMATION` | prospects, order checks, DPD, calendar, forward-order email |
+| `CPROSPECTSTATUS`, `ORDERCHECKS`, `CALENDAREVENTTYPE`, `CALENDAREVENTLOCATION` | prospects, order checks, calendar |
 [inferred from code: `git grep -ohE '"[A-Z]{4,}"' -- '*.cs'` near `GetStatusID`/`GetStatusesAsync` @ 5b26475] Meaning of each report-layout type: [assumption: confirm with Ketan]

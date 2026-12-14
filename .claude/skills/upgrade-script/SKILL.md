@@ -16,9 +16,13 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
 - **Archive copies**: `Customers`, `Items` and `PriceBands` have `_2024` and `_2025` tables. Say whether the
   change belongs there too; default no [assumption: confirm with Ketan].
 - **Which databases**: every company database (company tables), or master only (`Phoenix.EFCore.Master` tables).
-- **Dependants**: `sql-refs.ps1 -Name <object>` lists the procs, views, functions, triggers and indexes that use
-  it (for a column, run it on the column name: the table name misses the column's indexes); name any list proc
-  that should return a new column. A column in an index (key or INCLUDE) or a constraint
+- **Dependants**: `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Table>` and `<Column>` list the procs,
+  views, functions, triggers and indexes that use it, the log DB table, and the C# (the table name misses the
+  column's indexes, so run both); name any list proc that should return a new column.
+- **Audit log**: if the table has `TRG_<Table>_Log` / `TRG_<Table>_Log_Delete`, they copy a LISTED set of columns
+  into `<Table>_Log` in the log database (`2_DBObjects.Log.SQL`). A new column needs: `ALTER TABLE <Table>_Log ADD`
+  (run on the LOG database) and both triggers re-created with the column (`CREATE OR ALTER TRIGGER`, read the live
+  code below the commented-out block with `sql-refs.ps1 -Definition`). Say so, or say why logging is left out. A column in an index (key or INCLUDE) or a constraint
   can't change type or shrink until that index or constraint is dropped; the script drops and recreates it.
 
 ## 2. The script (in the reply, not a file)

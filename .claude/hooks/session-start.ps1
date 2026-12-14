@@ -2,7 +2,8 @@
 # PowerShell 7 asks Claude to offer the install once. Runs through kit-run.ps1 on Windows PowerShell 5.1 or 7.
 # Never blocks and never fails a session: any error prints nothing and exits 0. No network calls; it only looks at
 # PATH, one marker file, the module notes' header lines and git. Output: hookSpecificOutput.additionalContext (for Claude only).
-#   Line:    "Phoenix kit: notes <names> (verified at <sha>) ...; branch <name> (protected: yes|no)." plus ".NET SDK not
+#   Line:    "Phoenix kit: notes <names> (verified at <sha>) ...; branch <name> (protected: yes|no)." plus, v0.2, one
+#            "<note>: N tagged file(s) changed since <sha>" per stale note (lib/notes-tags.ps1), plus ".NET SDK not
 #            found" only when it is missing; the PowerShell version is named only inside the PowerShell 7 offer.
 #   Offer:   Windows only, when pwsh.exe is not found and %LOCALAPPDATA%\claude-kit\ps7-declined does not exist.
 #   Snapshot (K1): reads session_id from the hook input and, if this session has none yet (so resume and compact keep
@@ -30,6 +31,13 @@ try {
     $dotnetFound = Find-Exe 'dotnet' $dotnetDirs
 
     $proj = if ($env:CLAUDE_PROJECT_DIR) { $env:CLAUDE_PROJECT_DIR } else { [IO.Directory]::GetCurrentDirectory() }
+    # v0.2 stale notes: parse the tags and start their git diff now, so it runs alongside the git calls below.
+    $staleTags = $null; $staleRun = $null
+    try {
+        . ([IO.Path]::Combine($PSScriptRoot, 'lib', 'notes-tags.ps1'))
+        $staleTags = Get-NoteFileTags ([IO.Path]::Combine($proj, '.claude'))
+        if ($staleTags.Count -gt 0) { $staleRun = Start-StaleDiff $proj $staleTags }
+    } catch { }
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { $b = & git -C $proj symbolic-ref --short -q HEAD 2>$null; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
     if ($code -eq 0 -and $b) { $branch = [string]$b; $prot = if ($branch -match "(?i)$ProtectedBranch") { 'yes' } else { 'no' } }
@@ -52,8 +60,6 @@ try {
                 elseif ($u.Count -eq 1 -and $u[0]) { "notes $($notes -join ', ') (verified at $($u[0]); read the one for the area before answering)" }
                 else { 'notes ' + (@(for ($i = 0; $i -lt $notes.Count; $i++) { "$($notes[$i]) ($(if ($shas[$i]) { "verified at $($shas[$i])" } else { 'no verified-at' }))" }) -join ', ') + '; read the one for the area before answering' }
     $text = "Phoenix kit: $noteText; branch $branch (protected: $prot)."
-    if (-not $dotnetFound) { $text += ' .NET SDK not found, so builds cannot run here.' }
-    $text += ' Context for you; do not repeat it to the user unless it matters.'
 
     # Snapshot for stop-check (once per session id). Silent on any error.
     if ($evt -and $evt.session_id) {
@@ -66,6 +72,21 @@ try {
             }
         } catch { }
     }
+
+    # v0.2: one line per note whose tagged files changed since the tag's commit (the git diff started above, so it
+    # ran alongside the snapshot's git status); nothing when none changed.
+    try {
+        if ($staleRun) {
+            $unknown = @{}
+            foreach ($s in (Get-StaleNotes $proj $staleTags $staleRun)) {
+                if ($s.Error) { $unknown[$s.Sha] = 1; continue }
+                $text += " $([IO.Path]::GetFileName($s.Note)): $($s.Changed.Count) tagged file(s) changed since $($s.Sha); re-check before relying on it."
+            }
+            foreach ($k in $unknown.Keys) { $text += " Notes verified at $k, a commit this clone does not have: treat them as unverified." }
+        }
+    } catch { }
+    if (-not $dotnetFound) { $text += ' .NET SDK not found, so builds cannot run here.' }
+    $text += ' Context for you; do not repeat it to the user unless it matters.'
 
     if ($onWindows -and $v.Major -lt 7) {
         $pwshDirs = @()

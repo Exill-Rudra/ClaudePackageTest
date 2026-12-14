@@ -1,0 +1,112 @@
+#requires -Version 7.0
+# Direct tests of .claude/scripts/phx-find.ps1. FAKE inputs only: no model, no network, and never the real repo.
+#   pwsh -NoProfile -File .claude/scripts/tests/phx-find.tests.ps1          (add -ShowAll to list passing cases too)
+# Builds a throwaway git repo in the temp folder, runs the script in it, prints pass/fail counts, deletes the repo.
+param([switch]$ShowAll)
+$ErrorActionPreference = 'Stop'
+$Script = Join-Path (Split-Path $PSScriptRoot -Parent) 'phx-find.ps1'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ('kit-phxfind-tests-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$Proj = Join-Path $root 'repo'
+$rows = [Collections.Generic.List[object]]::new()
+
+function Write-Fixture([string]$Rel, [string]$Text, [string]$Encoding = 'utf8NoBOM') {
+    $p = Join-Path $Proj $Rel
+    New-Item -ItemType Directory -Force -Path (Split-Path $p -Parent) | Out-Null
+    if ($Encoding -eq 'utf16') { [IO.File]::WriteAllText($p, $Text, [Text.UnicodeEncoding]::new($false, $true)) }
+    else { [IO.File]::WriteAllText($p, $Text, [Text.UTF8Encoding]::new($false)) }
+}
+function Invoke-Script([string[]]$ScriptArgs = @(), [string]$Dir = $Proj) {
+    Push-Location $Dir
+    try { $res = & pwsh -NoProfile -NonInteractive -File $Script @ScriptArgs 2>&1; $code = $LASTEXITCODE } finally { Pop-Location }
+    $out = @($res | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+    $err = (@($res | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }) -join "`n")
+    return [pscustomobject]@{ Code = $code; Out = $out; Text = ($out -join "`n"); Err = $err }
+}
+function Add-Row([string]$Name, [bool]$Ok, [string]$Actual = '') {
+    $rows.Add([pscustomobject]@{ ok = $(if ($Ok) { 'PASS' } else { 'FAIL' }); case = $Name; actual = $(if ($Ok) { '' } else { $Actual }) })
+}
+function Get-Snapshot { (Get-ChildItem $Proj -Recurse -Force -File | Where-Object FullName -notmatch '[\\/]\.git[\\/]' | Sort-Object FullName | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n" }
+
+$Db = 'PhoenixRepository/Assets/DB'
+try {
+    New-Item -ItemType Directory -Force -Path $Proj | Out-Null
+    git -C $Proj init -q -b feature/x; if ($LASTEXITCODE) { throw 'git init failed' }
+    Write-Fixture 'PhoenixRepository/BLL/BandBLL.cs' "class BandBLL {`n  void Read(Band b) { var x = b.FlatFake == true; }`n  void Save(Band b) { b.FlatFake = true; }`n}`n"
+    Write-Fixture 'Phoenix.EFCore/Band.cs' "public class Band { public bool FlatFake { get; set; } }`n"
+    Write-Fixture 'Phoenix.EFCore/CompiledModel/BandEntityType.cs' "// FlatFake generated`n"
+    Write-Fixture 'PhoenixWin/Views/BandEdit.cs' "// band.FlatFake = check.Checked;`nvar conn = ""Password=FlatFake"";`n"
+    Write-Fixture 'PhoenixWin/Views/BandEdit.Designer.cs' "check.DataBindings.Add(new Binding(""EditValue"", bandBindingSource, ""FlatFake"", true));`nFlatFake.Location = new Point(1, 2);`nitem61.Control = check;`nitem61.Visibility = DevExpress.XtraLayout.Utils.LayoutVisibility.Never;`n"
+    Write-Fixture 'PhoenixWin/Views/ShownEdit.Designer.cs' "shown.DataBindings.Add(new Binding(""EditValue"", src, ""FlatFake"", true));`nitem2.Control = shown;`nitem2.Visibility = DevExpress.XtraLayout.Utils.LayoutVisibility.Always;`nother.DataBindings.Add(new Binding(""EditValue"", src, ""FlatFake"", true));`nother.Visible = false;`n"
+    Write-Fixture 'PhoenixWin/Properties/Settings.Designer.cs' "// FlatFake in settings`n"
+    Write-Fixture 'PhoenixWin/appsettings.json' "{ ""FlatFake"": ""x"" }`n"
+    Write-Fixture 'Phoneix.API/Controllers/BandController.cs' "// NextDay route`n"
+    Write-Fixture "$Db/1_DBObjects.sql" "CREATE TABLE [dbo].[Bands] (`r`n    [ID] INT NOT NULL,`r`n    [FlatFake] BIT NOT NULL`r`n)`r`nGO`r`nCREATE FUNCTION [dbo].[GetFake](@id int)`r`nreturns decimal`r`nas begin`r`n  return (select 1 from Bands where FlatFake = 1)`r`nend`r`nGO`r`n" 'utf16'
+    Write-Fixture "$Db/2_DBObjects.Log.SQL" "CREATE TABLE [dbo].[Bands_Log] (`n    [FlatFake] BIT NOT NULL`n)`nGO`n"
+    Write-Fixture "$Db/3.2_DataSeed.sql" "INSERT INTO dbo.Statuses (TypeId, Code, Description) VALUES`n-- Dispatch codes`n(2, 'D1', 'FAKE Next Day Delivery'),`n(2, 'D2', 'FAKE Two Day Delivery');`nGO`nINSERT INTO [dbo].[Users] (Name) VALUES`n('Next Day Person');`nGO`n"
+    git -C $Proj add -A; git -C $Proj -c user.name=t -c user.email=t@t.invalid commit -q -m fixture; if ($LASTEXITCODE) { throw 'commit failed' }
+    $before = Get-Snapshot
+
+    $r = Invoke-Script @('FlatFake')
+    Add-Row 'exit 0 on hits' ($r.Code -eq 0) "$($r.Code) $($r.Err)"
+    Add-Row 'header names term and counts' ($r.Out[0] -match '^phx-find "FlatFake" @ \w+: \d+ hits in \d+ layers') $r.Out[0]
+    Add-Row 'BLL layer with path:line' ($r.Text -match '(?m)^## BLL / DAL' -and $r.Text -match 'PhoenixRepository/BLL/BandBLL\.cs:3') $r.Text
+    Add-Row 'set line comes before read line' ($r.Text.IndexOf('BandBLL.cs:3') -lt $r.Text.IndexOf('BandBLL.cs:2')) $r.Text
+    Add-Row 'EF model layer' ($r.Text -match '(?m)^## EF model \(company DB\)' -and $r.Text -match 'Phoenix\.EFCore/Band\.cs:1') $r.Text
+    Add-Row 'compiled model counted, not printed' ($r.Text -match 'generated lines, counted only' -and $r.Text -notmatch 'BandEntityType\.cs:') $r.Text
+    Add-Row 'designer binding line printed' ($r.Text -match 'BandEdit\.Designer\.cs:1 .*DataBindings') $r.Text
+    Add-Row 'hidden bound control flagged (layout item Never)' ($r.Text -match 'BandEdit\.Designer\.cs:1 .*\[control hidden: layout item item61 Visibility = Never\]') $r.Text
+    Add-Row 'visible bound control not flagged' ($r.Text -match 'ShownEdit\.Designer\.cs:1 ' -and $r.Text -notmatch 'ShownEdit\.Designer\.cs:1 [^\n]*hidden') $r.Text
+    Add-Row 'hidden bound control flagged (Visible = false)' ($r.Text -match 'ShownEdit\.Designer\.cs:4 .*\[control hidden: Visible = false\]') $r.Text
+    Add-Row 'designer layout line counted only' ($r.Text -notmatch 'BandEdit\.Designer\.cs:2' -and $r.Text -match 'other designer lines') $r.Text
+    Add-Row 'commented-out save line shown' ($r.Text -match 'BandEdit\.cs:1 .*// band\.FlatFake') $r.Text
+    Add-Row 'secret-looking line hidden' ($r.Text -match 'BandEdit\.cs:2 +\(text hidden' -and $r.Text -notmatch 'Password=') $r.Text
+    Add-Row 'Settings.Designer.cs never searched' ($r.Text -notmatch 'Settings\.Designer\.cs:') $r.Text
+    Add-Row 'config file never searched' ($r.Text -notmatch 'appsettings') $r.Text
+    Add-Row 'UTF-16 table column with type' ($r.Text -match 'table +Bands › PhoenixRepository/Assets/DB/1_DBObjects\.sql:3 .*\[FlatFake\] BIT NOT NULL') $r.Text
+    Add-Row 'UTF-16 function reference' ($r.Text -match 'function GetFake › .*1_DBObjects\.sql:9') $r.Text
+    Add-Row 'log DB layer' ($r.Text -match '(?m)^## SQL log DB' -and $r.Text -match 'Bands_Log › .*2_DBObjects\.Log\.SQL:2') $r.Text
+    Add-Row 'footer says what was searched' ($r.Out[-1] -match '^searched: \d+ tracked \.cs files.*Not searched: config files') $r.Out[-1]
+
+    $r = Invoke-Script @('next day')
+    Add-Row 'phrase matches seed row' ($r.Text -match 'Statuses › .*3\.2_DataSeed\.sql:3 .*FAKE Next Day Delivery') $r.Text
+    Add-Row 'phrase matches joined word (NextDay)' ($r.Text -match 'BandController\.cs:1') $r.Text
+    Add-Row 'Users seed row hidden' ($r.Text -notmatch 'Person' -and $r.Text -match 'rows of Users, UserRoles or AppSettings') $r.Text
+    Add-Row 'seed comment not a hit for other words' ($r.Text -notmatch 'Two Day') $r.Text
+
+    $r = Invoke-Script @('GetFake')
+    Add-Row 'defines row for the object itself' ($r.Text -match 'defines +function GetFake › .*1_DBObjects\.sql:6') $r.Text
+
+    $r = Invoke-Script @('FlatFake', '-In', 'PhoenixRepository/BLL')
+    Add-Row '-In narrows C# to the folder' ($r.Text -match 'BandBLL\.cs' -and $r.Text -notmatch 'Band\.cs:1' -and $r.Text -notmatch 'Bands_Log') $r.Text
+    Add-Row '-In footer counts only that folder' ($r.Out[-1] -match '^searched under PhoenixRepository/BLL: 1 tracked') $r.Out[-1]
+    $r = Invoke-Script @('FlatFake', '-In', 'PhoenixRepository/Assets/DB')
+    Add-Row '-In on the DB folder keeps SQL' ($r.Text -match 'Bands_Log' -and $r.Text -notmatch 'BandBLL') $r.Text
+
+    $r = Invoke-Script @('ZzNothing')
+    Add-Row 'zero hits: exit 0 and a not-found line' ($r.Code -eq 0 -and $r.Text -match 'not found in the repo at') $r.Text
+
+    foreach ($bad in @('password', 'api key', 'ConnectionString', 'token')) {
+        $r = Invoke-Script @($bad)
+        Add-Row "secret term refused: $bad" ($r.Code -eq 2 -and $r.Err -match 'secret names') "$($r.Code) $($r.Err)"
+    }
+    foreach ($bad in @('a;b', '$(x)', 'one two three four five six seven', '')) {
+        $r = Invoke-Script @($bad)
+        Add-Row "bad term refused: '$bad'" ($r.Code -eq 2) "$($r.Code) $($r.Text)"
+    }
+    $r = Invoke-Script @('FlatFake', '-In', '../etc')
+    Add-Row 'bad -In refused' ($r.Code -eq 2) "$($r.Code) $($r.Text)"
+    $r = Invoke-Script @('FlatFake') (Join-Path $Proj 'PhoenixRepository')
+    Add-Row 'refused outside the repo root' ($r.Code -eq 2 -and $r.Err -match 'repo root') "$($r.Code) $($r.Err)"
+
+    Add-Row 'read-only: nothing in the repo changed' ((Get-Snapshot) -eq $before) 'files changed'
+}
+finally {
+    Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+}
+
+$pass = @($rows | Where-Object ok -eq 'PASS').Count; $fail = @($rows | Where-Object ok -eq 'FAIL').Count
+foreach ($row in $rows) { if ($ShowAll -or $row.ok -eq 'FAIL') { "{0}  {1}{2}" -f $row.ok, $row.case, $(if ($row.actual) { "`n      " + ($row.actual -replace "`n", "`n      ") } else { '' }) } }
+"phx-find tests: $pass passed, $fail failed"
+exit $(if ($fail) { 1 } else { 0 })

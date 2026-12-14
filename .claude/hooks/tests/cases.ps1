@@ -303,16 +303,16 @@ $NewCases = @(
   @('feature/x',$C,'Bash',@{command='grep x>.claude/x.txt PhoenixWin/A.cs'},'kit-files'),
   @('feature/x',$C,'PowerShell',@{command='Select-String -Path _guardtest\appsettings.json -Pattern x'},'config'),
   # ---- the pricing-copies script (read-only; allowed in settings.json without a prompt)
-  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1'},''),
-  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'},''),
-  @('Staging',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'},''),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1'},'allow'),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'},'allow'),
+  @('Staging',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'},'allow'),
   @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 > .claude/x.txt'},'kit-files'),
   # ---- the sql-refs script (read-only; -Name * and -Definition * allowed in settings.json, see "settings sql-refs" in run-tests.ps1).
   # The hook passes the plain forms. It blocks a write into .claude/ and a chain with rm. It passes a chain with
   # another script path: no allow rule covers it, so Claude Code asks (run-tests.ps1, "settings sql-refs"). K4f: curl is blocked (network).
-  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetInvoicesSAGE'},''),
-  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition GetInvoicesSAGE'},''),
-  @('Staging',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetInvoicesSAGE'},''),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetInvoicesSAGE'},'allow'),
+  @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition GetInvoicesSAGE'},'allow'),
+  @('Staging',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetInvoicesSAGE'},'allow'),
   @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name X > .claude/x.txt'},'kit-files'),
   @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition X > .claude/x.txt'},'kit-files'),
   @('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name X; rm -rf y'},'kit-files'),
@@ -735,7 +735,7 @@ $Cases16d = @(
   ,@('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File tools/q.ps1'},'database')
   ,@('feature/x',$C,'Bash',@{command='python3 tools/up.py'},'network')
   ,@('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File tools/ok.ps1'},'')
-  ,@('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetSchoolRate'},'')
+  ,@('feature/x',$C,'Bash',@{command='pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name GetSchoolRate'},'allow')
   # -- K4h: friction found in the bench transcripts (49 false blocks in 921 calls). Temp copies are not repo writes;
   # named folders without config files can be searched; a bare Password/secret field name asks, a value search blocks.
   ,@('Staging/guard-test',$C,'Bash',@{command='iconv -f UTF-16LE -t UTF-8 PhoenixRepository/Assets/DB/1_DBObjects.sql > /tmp/dbo.sql; grep -n GetSchoolRate /tmp/dbo.sql'},'')

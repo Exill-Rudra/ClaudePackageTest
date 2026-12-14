@@ -116,6 +116,12 @@
       "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check)",
       "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name *)",
       "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition *)",
+      "Bash(pwsh -NoProfile -File .claude/scripts/phx-find.ps1 *)",
+      "PowerShell(pwsh -NoProfile -File .claude/scripts/phx-find.ps1 *)",
+      "PowerShell(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name *)",
+      "PowerShell(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition *)",
+      "PowerShell(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1)",
+      "PowerShell(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check)",
       "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline)",
       "WebFetch(domain:learn.microsoft.com)",
       "WebFetch(domain:docs.devexpress.com)"
@@ -178,42 +184,6 @@
             ],
             "timeout": 30,
             "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "powershell",
-            "args": [
-              "-NoProfile",
-              "-NonInteractive",
-              "-ExecutionPolicy",
-              "Bypass",
-              "-Command",
-              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) kit-outcome pre; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
-            ],
-            "timeout": 30,
-            "onFailure": "block"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "powershell",
-            "args": [
-              "-NoProfile",
-              "-NonInteractive",
-              "-ExecutionPolicy",
-              "Bypass",
-              "-Command",
-              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) kit-outcome post; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
-            ],
-            "timeout": 30,
-            "asyncRewake": true,
-            "onFailure": "block"
           }
         ]
       }
@@ -233,28 +203,6 @@
               "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) stop-check; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] stop-check-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so the end-of-task check did not run. Tell the user; see .claude/docs/install.md.'); exit 1 }"
             ],
             "timeout": 30
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "powershell",
-            "args": [
-              "-NoProfile",
-              "-NonInteractive",
-              "-ExecutionPolicy",
-              "Bypass",
-              "-Command",
-              "try { & ([IO.Path]::Combine($env:CLAUDE_PROJECT_DIR, '.claude', 'hooks', 'kit-run.ps1')) kit-outcome post; exit $LASTEXITCODE } catch { [Console]::Error.WriteLine('[kit] guard-error: the kit launcher (.claude/hooks/kit-run.ps1) could not start, so this action is blocked to keep the repo safe. Next: tell the user; the fix is in .claude/docs/install.md (Requirements). Do not retry or work around it.'); exit 2 }"
-            ],
-            "timeout": 30,
-            "asyncRewake": true,
-            "onFailure": "block"
           }
         ]
       }

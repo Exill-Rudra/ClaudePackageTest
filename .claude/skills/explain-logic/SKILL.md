@@ -6,14 +6,14 @@ description: Plain-English explanation of how a piece of Phoenix logic works tod
 # explain-logic
 
 Read-only. **Never edit, write or create a file**, and run nothing but searches, `git log`/`git blame` and the kit's
-`sql-refs.ps1` and `pricing-copies.ps1`. The reader is not a developer: plain English is the product, and a
+`phx-find.ps1`, `sql-refs.ps1` and `pricing-copies.ps1`. The reader is not a developer: plain English is the product, and a
 wrong fact is worse than a missing one.
 
 ## 1. Trace first (before writing)
 - Notes first: `.claude/docs/modules/<area>.md`, then `code-map.md` (screen → BLL → DAL → procedure → tables) and
   `glossary.md` for the business terms.
-- Then confirm in the code each step you will state, in the file that IS that step (`git grep -n -w … -- '*.cs'`;
-  SQL with `sql-refs.ps1 -Definition <name>`). Follow every branch: new line vs existing line, UK vs non-UK, etc.
+- Then confirm in the code each step you will state, in the file that IS that step (phx-find `<Name>` for every layer,
+  including seed rows for what a code means and designer bindings; SQL with `sql-refs.ps1 -Definition <name>`). Follow every branch: new line vs existing line, UK vs non-UK, etc.
 - Code and note differ: trust the code, and tell the developer in one line (offer the note fix).
 - "Why is it like this?" only when asked: `git log -S`, `git log -L`, `git blame` on `*.cs`; cite the commit.
 

@@ -76,17 +76,10 @@ The kit has three guard layers and an end-of-task check in `.claude/settings.jso
    - a command the guard can't split into its parts (an open quote or bracket, a heredoc with no end line, shells nested more than 3 deep) is treated like a destructive one: it asks on a feature branch in default, acceptEdits or plan mode, and is blocked otherwise;
    - destructive git and file commands: asks on a feature branch, blocked on a protected branch. These are every `git reset` except `--soft`, `--mixed`, `-q`/`--quiet`, `--no-refresh`, a path reset or no option; `git clean` unless it is a dry run (`-n`); `git checkout -- <paths>`/`.`/`-f`, `git restore` (working tree), `git stash drop`/`clear`, `git branch -D`, `git switch -f`/`--discard-changes`, `git worktree remove --force`, and recursive deletes (`rm -r`, `Remove-Item -Recurse`, `rmdir /s`). The question says what would be lost (uncommitted and untracked file counts; for `branch -D`, whether the branch is merged) and a safer option. It asks only in default, acceptEdits and plan mode; in any other mode or a headless run it blocks with the same message.
    - Text that is not a command is ignored by the name, kit-path and redirect checks: a quoted commit message (`-m "…"`, or the `"$(cat <<'EOF' … EOF)"` form) and a search pattern. So `git grep -n appsettings -- '*.cs'` runs.
-3. **Outcome check after each shell command** (`.claude/hooks/kit-outcome.ps1`). The text guards can miss a differently worded write (`python -c`, `node -e`, a script file). So the kit also checks the result:
-   - before each shell command it records a SHA-256 of every file under `.claude/` and `eval/` (untracked and ignored files too, such as `.claude/settings.local.json`) and of the git alias, include and push settings;
-   - after the command it compares, in the background (`asyncRewake`, 10 Dec): Claude doesn't wait for it, and if something changed the message reaches Claude a moment later, waking it if it has stopped. If the command changed a kit file, Claude is told to stop and tell you before continuing, naming the command, with each changed file and its undo, for example:
-     ```
-     [kit] kit-files: the command `python fix.py` changed files in .claude/ or eval/. Stop and tell the user before continuing: ...
-       modified  .claude/CLAUDE.md  undo: git checkout HEAD -- '.claude/CLAUDE.md'
-       new  .claude/x.txt  undo: rm -- '.claude/x.txt'
-     ```
-     The undo commands work in bash and PowerShell. A file that was never in git can't be restored from git, and the message says so. `git checkout HEAD` puts back the committed version, not edits you had not committed. The hook never undoes anything itself. Changed git settings get a `[kit] git-config` message;
-   - your own earlier edits to `.claude/` don't trigger it, because they are in both records. Neither does `git add`, or switching to a branch whose kit files differ;
-   - the record is kept in the temp folder, keyed by session and tool call, and holds only file paths and hashes, never contents or values. Records older than a day are deleted.
+3. **No check after each shell command (v0.2, 14 Dec).** The per-command outcome check (`kit-outcome.ps1`) was retired: it started two extra PowerShell processes per command (about 1 s), and on 14 Dec it stopped a whole answer because Claude Desktop wrote `.claude/settings.local.json` after an "Always allow" click. A kit file changed through the shell in a way the text guards miss is now reported by the end-of-task check (4), when Claude finishes, instead of straight after the command. Agreed by the user on 14 Dec ("first focus on performance of our kit").
+   - **Why this guard could go:** Claude can't write `.claude/settings.local.json` (or any `.claude/`/`eval/` file) itself: the `kit-files` rule blocks it in both guards (`guard-paths.ps1:189`, `guard-commands.ps1:1004`). So the only writer of that file is your own "Always allow" click. Any other `.claude/` or `eval/` change made some way the text guards miss is still reported by the end-of-task check (4).
+   - **Gap that remains:** a broad "Always allow" click (for example one that allows every `pwsh` command) is your own setting and is not reported by anything. Prefer "Allow once"; review `.claude/settings.local.json` if a prompt surprised you.
+   - **Kit search scripts never prompt.** The command guard approves exactly `phx-find.ps1`, `sql-refs.ps1 -Name|-Definition <name>` and `pricing-copies.ps1 [-Check]` from this repo's `.claude/scripts/`, by the relative or the absolute path, from Bash or PowerShell, with plain arguments only (no `$ ; & | < > ( ) { }` or backtick), optionally followed by `2>&1` and `| head -N` / `| Select-Object -First N`, which only shorten the output. Permission rules match command text only, so before this an absolute path or the PowerShell tool asked, and "Always allow" wrote `settings.local.json`. `PowerShell(...)` allow rules mirror the `Bash(...)` ones as a fallback.
 4. **End-of-task check** (`.claude/hooks/stop-check.ps1`, a Stop hook). When the session starts, `session-start.ps1` records a snapshot: every `.claude/` and `eval/` entry that differs from the last commit, with a hash of its content (`claude-kit-check/<session>/snapshot.txt` in the temp folder, outside the repo; paths and hashes only). When Claude is about to finish, the check reports only what **changed during the session** (staged, unstaged or untracked; ignored files such as `.claude/settings.local.json` are left out). An untracked kit, as on a developer PC, is not reported unless something in it changes. If something changed, Claude is stopped once and told to list each file with its undo in its end-of-task report, for example:
    ```
    [kit] stop-check: .claude/ or eval/ changed during this session. Before you finish, list these files for the user with the undo for each, ...
@@ -108,11 +101,10 @@ The messages never repeat the command, a file's contents or a value.
 
 ## What the guards can't stop
 
-- **The before-each-action guards match text.** A command worded in a way the patterns don't know can get through. Examples: a script that builds its command at run time, a config file name built in a variable, or a symlink. *(K4f)* A script file is read before it runs, but one it calls in turn is not. For `.claude/`, `eval/` and git settings the outcome check catches the result; for reads and pushes nothing can be undone afterwards, which is why the text rules for them are strict.
-- **Git aliases and settings that already exist can't be seen.** If a developer's own git config already has an alias such as `p = push`, or `push.default = matching`, the guard can't know that `git p` pushes. The outcome check only sees settings that change during a session.
+- **The before-each-action guards match text.** A command worded in a way the patterns don't know can get through. Examples: a script that builds its command at run time, a config file name built in a variable, or a symlink. *(K4f)* A script file is read before it runs, but one it calls in turn is not. For `.claude/` and `eval/` the end-of-task check reports the result when Claude finishes; for reads and pushes nothing can be undone afterwards, which is why the text rules for them are strict.
+- **Git aliases and settings that already exist can't be seen.** If a developer's own git config already has an alias such as `p = push`, or `push.default = matching`, the guard can't know that `git p` pushes. Settings changed during a session through a differently worded command are not seen either (v0.2: the outcome check was retired).
 - **Pushes through the GitHub CLI or API** (`gh`, `gh api`) don't use `git push`, so the guards don't see them. GitHub branch protection is the real control for these.
-- **The outcome check reports, it doesn't undo.** The change has already happened when Claude is told. It also does not see a write made later by a command left running in the background, and a change you make yourself while Claude's command runs is reported as Claude's.
-- **Scripts run by an interpreter can write into the kit folders in auto mode** (for example `python3 -c "open('.claude/x.txt','w')"`); this is detected right after, not prevented; branch protection plus CODEOWNERS on `.claude/` is the real control.
+- **Scripts run by an interpreter can write into the kit folders in auto mode** (for example `python3 -c "open('.claude/x.txt','w')"`); this is reported by the end-of-task check when Claude finishes, not prevented; branch protection plus CODEOWNERS on `.claude/` is the real control.
 - **Git history can show config changes.** `git log -p`, `git show <commit>` and `git diff <a> <b>` print old versions of files, config files included. The real fix is to rotate the secrets and remove them from the repository.
 - **Writes outside the repo.** In auto mode, auto mode's own reviewer may allow a write to a temporary folder without asking. The kit does not block this, because it can be normal work.
 - **Secrets inside source files.** Claude must read source files to work, so a secret written into a `.cs` file is visible to it. The guard stops searches aimed at secrets, and `CLAUDE.md` tells Claude never to repeat one, but reading the file still shows it. The fix is to rotate those secrets and move them out of source.
@@ -131,7 +123,7 @@ The guards are an extra layer on top of these, not a replacement for them.
 
 Use auto mode only on your own working branch, never on Development, QA, Staging or main. If Claude or the kit ever reports that kit files (`.claude/`) changed, stop and check with Ketan before you go on.
 
-Why: in auto mode a script run by an interpreter can still change kit files (see "What the guards can't stop"). The outcome check reports it straight after, but does not undo it. The real control is Ketan's review of any `.claude/` change in the pull request.
+Why: in auto mode a script run by an interpreter can still change kit files (see "What the guards can't stop"). The end-of-task check reports it when Claude finishes, but does not undo it. The real control is Ketan's review of any `.claude/` change in the pull request.
 
 ## Permission mode
 
@@ -160,13 +152,13 @@ Measured on the WSL test machine (10 Dec, 8 cores, PowerShell 7, median of 10 `g
 
 Most of what is left is PowerShell's own start-up (0.4 to 0.7 s). Putting the two "before" steps in one process was measured as well and was slower here, because they already run side by side. File tools (Read, Edit, Grep) run only `guard-paths.ps1`: about 0.6 s, unchanged.
 
-Earlier figures (30 Nov, before these changes): the outcome check added about 1 to 1.5 s to each shell command in WSL.
+*(v0.2, 14 Dec)* Each shell command now starts one hook (`guard-commands`) instead of three: the two outcome-check processes are gone. Measure on the Windows PC.
 
 The end-of-task check runs once each time Claude finishes, not per command: one PowerShell start and one `git status`. Measured on the WSL test machine (1 Dec), median of 10 runs: about 1.0 s with the repo on the Linux file system and about 1.5 s with the repo on `/mnt/c` (PowerShell's start-up alone is about 0.45 s; `git status` on `/mnt/c` about 0.25 s). The test run prints this figure for the test repo. *(8 Dec, K1)* The check now compares against the session's snapshot instead of HEAD, and session-start takes that snapshot (one `git status`). Measured on the WSL test machine, median of 10 through the launcher, against a worktree with the kit untracked and its git folder on `/mnt/c`: session-start 513 ms before, 944 ms after (once per session); stop-check 1,303 ms before, 789 ms after (every time Claude finishes). The hooks use .NET calls only, because loading a cmdlet module such as Sort-Object costs about 0.4 s here.
 
 Through the launcher (5 Dec, WSL test machine, median of 10, one guard call, repo on the Linux file system): `guard-commands` 840 ms before, 864 ms after on PowerShell 7; 889 ms on Windows PowerShell 5.1 (through WSL interop; 5.1's own start-up about 0.4 s). The launcher itself adds almost nothing: it uses .NET calls only, because loading a cmdlet module would cost 0.1 to 0.25 s per call. The session-start hook takes about 0.5 s once per session.
 
-Windows: measure the hook time per Bash call (and per stop) at the first check on the Windows PC (2 Dec). File tools (Read, Edit) run only `guard-paths.ps1` and are not slowed by the outcome check.
+Windows: measure the hook time per Bash call (and per stop) at the first check on the Windows PC (2 Dec). File tools (Read, Edit) run only `guard-paths.ps1`.
 
 ## Changing a guard rule
 
@@ -179,7 +171,19 @@ pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1 -Interp ps51   # WSL onl
 
 It prints pass/fail counts, and lists any failing case (`-ShowAll` lists every case). Add a case to `.claude/hooks/tests/cases.ps1` for each rule you change: one that must be blocked and one near miss that must run.
 
+## Release gate: kit-check (v0.2)
+
+Nothing is mirrored to `kit-v0.1` or released unless this passes. Run it from the repo root in a clean PowerShell 7:
+```
+pwsh -NoProfile -File .claude/scripts/kit-check.ps1
+```
+It runs the hook suite, every `.claude/scripts/tests/*.tests.ps1`, `pricing-copies.ps1 -Check`, `notes-check.ps1 -Check` and the CLAUDE.md length check (at most 60 lines), prints one PASS/FAIL line each and a total, and exits 1 if any step fails. About 12 minutes in WSL, mostly the hook suite.
+
 ## Scripts
+
+**`notes-check.ps1`** (v0.2) checks that the notes are still true to the code. For every `[inferred from code: file › symbol @ sha]` tag in `.claude/docs/` and `.claude/rules/` it checks that the file exists, each symbol occurs in it (C# and UTF-16 SQL) and each `file:line` is within the file, and lists the notes whose tagged files changed since the tag's commit (`git diff --name-only <sha> HEAD`). `-Check` exits 1 on any MISSING; `-All` also prints the OK rows. Read-only; never opens config files. About 5 s. Tests: `.claude/scripts/tests/notes-check.tests.ps1`.
+At session start Claude gets one line per stale note (`pricing.md: 3 tagged file(s) changed since 5b26475; re-check before relying on it`) and nothing when nothing changed. The git diff runs alongside session-start's own git calls: measured 14 Dec, median of 12 interleaved, 1,175 ms before and 1,020 ms after on WSL with the git folder on `/mnt/c`.
+
 
 **`pricing-copies.ps1`** lists every line-price copy in Phoenix and compares it with the tagged list in `.claude/docs/modules/pricing.md` ("Every line-price copy"). Run it from the repo root:
 
@@ -202,6 +206,17 @@ Limits:
 - **It is a text heuristic, not a parser.** C#: a hit is a method named `Calculate*Columns*`, or a method that mentions a rate (`GetSchoolRate*`, `GetDiscountRate*`, `SchoolPrice`, `DiscountValue`) and assigns `TotalPrice`, `VAT` or `VATRate`. A line belongs to the nearest method declaration above it, so code in a constructor, a lambda field or a method declared on one line with its class is counted to the wrong method or missed. A copy that uses other names (for example a new rate function) is not found.
 - SQL: an object runs from its `CREATE`/`ALTER` line to the next `GO` or the next `CREATE`/`ALTER`. "Computes a selling price" means `SellingPrice` multiplied, or `TotalPrice =`, so report procedures that total a line for display are listed too.
 - Tags are matched by file name and method name, so two files with the same name share their tags.
+
+**`phx-find.ps1`** (v0.2) is the first search: one call over every layer, so "there is no X" and "X isn't saved" have a search behind them.
+```
+pwsh -NoProfile -File .claude/scripts/phx-find.ps1 FlatDiscountable
+pwsh -NoProfile -File .claude/scripts/phx-find.ps1 "next day" -In PhoenixWin/Views -Max 40
+```
+- Groups hits by layer: EF model, BLL/DAL, screens, API, Sage service, tests, screen designers, SQL objects (UTF-16 decoded), the log DB, the seed scripts. Lines that SET the value come first in each C# layer.
+- Designer files: only binding lines (`DataBindings`, `FieldName`, `DataMember`, report expression bindings), each flagged `[control hidden …]` when the bound control's layout item is `Visibility = Never` or `Visible = false`. Other designer lines are counted.
+- Seed rows are printed as they are (status, code, type rows), except `Users`, `UserRoles` and `AppSettings` rows, which are counted only. A line that names a password, key, token or connection string is printed as "(text hidden)"; a search FOR such a name is refused (use git grep, which the guard checks).
+- Never opens config files or `Settings.Designer.cs`. Read-only. Ends with what it searched, so "not found in the repo at <commit>" is a real search result. About 3 s on the Linux disk.
+- Tests (fake repo): `pwsh -NoProfile -File .claude/scripts/tests/phx-find.tests.ps1`.
 
 **`sql-refs.ps1`** shows where one SQL name (proc, function, view, table, index or column) is defined, altered and referenced in the tracked database scripts. `1_DBObjects.sql` is UTF-16, which `git grep` can't read.
 
@@ -248,4 +263,12 @@ The other skills (each starts on a plain request, or type `/<name>`):
 
 ## Agents
 
-**`sql-tracer`** (`.claude/agents/sql-tracer.md`, Sonnet) follows one name (a SQL proc, function, view, table or column, or a C# method that calls SQL) from the C# caller through EF Core into the functions, procs and views in `1_DBObjects.sql`, and returns, in a fixed format: the chain (`object › path:line` per hop), the declared types of the parameters and columns on it, any rounding or type conversion it noticed (for example a `numeric(5,2)` rate returned as `decimal(18,0)`), whether every company database is affected, and what it did not check. `impact-analysis` calls it for its SQL step; you can also ask for it by name ("use sql-tracer on GetSchoolRate"). It is read-only: its tools are Read and Bash. It needs Bash because Read and `git grep` can't search the UTF-16 file, and uses it only for `sql-refs.ps1` and `git grep` on `*.cs`; both are in the allow list, so neither asks. It reads only object definitions in `1_DBObjects.sql`, never the seed or data scripts.
+**`sql-tracer`** (`.claude/agents/sql-tracer.md`, the session's model) follows one name (a SQL proc, function, view, table or column, or a C# method that calls SQL) from the C# caller through EF Core into the functions, procs and views in `1_DBObjects.sql`, and returns, in a fixed format: the chain (`object › path:line` per hop), the declared types of the parameters and columns on it, any rounding or type conversion it noticed (for example a `numeric(5,2)` rate returned as `decimal(18,0)`), whether every company database is affected, and what it did not check. `impact-analysis` calls it for its SQL step; you can also ask for it by name ("use sql-tracer on GetSchoolRate"). It is read-only: its tools are Read and Bash. It needs Bash because Read and `git grep` can't search the UTF-16 file, and uses it only for `phx-find.ps1`, `sql-refs.ps1` and `git grep` on `*.cs`; none of them asks (proven headless on 2.1.341, 14 Dec: relative path, absolute path and the agent's own calls, `permission_denials: []`). It reads object definitions through the scripts, and the seed rows that say what a status or code means (v0.2); never user or settings rows.
+
+## Later (not in v0.2)
+
+- A `/ticket` chain skill (spec → impact → change → tests → PR summary): first the single skills must be dependable on the bench.
+- A caller-tracer agent and a fresh-context reviewer agent: after the bench is green; phx-find already lists callers by layer.
+- Module notes for Sage (a path rule exists: `rules/sage-service.md`), roles and permissions, reports, and products: one per commit, each through notes-check.
+- Connecting the ticket tracker: needs Innovation's tool and Ketan's approval.
+- Real CI for the kit: needs a repository the kit can run in; `kit-check.ps1` is the local stand-in.

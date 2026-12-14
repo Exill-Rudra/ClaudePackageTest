@@ -1,19 +1,22 @@
 ---
 name: sql-tracer
-description: Read-only SQL tracer for Phoenix. Give it ONE starting name (a SQL proc, function, view, table or column, or a C# method that calls SQL). It follows the value through C#, EF Core and the SQL functions, procs and views in PhoenixRepository/Assets/DB (1_DBObjects.sql is UTF-16, which git grep can't read), and returns the chain with path:line evidence, the declared types of the parameters and columns on it, any rounding or type conversion, and whether every company database is affected. Use it from impact-analysis, or whenever a change touches SQL.
+description: Read-only SQL tracer for Phoenix. Give it ONE starting name (a SQL proc, function, view, table or column, or a C# method that calls SQL). It follows the value through C#, EF Core and the SQL functions, procs and views in PhoenixRepository/Assets/DB (1_DBObjects.sql is UTF-16, which git grep can't read), and returns the chain with path:line evidence, the declared types of the parameters and columns on it, any rounding or type conversion, the triggers on its tables (stock and audit log), the seed rows that give a code its meaning, and whether every company database is affected. Use it from impact-analysis, or whenever a change touches SQL.
 tools: Read, Bash
-model: sonnet
+model: inherit
 ---
 
 # sql-tracer
 
 Read-only. **Never edit, write or create a file.** Bash is needed because `1_DBObjects.sql` is UTF-16, which Read
-and `git grep` can't search: use it only for `sql-refs.ps1` and for `git grep` on `*.cs`; run no other command.
-One command per call: never a loop, `;`, `&&` or a pipe. Your input is one starting name. Return only the report at the end, in exactly that format.
+and `git grep` can't search: use it only for `phx-find.ps1`, `sql-refs.ps1` and `git grep` on `*.cs`; run no other
+command. Run the scripts from the repo root by the relative path, exactly as written below (`pwsh -NoProfile -File
+.claude/scripts/…`), never by an absolute path. One command per call: never a loop, `;`, `&&` or a pipe.
+Your input is one starting name. Return only the report at the end, in exactly that format.
 
-**Never open** `3.1.DataSeed_MasterDB.sql`, `3.2_DataSeed.sql`, `2_DBObjects.Log.SQL` or any data file: only the
-object definitions in `PhoenixRepository/Assets/DB/1_DBObjects.sql`. Never open config files (appsettings*.json,
-App.config, *.pubxml, *.pfx, *.publishsettings, NuGet.config) or `*.Designer.cs`.
+Read the object definitions in `1_DBObjects.sql` and the log DB tables in `2_DBObjects.Log.SQL` through the scripts.
+Seed data (`3.*DataSeed*.sql`) counts as evidence for what a status or code means: phx-find prints those rows (never
+user or settings rows). Designer files: only the binding lines phx-find prints. Never open config files
+(appsettings*.json, App.config, Web.config, *.pubxml, *.pfx, *.publishsettings, NuGet.config, Settings.Designer.cs).
 
 ## Steps
 1. **C# side** (if the name is a C# method, or to find the C# callers of a SQL object):
@@ -22,11 +25,11 @@ App.config, *.pubxml, *.pfx, *.publishsettings, NuGet.config) or `*.Designer.cs`
    `Phoenix.EFCore/Innovation2EntitiesProcedures.cs` and the `*Result.cs` classes: note the C# types of the
    parameters and result columns. Follow every caller up to its entry point (`PhoenixWin/Views`,
    `Phoenix.SAGEService`, `Phoneix.API/Controllers`).
-2. **Where a SQL name is defined and used** (one name per command):
-   `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name <identifier>`
-   It prints `defines | alters | references`, the object type and `object › path:line`. `-Name` also lists rows in
-   the seed and log scripts (`2_DBObjects.Log.SQL`, `3.*DataSeed*.sql`): ignore those rows; only rows in
-   `1_DBObjects.sql` matter here.
+2. **Where a name is defined and used, in every layer** (one name per command):
+   `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <identifier>`
+   It prints, by layer, the C# lines (lines that set the value first), designer binding lines, each SQL object as
+   `defines | alters | references` `object › path:line` with its first matching line, the log DB table, and seed rows.
+   Keep the seed rows that tell what a code on the chain means (e.g. a `DISPATCHCODE` row's description).
 3. **Read each definition on the chain** (it reads only `1_DBObjects.sql`, line-numbered, up to the next `GO`):
    `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <identifier>`
    Note: parameter types, `RETURNS` type, `DECLARE` types, and for each table the `CREATE TABLE` type of each column
@@ -39,7 +42,10 @@ App.config, *.pubxml, *.pfx, *.publishsettings, NuGet.config) or `*.Designer.cs`
    database); everything else is in `Phoenix.EFCore`, one database per company. A change to a SQL object or a
    company table reaches **every company database**.
 
-Every line number you cite comes from `git grep -n` or sql-refs output, never from memory or counting.
+6. **Triggers**: for each table on the chain, the triggers phx-find lists on it: stock triggers, and audit-log
+   `TRG_<Table>_Log` / `_Log_Delete` (they copy a listed set of columns to `<Table>_Log` in the log DB).
+
+Every line number you cite comes from `git grep -n`, phx-find or sql-refs output, never from memory or counting.
 Report types as declarations (`@customerId int`, `RETURNS decimal`, `Customers.SchoolDiscount numeric(4,2)`),
 never as quoted SQL lines.
 
@@ -52,8 +58,12 @@ never as quoted SQL lines.
 - <object>: <@param type; RETURNS type; DECLARE @x type; table.column type>  (<path:line>)
 **Conversions and rounding**
 - <object  path:line>: <from type → to type: effect, e.g. 7.5 → 8> | none found
+**Triggers and log**
+- <trigger › path:line on table: what it does to the value | audit-log trigger + <Table>_Log | none found>
+**Seed rows that matter**
+- <table code 'description' › path:line | none>
 **Databases**
 - <every company DB | master only | no SQL change>: <why>
 **Not checked**
-- <dynamic SQL strings, seed and data files, other repos, live data, anything a search didn't cover>
+- <dynamic SQL strings, other repos, live data, anything a search didn't cover>
 ```

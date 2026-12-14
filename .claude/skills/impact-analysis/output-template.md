@@ -1,58 +1,35 @@
-# impact-analysis: report format
+# impact-analysis: what the answer contains
 
-Copy this exactly: these headings, in this order (Build Plan §5), and no extra blocks. Extra findings go under
-History or What was not checked. Rows are `kind  file › symbol  path:line` plus a short reason.
-Write "none: <why>" for an empty section; never leave one out. SQL: `object › path:line` and declared types only,
-never SQL text.
+Order: answer → design → impact → not checked → confidence → questions → one next step. Keep each part short; write
+"none: <why>" for an empty impact row, never leave one out. Evidence is `file › symbol  path:line` from this session.
+SQL: `object › path:line` and declared types only, never SQL text.
 
 ```
-## Impact: <the change in one line>
+<Answer: 2–4 lines. What to do and why. The main alternative in one line, and why not.>
 
-**Changed symbols**
-- <file › symbol  path:line>: <what changes>
+**Design** (on stated defaults: "Default: …")
+- <the concrete change: tables/columns, SQL objects, C# methods, screens, reports, seed rows>
 
-**C# callers**
-- <file › caller  path:line>  calls <symbol>   (one row per caller; both sync and Async names searched)
-- for each proc or function the export/report calls: <proc>: BLL <file › method  path:line> → DAL <file › method  path:line>;
-  called from <screen or service file › method  path:line> (one row per screen or service)
-- stopped at <file › method  path:line>: <why the chain could not be followed further>
+**Impact**
+- Callers and entry points: <every C# caller up to a screen, API endpoint or the Sage service; sync and Async names>
+- Pricing copies: <affected | not affected | unsure, per copy, from pricing-copies.ps1; or "not near pricing: <why>">
+- SQL objects and tables: <procs, functions, views touched; declared types and any narrowing (RETURNS decimal → 7.5 becomes 8)>
+- Triggers: <stock triggers; audit-log TRG_<Table>_Log/_Log_Delete and <Table>_Log in the log DB; or "none: <why>">
+- Screens and reports: <how each loads and saves the value: the save-method line AND the designer binding line>
+- Scripts and EF: <new upgrade script; EF regeneration; seed rows>
+- Company databases: <every company | master only | none>: <why>
 
-**Screens**
-- <form › handler  path:line>  → <caller chain>   (PhoenixWin/Views, Phoenix.SAGEService)
+**Not checked:** <searches not run, dynamic SQL, reflection, other repos, live data>
+**Confidence:** <high | medium | low>: <why>
 
-**API endpoints**
-- <VERB route>  <controller › action  path:line>  → <caller chain>
+**Questions** (at most 2, only if the answer would change)
+1. <question>? Default: <the default the design above already uses>
 
-**SQL functions / procs / views**
-- <defines|alters|references> <type> <object> › <path:line>  (<touched | called from file › method>)
-- types: <object>: <@param type; RETURNS type; table.column type>; conversion: <from → to: effect> | none
-
-**Tables**
-- <table>: <read | written | schema change>; triggers: <trigger › path:line, or none>
-
-**Scripts needed**
-- <new upgrade script: what it creates or alters | EF mapping regeneration | seed rows | none: why>
-
-**Other pricing copies**   (pricing-copies.ps1 @ <commit>, or "not near pricing: <why>")
-- affected | not affected | unsure   <file › symbol  path:line>: <reason>
-
-**All company databases?**
-- <yes | master only | no>: <why>
-
-**History**
-- <sha> <date> <subject>: <what it explains>
-- Partial past fix: <sha changed copy A but not B, C> | none found (<commits checked>)
-
-**Confidence:** <high | medium | low>: <reason>
-
-**What was not checked**
-- <search not run, or refused, and why>
-
-**STOP** (if confidence is low, another pricing copy is affected, or every company DB is affected)
-1. <question>? Default: <proposed answer>
-2. …   (at most 2; an early stop has only the recommendation and these questions)
-or: No stop: <reason>
+<one offered next step>
 ```
+
+The worked cases below list the rows a complete Impact section must contain (they were written for the earlier
+report layout; their content still applies).
 
 ## Worked case (test): a change to `CreateOrderFromAPI` in `OrdersBLL`
 
@@ -77,7 +54,7 @@ The report must list BOTH callers, not only the API one. Expected rows, checked 
 
 A report that names only `PhoenixERPController` fails this case. If the change touches the line price
 (`CreateOrderFromAPI` calls `OrdersBLL.cs › CalculateOrderDetailsColumnsAsync` at :971), that copy is one of
-several (`pricing.md`), so the report STOPs.
+several: list it with the other copies from `pricing.md`.
 
 ## Worked case (test): the SAGE invoice export
 

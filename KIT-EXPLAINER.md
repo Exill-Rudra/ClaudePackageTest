@@ -381,18 +381,17 @@ It works the same in **Claude Desktop's Code tab, the terminal and VS Code**, be
   - `.claude/docs/install.md` is the install guide and the list of known limits;
   - `.claude/skills/impact-analysis/` holds the skill and its report template;
   - `.claude/agents/sql-tracer.md` is the agent;
-  - `.claude/scripts/` holds pricing-copies, sql-refs and a shared text decoder (co-change, team-digest and check-stale are planned);
+  - `.claude/scripts/` holds phx-find (v0.2: one search over every layer), pricing-copies, sql-refs and a shared text decoder (co-change, team-digest and check-stale are planned);
   - `.claude/hooks/` holds the guards, the kit-file check, the end-of-task check and their tests;
   - `.claude/settings.json` holds the permissions and the hook wiring.
 - **Guard layers:**
   1. `settings.json` (deny / ask / allow, bypass disabled);
   2. PreToolUse hooks `guard-paths.ps1` and `guard-commands.ps1`, fail-closed (`onFailure: block`);
-  3. `kit-outcome.ps1`, which hashes `.claude/` and `eval/` before and after each shell command;
-  4. the Stop hook end-of-task check.
-- **Narrow allow rules:** the two read-only scripts run without a prompt, with exact command forms only. Hook tests prove that chained commands and redirects stay blocked.
+  3. the Stop hook end-of-task check (v0.2, 14 Dec: the per-command `kit-outcome.ps1` check was retired for speed and false alarms; kit changes are reported when Claude finishes).
+- **Narrow allow rules:** the three read-only kit scripts run without a prompt, with exact command forms only (Bash and PowerShell; the command guard also approves them by absolute path). Hook tests prove that chained commands and redirects stay blocked.
 - **Known limits (in `install.md`):**
-  - text guards can miss a new wording, so for kit files we also check the result;
-  - in auto mode, an interpreter writing into `.claude/` is detected, not prevented;
+  - text guards can miss a new wording; for kit files the end-of-task check reports the result;
+  - in auto mode, an interpreter writing into `.claude/` is reported when Claude finishes, not prevented;
   - pushes via `gh` or the API aren't seen, so branch protection is the real control.
 - **What we need from Ketan:**
   - branch protection and CODEOWNERS on `.claude/` and `eval/`;
