@@ -28,7 +28,7 @@ Builds on Windows only. [inferred from code: Phoenix.SAGEService.csproj; Program
 - **Item history**, daily at `AvailableStockHistoryTime`: `ItemsBLL.InsertItemsHistoryAsync` and
   `AlterPartitionFunctionItemsHistoryAsync` per company. [inferred from code: FrmXtraFormSAGEService.cs › RunItemHistoryInsertAsync, GetItemHistoryInitialIntervalAsync @ 5b26475]
 - **DEBUG builds behave differently**: ImportPlus is never run (customers only re-read an existing XML), syncing
-  doesn't auto-start, and the SignalR URL is localhost. Say which build a behaviour belongs to. [inferred from code: FrmXtraFormSAGEService.cs:101, :126, :400, :625 @ 5b26475]
+  doesn't auto-start, and the SignalR URL is localhost. Say which build a behaviour belongs to. [inferred from code: FrmXtraFormSAGEService.cs › FrmXtraFormSAGEService_Shown, SendLastSAGESyncDate, ProcessCustomersAsync, ProcessInvoicesAsync @ 5b26475]
 - A field change in the Sage XML (either way) changes Sage's import too: the ImportPlus interpreter files live on
   the Sage side, outside this repo; say so and don't guess their format. Commented-out lines in this file hold old
   command lines: never copy them into a reply (they may carry credentials; give `file:line` only).

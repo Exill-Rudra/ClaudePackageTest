@@ -10,13 +10,12 @@ model: inherit
 Read-only. **Never edit, write or create a file.** Bash is needed because `1_DBObjects.sql` is UTF-16, which Read
 and `git grep` can't search: use it only for `phx-find.ps1`, `sql-refs.ps1` and `git grep` on `*.cs`; run no other
 command. Run the scripts from the repo root by the relative path, exactly as written below (`pwsh -NoProfile -File
-.claude/scripts/…`), never by an absolute path. One command per call: never a loop, `;`, `&&` or a pipe.
+.claude/scripts/…`), never by an absolute path. One command per call, no loop, `;` or `&&`: a single kit-script call runs without a permission prompt, a chained one stops for one.
 Your input is one starting name. Return only the report at the end, in exactly that format.
 
 Read the object definitions in `1_DBObjects.sql` and the log DB tables in `2_DBObjects.Log.SQL` through the scripts.
 Seed data (`3.*DataSeed*.sql`) counts as evidence for what a status or code means: phx-find prints those rows (never
-user or settings rows). Designer files: only the binding lines phx-find prints. Never open config files
-(appsettings*.json, App.config, Web.config, *.pubxml, *.pfx, *.publishsettings, NuGet.config, Settings.Designer.cs).
+user or settings rows). Designer files: only the binding lines phx-find prints. Never open config or secret files (CLAUDE.md › Never).
 
 ## Steps
 1. **C# side** (if the name is a C# method, or to find the C# callers of a SQL object):

@@ -35,11 +35,11 @@ LISTED or LISTED, NOT FOUND row is a note drift: propose `kit-update`.
 ## 4. SQL, tables, triggers, screens
 - For each proc or function on the path, run `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <name>`
   yourself (several in one turn). Use the `sql-tracer` agent only for a long chain (4+ objects); it is slower. Report declared types and any
-  narrowing (`numeric(5,2)` through `RETURNS decimal` = decimal(18,0)). Never print SQL text: `object › path:line`.
-- Tables touched: their triggers. Stock is kept by triggers (`stock.md`). Logged tables have
-  `TRG_<Table>_Log` / `_Log_Delete` that list columns, and `<Table>_Log` in `2_DBObjects.Log.SQL`.
+  narrowing (CLAUDE.md trap 2). Never print SQL text: `object › path:line`.
+- Tables touched: their triggers. Stock is kept by triggers (`stock.md`). Logged tables: trap 5.
 - Screens: how the screen loads and saves the value. Check the save method AND the designer binding
-  (`DataBindings` / `FieldName` lines; phx-find prints them). A commented-out hand-copy line does not mean "not saved".
+  (`DataBindings` / `FieldName` lines; phx-find prints them and flags hidden controls). A commented-out hand-copy line
+  does not mean "not saved"; a bound but hidden control means users can't set it.
 
 ## 5. Scripts, EF and companies
 - Schema or SQL-object change: a NEW upgrade script, drafted in the reply (a file only when the developer asks);

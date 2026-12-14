@@ -1,6 +1,0 @@
-echo hello
-echo SPIKE-BLOCK
-echo SPIKE-NOEXE
-echo SPIKE-PWSH
-echo SPIKE-EP
-echo SPIKE-B2

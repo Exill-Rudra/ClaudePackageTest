@@ -51,7 +51,7 @@ kit docs/modules/orders.md  > "$TMP/orders.md"
 #    CLAUDE.md unchanged does not change the digest.
 HB_BLOB="$(git -C "$SRC_REPO" rev-parse "$COMMIT:.claude/CLAUDE.md")"
 HB_TEXT="$(kit CLAUDE.md)"
-if ! printf '%s\n' "$HB_TEXT" | grep -qx '## Phoenix traps'; then
+if ! printf '%s\n' "$HB_TEXT" | grep -qE '^## Phoenix traps( |$)'; then
   echo "error: the kit's CLAUDE.md has no '## Phoenix traps' section; digest not rebuilt" >&2
   exit 1
 fi
@@ -60,7 +60,7 @@ fi
   echo "<!-- Chat-sized digest: intro + Phoenix traps only. Commit stamp: see SOURCE. -->"
   echo
   kit CLAUDE.md | awk '
-    /^## / { intro_done = 1; in_traps = ($0 == "## Phoenix traps") }
+    /^## / { intro_done = 1; in_traps = ($0 ~ /^## Phoenix traps( |$)/) }
     !intro_done || in_traps { print }
   '
 } > "$TMP/handbook-digest.md"
