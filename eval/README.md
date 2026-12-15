@@ -1,5 +1,7 @@
 # Evaluation A: how to re-run it
 
+**Kit version for this week's evaluations (set 15 Dec):** A, B and C all run on tag `eval-a-freeze` (v0.3-clean, commit 5c3cdc3), so the three results are comparable. Check out that tag before a run: `git checkout eval-a-freeze`. Later commits on `main` (v0.4-dev, v0.4-lessons) are not evaluated this week.
+
 Evaluation A compares **plain Claude Code** with **Claude Code + the kit** on the same knowledge questions (`knowledge/questions.yaml`: 15 knowledge + 2 intent items), 2 runs each. The runner is `run-eval.ps1` (PowerShell 7, runs in WSL).
 
 ## What the grader sees, and what they don't
