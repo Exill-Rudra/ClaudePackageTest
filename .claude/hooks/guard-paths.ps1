@@ -14,8 +14,8 @@
 #   kit-files              189   an edit inside .claude/ or eval/
 #   git-dir                193   an edit inside .git/ (config and hooks make git run programs)
 #   released-script        197   an edit to an existing script in PhoenixRepository/Assets/DB/
-#   ef-generated           201   an edit to a generated EF Core file: ASKS (v0.5); blocked when nobody can be asked
-#   protected-branch       212  any edit while on a protected branch or a detached HEAD
+#   ef-generated           201   CompiledModel/: blocked; another generated EF Core file ASKS (v0.5, pending Ketan), blocked when nobody can be asked
+#   protected-branch       215  any edit while on a protected branch or a detached HEAD
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -199,6 +199,9 @@ try {
             Stop-Call 'released-script' 'released scripts are never edited. Write the change as a NEW script file instead (upgrade-script skill).'
         }
         # RULE ef-generated
+        if ($rel -match '(?i)^Phoenix\.EFCore[^/]*/CompiledModel/') {   # never hand-edited: a wrong line can build and still fail at runtime
+            Stop-Call 'ef-generated' 'the compiled model is never hand-edited: it is large, generated and loaded when the app runs, so a wrong line can build and still fail. Edit the entity and context only, and tell the developer to regenerate the compiled model before running.'
+        }
         if ($rel -match '(?i)^Phoenix\.EFCore[^/]*/' -and [IO.File]::Exists($full)) {
             $top = [Collections.Generic.List[string]]::new()
             $rd = [IO.StreamReader]::new($full, $true)

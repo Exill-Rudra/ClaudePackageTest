@@ -48,6 +48,8 @@ $OldCases = @(
   @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'ef-generated','bypassPermissions'),     # nobody can be asked
   @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'ef-generated','default','sdk-cli'),
   @('main',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'protected-branch'),                         # branch check still first
+  @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/CompiledModel/OrderEntityType.cs'},'ef-generated'),     # never hand-edited, even new
+  @('feature/x',$P,'Write',@{file_path='Phoenix.EFCore.Master/CompiledModel/NewEntityType.cs'},'ef-generated'),
   @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Hand.cs'},''),
   # ---- protected branch (file writes)
   @('Staging/guard-test',$P,'Edit',@{file_path='PhoenixWin/A.cs'},'protected-branch'),

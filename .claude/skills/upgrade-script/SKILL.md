@@ -38,8 +38,8 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
   name, confirm with Ketan]. **Planning only:** draft it in the reply. Never run it.
 
 ## 3. After the script (point to the recipe, don't repeat it)
-- EF model: entity, procedure result and `CompiledModel/` (efcore rule; recipe step 3): added as the generator would when
-  implementing, confirmed by the developer regenerating.
+- EF model (efcore rule; recipe step 3): entity and context added as the generator would when implementing; the developer
+  regenerates, including `CompiledModel/` (never hand-edited), before running.
 - C# load and save places: recipe steps 4–7 (DTO and mapping, the edit screen's save line, the list grid, the
   API). Name the actual files for this table.
 - One offer, e.g. "Shall I run impact-analysis on the procs that read it?"

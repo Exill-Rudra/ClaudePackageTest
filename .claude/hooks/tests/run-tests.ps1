@@ -617,8 +617,8 @@ exit $LASTEXITCODE
     $counts['session-start'] = "$pass pass, $fail fail"
     $timing += "`nsession-start median of 10 ($Interp, through kit-run.ps1, whole process): $ssMs ms"
 
-    # ---- 2d. settings.json and EF Core (v0.5): no deny rule; CompiledModel/ is an ASK rule (every file there is generated).
-    # The other generated files share folders with hand-written partials; guard-paths.ps1 (by header) asks for them.
+    # ---- 2d. settings.json Edit deny rules for EF Core: CompiledModel/ only (never hand-edited). The other generated files
+    # share folders with hand-written partials, so no deny rule may cover them; guard-paths.ps1 (by header) asks for them (v0.5).
     $pass = 0; $fail = 0
     $deny = @((Get-Content (Join-Path (Split-Path $Hooks -Parent) 'settings.json') -Raw | ConvertFrom-Json).permissions.deny)
     $efDeny = @($deny | Where-Object { $_ -match '^Edit\(/?(\*\*/)?Phoenix\.EFCore' })
@@ -635,9 +635,9 @@ exit $LASTEXITCODE
         return $false
     }
     $efChecks = @(
-        @{ Name = 'settings: no EF deny rule';                                Ok = ($efDeny.Count -eq 0) }
-        @{ Name = 'settings: CompiledModel is an ask rule';                   Ok = (@((Get-Content (Join-Path (Split-Path $Hooks -Parent) 'settings.json') -Raw | ConvertFrom-Json).permissions.ask) -ccontains 'Edit(/Phoenix.EFCore*/CompiledModel/**)') }
-        @{ Name = 'settings: CompiledModel file not denied';                  Ok = -not (Test-EditDeny 'Phoenix.EFCore/CompiledModel/OrderEntityType.cs') }
+        @{ Name = 'settings: one EF deny rule, CompiledModel only'; Ok = ($efDeny.Count -eq 1 -and $efDeny[0] -ceq 'Edit(/Phoenix.EFCore*/CompiledModel/**)') }
+        @{ Name = 'settings: denies Phoenix.EFCore/CompiledModel file';        Ok = (Test-EditDeny 'Phoenix.EFCore/CompiledModel/OrderEntityType.cs') }
+        @{ Name = 'settings: denies Phoenix.EFCore.Master/CompiledModel file'; Ok = (Test-EditDeny 'Phoenix.EFCore.Master/CompiledModel/CompanyEntityType.cs') }
         @{ Name = 'settings: matcher sanity, appsettings denied';             Ok = (Test-EditDeny 'Phoneix.API/appsettings.Development.json') }
     ) + @(foreach ($h in 'Phoenix.EFCore/Order.Custom.cs', 'Phoenix.EFCore/BackOrder.Custom.cs', 'Phoenix.EFCore/InvoiceFinish.Custom.cs',
                          'Phoenix.EFCore/Innovation2Entities.Concurrency.cs', 'Phoenix.EFCore/Innovation2EntitiesFactory.cs',
