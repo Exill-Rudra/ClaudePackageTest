@@ -4,7 +4,7 @@
     "phoenix@synced": false
   },
   "permissions": {
-    "defaultMode": "default",
+    "defaultMode": "plan",
     "disableBypassPermissionsMode": "disable",
     "deny": [
       "Read(**/appsettings*.json)",

@@ -25,6 +25,12 @@ Windows needs nothing else (the checks run on the built-in PowerShell). Details:
 | "pricing.md says the rate is decimal(18,2) but the code says otherwise" | `kit-update` |
 "Where is VAT worked out on an order line?" is answered from the notes and code map, no skill needed.
 
+## How a change works
+1. Ask for the change in plain words. Claude starts in **plan mode**: it reads the code and shows a plan: what it will change, every other place the change reaches (pricing copies, SQL, screens, API, companies), risks, and a better approach or a problem if it sees one.
+2. Approve the plan (or say what to change). Only then does it edit.
+3. When done it reports what changed, what it checked (build, every pricing copy) and what it couldn't, whether anything else is affected, and anything you should know.
+Shift+Tab switches mode if you want to skip the plan for a small known fix.
+
 ## What Claude won't do here
 - Read config or secret files (`appsettings*.json`, `App.config` …), or repeat a password it sees in code.
 - Connect to any database: it drafts the SQL or upgrade script for you to run.
