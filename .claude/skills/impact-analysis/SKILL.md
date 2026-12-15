@@ -47,8 +47,8 @@ stated reason; then `-Show` again so the developer sees every copy changed alike
   does not mean "not saved"; a bound but hidden control means users can't set it.
 
 ## 5. Scripts, EF and companies
-- Schema or SQL-object change: a NEW upgrade script, drafted in the reply (a file only when the developer asks);
-  never an edit to an existing script in `PhoenixRepository/Assets/DB/` (`upgrade-script` skill drafts it).
+- Schema or SQL-object change: a NEW upgrade script (`upgrade-script` skill: in the plan, then a new file once approved);
+  never an edit to an existing script in `PhoenixRepository/Assets/DB/`.
 - A proc whose result shape changes, or a new column: EF regeneration (`rules/efcore.md`). New seed rows: name them.
 - `Phoenix.EFCore.Master` (Company, AppSetting, TenantChangeTrackingVersion) is the master database; everything else is
   one database per company. Say **every company**, **master only** or **none (C# only)**, and why.

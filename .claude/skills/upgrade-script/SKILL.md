@@ -25,7 +25,7 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
   code below the commented-out block with `sql-refs.ps1 -Definition`). Say so, or say why logging is left out. A column in an index (key or INCLUDE) or a constraint
   can't change type or shrink until that index or constraint is dropped; the script drops and recreates it.
 
-## 2. The script (in the reply, not a file)
+## 2. The script (in the plan: in the reply; once approved: a new file)
 - Header comment: purpose, "Run on: EVERY company database" (or master), "Re-runnable: yes", the date.
 - Re-runnable: guard each step, e.g. `IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id =
   OBJECT_ID(N'dbo.<Table>') AND name = N'<Column>')`; `CREATE OR ALTER` for procs, functions and views;
@@ -33,9 +33,9 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
 - Match `1_DBObjects.sql`'s style: `[dbo].[Name]`, `GO` between batches, one `PRINT N'…';` per step.
 - Format, file name and folder: [assumption: confirm with Ketan]. There is no numbered upgrade folder and no
   released sample yet (access tracker row 27). Never add the change to `1_DBObjects.sql`.
-- **Implementing** (the developer asked for the change to be built): write the script as a new UTF-8 file, at the path
-  they give or `PhoenixRepository/Assets/DB/Upgrade_<yyyyMMdd>_<Change>.sql` [assumption: the team's release folder and
-  name, confirm with Ketan]. **Planning only:** draft it in the reply. Never run it.
+- **Where it goes:** while planning, show it in the reply. Once the developer approves, write it as a new UTF-8 file, at
+  the path they give or `PhoenixRepository/Assets/DB/Upgrade_<yyyyMMdd>_<Change>.sql` [assumption: the team's release
+  folder and name, confirm with Ketan]. Never run it.
 
 ## 3. After the script (point to the recipe, don't repeat it)
 - EF model (efcore rule; recipe step 3): entity and context added as the generator would when implementing; the developer
