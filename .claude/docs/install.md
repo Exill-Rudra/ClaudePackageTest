@@ -171,7 +171,7 @@ pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1 -Interp ps51   # WSL onl
 
 It prints pass/fail counts, and lists any failing case (`-ShowAll` lists every case). Add a case to `.claude/hooks/tests/cases.ps1` for each rule you change: one that must be blocked and one near miss that must run.
 
-## Release gate: kit-check (v0.2)
+## Release gate: kit-check
 
 Nothing is committed to `kit-v0.1` (the kit's source of truth), exported to `claude-kit` or released unless this passes. Run it from the repo root in a clean PowerShell 7:
 ```
@@ -283,10 +283,10 @@ The other skills (each starts on a plain request, or type `/<name>`):
 
 **`sql-tracer`** (`.claude/agents/sql-tracer.md`, the session's model) follows one name (a SQL proc, function, view, table or column, or a C# method that calls SQL) from the C# caller through EF Core into the functions, procs and views in `1_DBObjects.sql`, and returns, in a fixed format: the chain (`object › path:line` per hop), the declared types of the parameters and columns on it, any rounding or type conversion it noticed (for example a `numeric(5,2)` rate returned as `decimal(18,0)`), whether every company database is affected, and what it did not check. `impact-analysis` calls it for its SQL step; you can also ask for it by name ("use sql-tracer on GetSchoolRate"). It is read-only: its tools are Read and Bash. It needs Bash because Read and `git grep` can't search the UTF-16 file, and uses it only for `phx-find.ps1`, `sql-refs.ps1` and `git grep` on `*.cs`; none of them asks (proven headless on 2.1.341, 14 Dec: relative path, absolute path and the agent's own calls, `permission_denials: []`). It reads object definitions through the scripts, and the seed rows that say what a status or code means (v0.2); never user or settings rows.
 
-## Later (not in v0.2)
+## Later
 
 - A `/ticket` chain skill (spec → impact → change → tests → PR summary): first the single skills must be dependable on the bench.
 - A caller-tracer agent and a fresh-context reviewer agent: after the bench is green; phx-find already lists callers by layer.
-- Module notes for Sage (a path rule exists: `rules/sage-service.md`), roles and permissions, reports, and products: one per commit, each through notes-check.
+- Module notes for Sage (a path rule exists: `rules/sage-service.md`), reports and products (permissions: done in v0.4): one per commit, each through notes-check.
 - Connecting the ticket tracker: needs Innovation's tool and Ketan's approval.
 - Real CI for the kit: needs a repository the kit can run in; `kit-check.ps1` is the local stand-in.
