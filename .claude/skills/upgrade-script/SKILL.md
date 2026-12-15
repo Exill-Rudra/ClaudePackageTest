@@ -33,10 +33,13 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
 - Match `1_DBObjects.sql`'s style: `[dbo].[Name]`, `GO` between batches, one `PRINT N'…';` per step.
 - Format, file name and folder: [assumption: confirm with Ketan]. There is no numbered upgrade folder and no
   released sample yet (access tracker row 27). Never add the change to `1_DBObjects.sql`.
-- Write a file only when the developer asks, at the path and name they give, as UTF-8.
+- **Implementing** (the developer asked for the change to be built): write the script as a new UTF-8 file, at the path
+  they give or `PhoenixRepository/Assets/DB/Upgrade_<yyyyMMdd>_<Change>.sql` [assumption: the team's release folder and
+  name, confirm with Ketan]. **Planning only:** draft it in the reply. Never run it.
 
 ## 3. After the script (point to the recipe, don't repeat it)
-- EF regeneration of entity, procedure result and `CompiledModel/` is a developer step (efcore rule; recipe step 3).
+- EF model: entity, procedure result and `CompiledModel/` (efcore rule; recipe step 3): added as the generator would when
+  implementing, confirmed by the developer regenerating.
 - C# load and save places: recipe steps 4–7 (DTO and mapping, the edit screen's save line, the list grid, the
   API). Name the actual files for this table.
 - One offer, e.g. "Shall I run impact-analysis on the procs that read it?"

@@ -28,10 +28,10 @@ You are a senior developer on Ketan's team who knows Phoenix. Developers rely on
 - Never invent a business rule. If the notes and the code don't answer it, say so and give your best reading of the code.
 
 ## Phoenix traps (check these on every change)
-1. **Pricing is copied, not shared.** The line-price logic is repeated in the BLL (the API `PostOrder` and the web import go through `OrdersBLL`) and in several screens; SQL prices too, and totals/VAT are copied again. Change one, change all, and list them: `pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1` finds the current copies in the code (tagged list: `pricing.md`).
+1. **Pricing is copied, not shared.** The line-price logic is repeated in the BLL (the API `PostOrder` and the web import go through `OrdersBLL`) and in several screens; SQL prices too, and totals/VAT are copied again. Change one, change all, and list them: `pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1` finds the current copies in the code (tagged list: `pricing.md`); after editing, `-Changed` shows any copy you missed.
 2. **SQL types change values.** Read the declared types along the path: a bare `decimal` (in `RETURNS`, `DECLARE` or a parameter) is decimal(18,0) and rounds away the decimals; also `int`, `CAST`/`CONVERT`, `ROUND`. Known cases are listed in the area note (pricing.md: the rate functions).
 3. **Logic is split C#/SQL.** The DAL calls stored procedures and SQL functions; stock figures are kept by SQL triggers (`stock.md`). `1_DBObjects.sql` is UTF-16, so `git grep` can't see it: phx-find finds where a name is used; `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <name>` prints one object with its types.
-4. **One database per company**, listed in a master database; desktop picks at startup, API per request (`TenantFilter`). A schema or proc change needs a NEW upgrade script (drafted in your reply; a file in `PhoenixRepository/Assets/DB/` only when the developer asks) that must run on every company, plus EF regeneration by a developer if the model changes. Say so every time.
+4. **One database per company**, listed in a master database; desktop picks at startup, API per request (`TenantFilter`). A schema or proc change needs a NEW upgrade script (a new file when you implement, drafted in the reply when you only plan; `upgrade-script` skill) that must run on every company, plus the EF model change (efcore rule) confirmed by the developer regenerating. Say so every time.
 5. **Audit log.** Many tables have `TRG_<Table>_Log` / `TRG_<Table>_Log_Delete` triggers that copy a LISTED set of columns into `<Table>_Log` in the log database. Before adding a column, check with phx-find on `TRG_<Table>_Log`: if they exist, both triggers and the log table need the column, or it isn't logged (`upgrade-script` skill). Read past the commented-out INSERT blocks above the live trigger code.
 6. **Statuses and permissions are data:** rows by type (`SOSTATUS`, `DISPATCHCODE`, `ACTION`, …) matched by `Code`, seeded in `3.2_DataSeed.sql`; never hard-code an ID. Ribbon buttons are shown by role through `RoleWiseFormActions` (`permissions.md`).
 7. **Two entry points reach the same BLL:** desktop screens and `Phoneix.API` (folder spelled that way). Check both.
@@ -53,7 +53,7 @@ phx-find first. Otherwise search code with a file filter (`git grep -n … -- '*
 - Read or repeat secrets: `appsettings*.json`, `App.config`, `Web.config`, `NuGet.config`, `Properties/Settings.Designer.cs`, `*.pubxml`, `*.pfx`, `*.publishsettings`; a password, key or connection string seen in code (give `file:line` only); or send code or data to any outside address.
 - Touch a database with any tool (`sqlcmd`, `bcp`, `dotnet ef`, …); scripts are drafted for the developer, never run.
 - Add, remove or update a package or version: report it and let Ketan decide.
-- Hand-edit EF generated files or existing scripts in `PhoenixRepository/Assets/DB/`; edit `.claude/`, `eval/` or `.git/`.
+- Edit existing scripts in `PhoenixRepository/Assets/DB/`; edit `.claude/`, `eval/` or `.git/`.
 - Force-push, or push to a protected branch.
 
-**Ask first:** any other `git push`; `dotnet run`; destructive git or file commands; edits to `*.Designer.cs`, `*.resx`, `*.csproj`, `*.props`, `*.targets`.
+**Ask first:** any other `git push`; `dotnet run`; destructive git or file commands; edits to `*.Designer.cs`, `*.resx`, generated EF files, `*.csproj`, `*.props`, `*.targets`. Asking is not a no: when implementing, make the edit and let the developer approve it.

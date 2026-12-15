@@ -234,6 +234,17 @@ public class Sec {
     $w = Invoke-Script @('-Show', 'a;b')
     Add-Row '-Show: a term that is not one identifier exits 2' ($w.Code -eq 2 -and -not $w.Out) "exit$($w.Code)"
 
+    # ---- -Changed (v0.5): which copies the uncommitted change touches.
+    $c0 = Invoke-Script @('-Changed')
+    Add-Row '-Changed, clean tree: none changed, exit 0' ($c0.Code -eq 0 -and $c0.Out[0] -match '^pricing-copies -Changed @ .*: 0 of \d+ C# copies' -and $c0.Text -match 'No copy is changed yet') "exit$($c0.Code) $($c0.Out[0])"
+    $f = Join-Path $Proj 'Bll/OrdersBLL.cs'
+    $orig = [IO.File]::ReadAllText($f)
+    [IO.File]::WriteAllText($f, $orig.Replace('r.TotalPrice = r.SellingPrice * 2;', 'r.TotalPrice = r.SellingPrice * 3;'))
+    $c1 = Invoke-Script @('-Changed')
+    Add-Row '-Changed, one copy edited: listed CHANGED, others NOT CHANGED, exit 1' ($c1.Code -eq 1 -and (Test-Line $c1 'CHANGED (1)' 'OrdersBLL\.cs › CalculateOrderDetailsColumnsAsync') -and (Test-Line $c1 'NOT CHANGED' 'Sec\.cs › CalculateSecColumns') -and -not (Test-Line $c1 'NOT CHANGED' 'OrdersBLL\.cs › CalculateOrderDetailsColumnsAsync')) ($c1.Text)
+    Add-Row '-Changed never prints source text' ($c1.Text -notmatch 'SellingPrice \* 3') ($c1.Text)
+    [IO.File]::WriteAllText($f, $orig)
+
     # ---- Could not run: exit 2 with a short message, no output.
     $s = Invoke-Script @() (Join-Path $Proj 'Win')
     Add-Row 'not the repo root: exit 2' ($s.Code -eq 2 -and $s.Err -match '^pricing-copies: could not run' -and -not $s.Out) "exit$($s.Code)"

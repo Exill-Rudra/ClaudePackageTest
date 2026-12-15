@@ -83,8 +83,8 @@ $NetMsg = 'Claude sends nothing to another computer (curl, wget, Invoke-WebReque
 $DbMsg = 'Claude never connects to a database. Write the SQL in your reply for the developer to review and run.'
 # K4f/K4h: a search PATTERN aimed at a secret VALUE is blocked (the matches would print it). A bare field name such as
 # Password (users, company email and Sage settings are normal code) ASKS the developer instead. Only the pattern is checked.
-$SecretValue = '(?i)pass(?:word|wd)?(?:\\\w|[^\w=:]){0,10}[=:]|pwd(?:\\\w|[^\w=:]){0,10}[=:]|connection\s*string|connstr|api[_-]?key|private[_ -]?key|access[_-]?(?:key|token)|auth[_-]?token|client[_-]?secret|secret(?:\\\w|[^\w=:]){0,10}[=:]|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*=|(?<![a-z])server\s*=|data\s+source\s*='
-$SecretWord = '(?i)passw|(?<![a-z])pwd(?![a-z])|secret|credential'
+$SecretValue = '(?i)pass(?:word|wd)?(?:\\\w|[^\w=:]){0,10}[=:]|pwd(?:\\\w|[^\w=:]){0,10}[=:]|connection\s*string|connstr|api[_-]?key(?:\\\w|[^\w=:]){0,10}[=:]|private[_ -]?key|access[_-]?(?:key|token)|auth[_-]?token|client[_-]?secret|secret(?:\\\w|[^\w=:]){0,10}[=:]|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*=|(?<![a-z])server\s*=|data\s+source\s*='
+$SecretWord = '(?i)passw|(?<![a-z])pwd(?![a-z])|secret|credential|api[_-]?key'
 $SecretSearchMsg = 'Claude does not search for password, key, token or connection-string VALUES: the matches would print them. Search for the class, method or setting name instead. If you find a secret in the code, tell the developer the file and line only, never the value.'
 $SecretAskMsg = 'this search looks for password or secret fields, and a match can show a secret value. Allow it if you need those lines; Claude must never repeat a value it sees.'
 # K4h: a redirect or tee into a temporary folder (or /dev/null) is not a write to the repo: reading on a protected
@@ -860,7 +860,7 @@ function Test-KitScript([string]$Cmd, [string]$Proj) {
     $a = $m.Groups['a'].Value.Trim()
     switch ($name) {
         'sql-refs' { return $a -cmatch '^-(Name|Definition)\s+[A-Za-z_][A-Za-z0-9_]{0,127}$' }
-        'pricing-copies' { return $a -ceq '' -or $a -ceq '-Check' -or $a -cmatch '^-Show\s+[A-Za-z_][A-Za-z0-9_]{0,63}$' }   # v0.4: -Show
+        'pricing-copies' { return $a -ceq '' -or $a -ceq '-Check' -or $a -ceq '-Changed' -or $a -cmatch '^-Show\s+[A-Za-z_][A-Za-z0-9_]{0,63}$' }   # v0.4: -Show; v0.5: -Changed
         default { return $a -match '^(?:"[A-Za-z0-9_ .:-]+"|''[A-Za-z0-9_ .:-]+''|[A-Za-z0-9_.:-]+)(?:\s+-(?:Max\s+\d{1,3}|In\s+(?:"[A-Za-z0-9_./ -]+"|[A-Za-z0-9_./-]+)))*$' }
     }
 }

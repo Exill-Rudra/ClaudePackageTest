@@ -34,7 +34,8 @@ LISTED or LISTED, NOT FOUND row is a note drift: propose `kit-update`.
 **Making the change in every copy:** `pricing-copies.ps1 -Show <Term>` (e.g. `SchoolPrice`, `VAT`) prints each copy's
 lines that touch it, side by side, in one call. Mark each difference **intended** (pricing.md explains it, e.g. returns
 have no finishes) or **drift** (no reason found: say so, don't silently copy it). Propose the same edit per copy, wait
-for "go" (money logic), and after editing run `-Show` again so the developer sees every copy changed alike.
+for "go" (money logic). After editing, run `pricing-copies.ps1 -Changed`: every copy should be CHANGED or have a
+stated reason; then `-Show` again so the developer sees every copy changed alike.
 
 ## 4. SQL, tables, triggers, screens
 - For each proc or function on the path, run `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <name>`

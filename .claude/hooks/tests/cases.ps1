@@ -43,7 +43,11 @@ $OldCases = @(
   # case variant is filesystem-dependent: re-checked on the clone (/mnt/c, case-insensitive)
   @('feature/x',$P,'Write',@{file_path='PhoenixRepository/Assets/DB/5_NewChange.sql'},''),
   # ---- EF generated
-  @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'ef-generated'),
+  @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'ask'),                                  # v0.5: asks
+  @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'ask','acceptEdits'),
+  @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'ef-generated','bypassPermissions'),     # nobody can be asked
+  @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'ef-generated','default','sdk-cli'),
+  @('main',$P,'Edit',@{file_path='Phoenix.EFCore/Gen.cs'},'protected-branch'),                         # branch check still first
   @('feature/x',$P,'Edit',@{file_path='Phoenix.EFCore/Hand.cs'},''),
   # ---- protected branch (file writes)
   @('Staging/guard-test',$P,'Edit',@{file_path='PhoenixWin/A.cs'},'protected-branch'),
@@ -724,7 +728,11 @@ $Cases16d = @(
   ,@('feature/x',$P,'WebFetch',@{url='https://docs.devexpress.com/WindowsForms/3455/'},'')
   ,@('feature/x',$C,'Bash',@{command="git grep -n -i password -- '*.cs'"},'ask')                    # K4h: a bare field name asks
   ,@('feature/x',$C,'Bash',@{command="grep -rn --include='*.cs' -iE 'pwd=|connectionstring' ."},'secret-search')
-  ,@('feature/x',$C,'Bash',@{command="bash -c `"git grep -n ApiKey -- '*.cs'`""},'secret-search')
+  ,@('feature/x',$C,'Bash',@{command="bash -c `"git grep -n ApiKey -- '*.cs'`""},'ask')               # v0.5: a bare field name asks (was blocked)
+  ,@('feature/x',$C,'Bash',@{command="git grep -n -E 'APIKey|LastSyncDate' Phoenix.EFCore"},'ask')
+  ,@('feature/x',$C,'Bash',@{command="git grep -n -E 'APIKey|LastSyncDate' Phoenix.EFCore"},'secret-search','default','sdk-cli')
+  ,@('feature/x',$C,'Bash',@{command="git grep -n 'ApiKey\s*=' -- '*.cs'"},'secret-search')        # a value is still blocked
+  ,@('feature/x',$P,'Grep',@{pattern='api_key:';glob='*.cs'},'secret-search')
   ,@('feature/x',$C,'PowerShell',@{command="Select-String -Path *.cs -Pattern 'Password'"},'ask')
   ,@('feature/x',$C,'Bash',@{command="git log -S Password --oneline"},'ask')
   ,@('feature/x',$P,'Grep',@{pattern='Password\s*=';glob='*.cs'},'secret-search')

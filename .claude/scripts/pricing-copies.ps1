@@ -3,8 +3,9 @@
 # .claude/docs/modules/pricing.md, section "Every line-price copy".
 #   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 [-Check]        (run from the repo root)
 #   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show <Term>    (v0.4: each C# copy's lines containing Term)
+#   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Changed        (v0.5: which copies the uncommitted change touches)
 #
-# Read-only. Runs git only for "ls-files" and "rev-parse", writes nothing, and opens only:
+# Read-only. Runs git only for "ls-files", "rev-parse" and (with -Changed) "diff", writes nothing, and opens only:
 #   - .claude/docs/modules/pricing.md;
 #   - tracked *.cs files (git ls-files), never *.Designer.cs and nothing under .claude/ or eval/;
 #   - tracked PhoenixRepository/Assets/DB/*.sql, decoded by byte-order mark (1_DBObjects.sql is UTF-16);
@@ -13,6 +14,9 @@
 #   for each C# copy (listed or found), the lines of that method containing <Term> (case ignored: VAT finds vatStatus), with one
 #   line either side, numbered (comment lines never count as a hit); a line that may name a secret is replaced by "(text hidden)". One call instead of a
 #   file read per copy, so a change can be made the same way in every copy and checked side by side.
+# -Changed: runs git diff (working tree and index against HEAD, *.cs only, no text printed) and lists each C# copy as
+#   CHANGED or NOT CHANGED, so "change every copy" can be checked after editing. Exit 1 when some copies changed and
+#   others did not (a partial change: each NOT CHANGED copy needs the change or a reason); 0 otherwise.
 #
 # C# hits (a heuristic, not a parser):
 #   name   a method named Calculate*Columns*;
@@ -29,7 +33,7 @@
 # SQL: while pricing.md has no .sql tags, SQL hits are listed in their own group and do not count toward -Check
 # (C# drift only). Once it has .sql tags, SQL is compared and counted like C#.
 # Exit: 0; with -Check, 1 if FOUND, NOT LISTED or LISTED, NOT FOUND is not empty; 2 if the script could not run.
-param([switch]$Check, [string]$Show = '')
+param([switch]$Check, [string]$Show = '', [switch]$Changed)
 
 $ErrorActionPreference = 'Stop'
 $Note = '.claude/docs/modules/pricing.md'
@@ -205,6 +209,29 @@ try {
         $out += "$hit of $($copies.Count) copies name $Show. Differences between copies: intended ones are described in pricing.md; anything else is drift to report."
         $out | ForEach-Object { [Console]::Out.WriteLine($_) }
         exit 0
+    }
+    if ($Changed) {
+        $touched = @{}
+        $cur = $null
+        foreach ($l in @(& git -c core.quotepath=off diff -U0 --no-color --no-ext-diff --no-textconv HEAD -- '*.cs')) {
+            if ($l -match '^\+\+\+ b/(.+)$') { $cur = $Matches[1]; if (-not $touched.ContainsKey($cur)) { $touched[$cur] = [Collections.Generic.List[int[]]]::new() }; continue }
+            if ($l -match '^\+\+\+ ') { $cur = $null; continue }
+            if ($cur -and $l -match '^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@') { $s = [int]$Matches[1]; $n = if ($Matches[2]) { [int]$Matches[2] } else { 1 }; $touched[$cur].Add(@($s, [Math]::Max($s, $s + $n - 1))) }
+        }
+        if ($LASTEXITCODE -ne 0) { throw 'git diff failed' }
+        $copies = @(Sort-Rows (@($cs.Listed) + @($cs.Unlisted)))
+        $yes = @(); $no = @()
+        foreach ($c in $copies) {
+            $m = $methods | Where-Object { $_.Path -ceq $c.Path -and $_.Line -eq $c.Line } | Select-Object -First 1
+            $hit = $touched.ContainsKey($c.Path) -and @($touched[$c.Path] | Where-Object { $_[0] -le $m.End -and $_[1] -ge $c.Line }).Count -gt 0
+            if ($hit) { $yes += $c } else { $no += $c }
+        }
+        $out = @("pricing-copies -Changed @ ${commit}: $($yes.Count) of $($copies.Count) C# copies touched by the uncommitted change (git diff HEAD)")
+        $out += "CHANGED ($($yes.Count))"; $out += @($yes | ForEach-Object { Format-Row $_ })
+        $out += "NOT CHANGED ($($no.Count)): each needs the same change, or a reason it is different (pricing.md groups)"; $out += @($no | ForEach-Object { Format-Row $_ })
+        if ($yes.Count -eq 0) { $out += 'No copy is changed yet.' }
+        $out | ForEach-Object { [Console]::Out.WriteLine($_) }
+        exit $(if ($yes.Count -gt 0 -and $no.Count -gt 0) { 1 } else { 0 })
     }
     $sqlHits = @(Get-SqlHits)
     $sql = if ($sqlTags.Count) { Compare-Tags $sqlHits $sqlHits $sqlTags } else { $null }
