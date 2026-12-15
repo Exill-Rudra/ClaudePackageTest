@@ -68,7 +68,7 @@ Each shell command starts one PowerShell guard, each file tool one, and the end-
 
 **Changing a guard rule:** each guard script starts with a table mapping each `[kit]` rule to its `# RULE` line. Add one case that must be blocked and one near miss that must run to `.claude/hooks/tests/cases.ps1`, then run `pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1` (add `-Interp ps51` on WSL to run them on Windows PowerShell 5.1; `-ShowAll` lists every case).
 
-**Release gate:** nothing is committed to `kit-v0.1`, exported or released unless `pwsh -NoProfile -File .claude/scripts/kit-check.ps1` passes (from the repo root). It runs the hook suite, every `.claude/scripts/tests/*.tests.ps1`, `pricing-copies.ps1 -Check`, `notes-check.ps1 -Check` and the CLAUDE.md length check (at most 60 lines); about 12 minutes in WSL. Then bump `.claude/VERSION` and add a changelog line.
+**Release gate:** nothing is committed to `kit-v0.1`, exported or released unless `pwsh -NoProfile -File .claude/scripts/kit-check.ps1` passes (from the repo root). It runs the hook suite, every `.claude/scripts/tests/*.tests.ps1`, `pricing-copies.ps1 -Check`, `notes-check.ps1 -Check` and the CLAUDE.md size budget (at most 11,500 characters, about 3,000 tokens); about 12 minutes in WSL. Then bump `.claude/VERSION` and add a changelog line.
 
 **Scripts** (all read-only, never open config files, refuse anything but a plain name; usage and limits in each script's header; tests in `.claude/scripts/tests/`):
 
@@ -87,7 +87,7 @@ Each shell command starts one PowerShell guard, each file tool one, and the end-
 When a developer says an answer was wrong, `kit-update` checks the correction against the code (a wrong correction is answered with evidence, not recorded), answers again, names the cause (a **fact**, a **place** not looked at, or **reasoning**), checks where else the same slip could happen, and writes one file in `docs/team/lessons/`. phx-find lists lessons that mention a searched name. Weekly, the kit owner:
 1. moves each accepted lesson into `.claude/docs/lessons.md` (notes-check verifies its tag);
 2. adds its test question to the bench, so a version that brings the mistake back is caught;
-3. promotes a lesson that recurs to its permanent home and deletes it: a **fact** to the area note, a **place** to phx-find, **reasoning** to one CLAUDE.md line.
+3. promotes a lesson that recurs to its permanent home and deletes it: a **fact** to the area note, a **place** to phx-find, **reasoning** to one CLAUDE.md line (within its size budget).
 
 Lessons are advice for next time, never rules: they don't replace reading the code.
 

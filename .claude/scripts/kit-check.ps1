@@ -3,10 +3,10 @@
 #   env -i HOME="$HOME" PATH="$PATH" pwsh -NoProfile -File .claude/scripts/kit-check.ps1        (WSL / Linux)
 #   pwsh -NoProfile -File .claude/scripts/kit-check.ps1                                          (Windows)
 # Runs, in order: the hook suite, every scripts/tests/*.tests.ps1, pricing-copies -Check, notes-check -Check and the
-# CLAUDE.md line count (at most 60). One PASS/FAIL line each plus a total; exit 1 if any step fails.
+# CLAUDE.md size (at most 11,500 characters, about 3,000 tokens: it loads into every session). One PASS/FAIL line each plus a total; exit 1 if any step fails.
 # Nothing is mirrored or released unless this passes (install.md). Read-only on the repo: the test suites build their
 # own throwaway repos in the temp folder.
-param([int]$MaxHandbookLines = 60)
+param([int]$MaxHandbookChars = 11500)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $kit = Split-Path $PSScriptRoot -Parent
@@ -34,10 +34,10 @@ foreach ($s in $steps) {
     '{0,-4}  {1,-24} {2,6:n0} s  {3}' -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $s.Name, $sw.Elapsed.TotalSeconds, ("$last".Trim() -replace '\s+', ' ')
     if (-not $ok) { $out | Where-Object { $_ -match '^FAIL|MISSING|error' } | Select-Object -First 15 | ForEach-Object { "        $_" } }
 }
-$n = @([IO.File]::ReadAllLines((Join-Path $kit 'CLAUDE.md'))).Count
-$ok = $n -le $MaxHandbookLines
+$n = [IO.File]::ReadAllText((Join-Path $kit 'CLAUDE.md')).Length
+$ok = $n -le $MaxHandbookChars
 if (-not $ok) { $fail++ }
-'{0,-4}  {1,-24} {2,6} s  {3} lines (limit {4})' -f $(if ($ok) { 'PASS' } else { 'FAIL' }), 'CLAUDE.md length', '0', $n, $MaxHandbookLines
+'{0,-4}  {1,-24} {2,6} s  {3} characters (limit {4})' -f $(if ($ok) { 'PASS' } else { 'FAIL' }), 'CLAUDE.md size', '0', $n, $MaxHandbookChars
 "kit-check: $($steps.Count + 1 - $fail) of $($steps.Count + 1) steps pass"
 if ($fail) { exit 1 }
 exit 0
