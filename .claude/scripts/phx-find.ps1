@@ -4,6 +4,8 @@
 #   pwsh -NoProfile -File .claude/scripts/phx-find.ps1 "next day"        (a phrase: words may be joined by space, _ . : -)
 #
 # Searches, grouped by layer, case ignored, whole word:
+#   past lessons (v0.4): the headings of sections in .claude/docs/lessons.md and docs/team/lessons/*.md that mention
+#     the term, so an earlier mistake about this name is seen before answering (advice, not proof);
 #   C#: EF model (company and master DB), BLL/DAL, screens, API, Sage service, tests (git grep over tracked *.cs);
 #   screen designers (*.Designer.cs): only binding lines are printed (DataBindings, FieldName, DataMember, report
 #     expression bindings), each flagged when the bound control is hidden on the screen (its layout item
@@ -177,6 +179,21 @@ try {
             $why = if ($k -like 'screen designers*') { 'other designer lines (layout, names), counted only' } elseif ($k -like 'EF compiled*') { 'generated lines, counted only' } else { 'rows of Users, UserRoles or AppSettings, counted only' }
             $out.Add("  + $($l.Hidden) $why")
         }
+    }
+    $lessons = [Collections.Generic.List[string]]::new()
+    $lessonFiles = @('.claude/docs/lessons.md')
+    if ([IO.Directory]::Exists((Join-Path $PWD 'docs/team/lessons'))) { $lessonFiles += @([IO.Directory]::GetFiles((Join-Path $PWD 'docs/team/lessons'), '*.md') | Sort-Object | ForEach-Object { 'docs/team/lessons/' + [IO.Path]::GetFileName($_) }) }
+    foreach ($lf in $lessonFiles) {
+        if (-not [IO.File]::Exists((Join-Path $PWD $lf)) -or -not (Test-Openable $lf)) { continue }
+        $head = ''; $hit = $false
+        foreach ($t in @((Read-Text $lf) -split "`r?`n") + '## ') {
+            if ($t -match '^## ') { if ($head -and $hit) { $lessons.Add("  $lf › $head") }; $head = $t.Substring(3).Trim(); $hit = $head -and $rx.IsMatch($head); continue }
+            if ($head -and -not $hit -and $rx.IsMatch($t)) { $hit = $true }
+        }
+    }
+    if ($lessons.Count) {
+        $out.Add("## past lessons  ($($lessons.Count)): earlier mistakes about this name; read them, then check the code")
+        $lessons | Select-Object -First $Max | ForEach-Object { $out.Add($_) }
     }
     if ($total -eq 0 -and $In) { $out.Add("No hits under $In only. This is not a repo-wide result: run again without -In before saying it is missing.") }
     elseif ($total -eq 0) { $out.Add("No hits in any layer listed under 'searched'. You may say `"not found in the repo at $commit`" for this term; try the business words too (e.g. a phrase from the screen or a status description).") }

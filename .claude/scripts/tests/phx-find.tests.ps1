@@ -93,6 +93,14 @@ try {
     Add-Row '-In real folder, no hits: never "not found in the repo"' ($r.Text -notmatch 'not found in the repo' -and $r.Text -match 'not a repo-wide result') $r.Text
     $r = Invoke-Script @('FlatFake', '-In', 'phoenixrepository/bll')
     Add-Row '-In folder case ignored' ($r.Text -notmatch 'matches no tracked file' -and $r.Text -match 'BandBLL\.cs:3' -and $r.Text -notmatch 'Band\.cs:1') $r.Text
+    # Past lessons (v0.4): headings of lesson sections that mention the term, from the kit and from docs/team/lessons.
+    Write-Fixture '.claude/docs/lessons.md' "# Lessons`n## A band flag can be bound only in the designer`nNext time: check FlatFake bindings.`n## Unrelated lesson`nNothing here.`n"
+    Write-Fixture 'docs/team/lessons/2026-12-15-x.md' "## Count the copies twice`nWrong: said 12 FlatFake copies, listed 10.`n"
+    $r = Invoke-Script @('FlatFake')
+    Add-Row 'lessons: matching sections listed from both places' ($r.Text -match '## past lessons  \(2\)' -and $r.Text -match '\.claude/docs/lessons\.md › A band flag can be bound only in the designer' -and $r.Text -match 'docs/team/lessons/2026-12-15-x\.md › Count the copies twice' -and $r.Text -notmatch 'Unrelated lesson') $r.Text
+    $r = Invoke-Script @('ZzNothing')
+    Add-Row 'lessons: none listed when nothing matches' ($r.Text -notmatch 'past lessons') $r.Text
+    Remove-Item -Recurse -Force (Join-Path $Proj 'docs'), (Join-Path $Proj '.claude/docs/lessons.md')
 
     $r = Invoke-Script @('ZzNothing')
     Add-Row 'zero hits: exit 0 and a not-found line' ($r.Code -eq 0 -and $r.Text -match 'not found in the repo at') $r.Text
