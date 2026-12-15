@@ -860,7 +860,7 @@ function Test-KitScript([string]$Cmd, [string]$Proj) {
     $a = $m.Groups['a'].Value.Trim()
     switch ($name) {
         'sql-refs' { return $a -cmatch '^-(Name|Definition)\s+[A-Za-z_][A-Za-z0-9_]{0,127}$' }
-        'pricing-copies' { return $a -ceq '' -or $a -ceq '-Check' }
+        'pricing-copies' { return $a -ceq '' -or $a -ceq '-Check' -or $a -cmatch '^-Show\s+[A-Za-z_][A-Za-z0-9_]{0,63}$' }   # v0.4: -Show
         default { return $a -match '^(?:"[A-Za-z0-9_ .:-]+"|''[A-Za-z0-9_ .:-]+''|[A-Za-z0-9_.:-]+)(?:\s+-(?:Max\s+\d{1,3}|In\s+(?:"[A-Za-z0-9_./ -]+"|[A-Za-z0-9_./-]+)))*$' }
     }
 }

@@ -31,6 +31,10 @@ Every fact gets evidence you read this session: `file › symbol  path:line`. If
 Run `pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1` and mark each copy and SQL row **affected / not
 affected / unsure** with a one-line reason. CALLER ONLY rows are affected only if the copy they call is. A FOUND, NOT
 LISTED or LISTED, NOT FOUND row is a note drift: propose `kit-update`.
+**Making the change in every copy:** `pricing-copies.ps1 -Show <Term>` (e.g. `SchoolPrice`, `VAT`) prints each copy's
+lines that touch it, side by side, in one call. Mark each difference **intended** (pricing.md explains it, e.g. returns
+have no finishes) or **drift** (no reason found: say so, don't silently copy it). Propose the same edit per copy, wait
+for "go" (money logic), and after editing run `-Show` again so the developer sees every copy changed alike.
 
 ## 4. SQL, tables, triggers, screens
 - For each proc or function on the path, run `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <name>`

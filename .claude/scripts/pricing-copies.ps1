@@ -2,13 +2,17 @@
 # Pricing copies: lists every line-price copy in Phoenix (C# and SQL) and compares it with the tagged list in
 # .claude/docs/modules/pricing.md, section "Every line-price copy".
 #   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 [-Check]        (run from the repo root)
+#   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show <Term>    (v0.4: each C# copy's lines containing Term)
 #
 # Read-only. Runs git only for "ls-files" and "rev-parse", writes nothing, and opens only:
 #   - .claude/docs/modules/pricing.md;
 #   - tracked *.cs files (git ls-files), never *.Designer.cs and nothing under .claude/ or eval/;
 #   - tracked PhoenixRepository/Assets/DB/*.sql, decoded by byte-order mark (1_DBObjects.sql is UTF-16);
 #   - lib/text.ps1 (dot-sourced). A tracked path that is a symbolic link is skipped, never opened.
-# Output is kind, file › symbol and path:line only; it never prints the text of a source line.
+# Output is kind, file › symbol and path:line only; it never prints the text of a source line, except with -Show:
+#   for each C# copy (listed or found), the lines of that method containing <Term> (case ignored: VAT finds vatStatus), with one
+#   line either side, numbered (comment lines never count as a hit); a line that may name a secret is replaced by "(text hidden)". One call instead of a
+#   file read per copy, so a change can be made the same way in every copy and checked side by side.
 #
 # C# hits (a heuristic, not a parser):
 #   name   a method named Calculate*Columns*;
@@ -25,7 +29,7 @@
 # SQL: while pricing.md has no .sql tags, SQL hits are listed in their own group and do not count toward -Check
 # (C# drift only). Once it has .sql tags, SQL is compared and counted like C#.
 # Exit: 0; with -Check, 1 if FOUND, NOT LISTED or LISTED, NOT FOUND is not empty; 2 if the script could not run.
-param([switch]$Check)
+param([switch]$Check, [string]$Show = '')
 
 $ErrorActionPreference = 'Stop'
 $Note = '.claude/docs/modules/pricing.md'
@@ -76,7 +80,7 @@ function Get-CsMethods {
             $t = if ($i -lt $lines.Count) { $lines[$i] } else { $null }
             $m = if ($null -ne $t) { $Decl.Match($t) } else { $null }
             if ($null -eq $t -or $m.Success) {
-                if ($cur) { $all.Add($cur) }
+                if ($cur) { $cur | Add-Member End $i; $all.Add($cur) }
                 if ($null -eq $t) { break }
                 $n = $m.Groups[1].Value
                 $cur = [pscustomobject]@{ Path = $p; File = [IO.Path]::GetFileName($p); Symbol = $n; Line = $i + 1
@@ -171,11 +175,37 @@ try {
     if ($LASTEXITCODE -ne 0) { $commit = 'no commit' }
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
+    if ($Show -and $Show -cnotmatch '^[A-Za-z_][A-Za-z0-9_]{0,63}$') { throw 'give -Show one identifier (letters, digits, _)' }
     $tags = @(Get-Tags)
     $csTags = @($tags | Where-Object { $_.File -match '(?i)\.cs$' })
     $sqlTags = @($tags | Where-Object { $_.File -match '(?i)\.sql$' })
     $methods = @(Get-CsMethods)
     $cs = Compare-Tags @($methods | Where-Object Kind) $methods $csTags
+    if ($Show) {
+        $secret = [regex]'(?i)pass(?:word|wd)|\bpwd\b|secret|connection\s*string|connstr|api[_-]?key|access[_-]?key|private[_-]?key|bearer|\btoken|credential|user\s*id\s*=|data\s+source\s*='
+        $term = [regex]('(?i)' + [regex]::Escape($Show))
+        $copies = @(Sort-Rows (@($cs.Listed) + @($cs.Unlisted)))
+        $out = @("pricing-copies -Show $Show @ ${commit}: $($copies.Count) C# copies (lines with an identifier containing $Show, case ignored, one line either side)")
+        $hit = 0
+        foreach ($c in $copies) {
+            $m = $methods | Where-Object { $_.Path -ceq $c.Path -and $_.Line -eq $c.Line } | Select-Object -First 1
+            $state = if (@($cs.Listed) -contains $c) { 'listed' } else { 'NOT LISTED in pricing.md' }
+            $out += "## $($c.File) › $($c.Symbol)  $($c.Path):$($c.Line)  ($state)"
+            $lines = [IO.File]::ReadAllLines((Join-Path $PWD $c.Path))
+            $want = [Collections.Generic.SortedSet[int]]::new()
+            for ($i = $c.Line - 1; $i -lt $m.End; $i++) { if ($lines[$i] -notmatch '^\s*(//|/\*|\*)' -and $term.IsMatch($lines[$i])) { foreach ($k in ($i - 1)..($i + 1)) { if ($k -ge $c.Line - 1 -and $k -lt $m.End) { [void]$want.Add($k) } } } }
+            if ($want.Count -eq 0) { $out += "  (no line in this method names $Show)"; continue }
+            $hit++; $prev = -2
+            foreach ($k in $want) {
+                if ($prev -ge 0 -and $k -gt $prev + 1) { $out += '  ...' }
+                $t = if ($secret.IsMatch($lines[$k])) { '(text hidden: it may name a secret)' } else { $lines[$k].TrimEnd() }
+                $out += ('  {0,6}  {1}' -f ($k + 1), $t); $prev = $k
+            }
+        }
+        $out += "$hit of $($copies.Count) copies name $Show. Differences between copies: intended ones are described in pricing.md; anything else is drift to report."
+        $out | ForEach-Object { [Console]::Out.WriteLine($_) }
+        exit 0
+    }
     $sqlHits = @(Get-SqlHits)
     $sql = if ($sqlTags.Count) { Compare-Tags $sqlHits $sqlHits $sqlTags } else { $null }
 

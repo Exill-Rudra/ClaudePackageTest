@@ -215,6 +215,10 @@ exit $LASTEXITCODE
         @{ T = 'PowerShell'; C = '& .claude/scripts/sql-refs.ps1 -Definition GetDiscountRate'; W = 'allow' }
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check'; W = 'allow' }
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show SchoolPrice'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show VAT | head -80'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show "x y"'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show VAT -Check'; W = '' }
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 $(whoami)'; W = '' }
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 `whoami`'; W = '' }
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File /tmp/other/.claude/scripts/phx-find.ps1 X'; W = '' }

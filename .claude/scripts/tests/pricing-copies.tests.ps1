@@ -211,6 +211,29 @@ GO
     $c = Invoke-Script @('-Check')
     Add-Row 'SQL tagged: SQL compared, -Check counts it' ($c.Code -eq 1 -and $c.Out[0] -match 'SQL compared \(5 objects\)' -and (Test-Line $c $LF '1_DBObjects\.sql › PriceLines') -and (Test-Line $c $FN '3\.2_DataSeed\.sql › SeedPrice') -and $c.Text -notmatch 'not yet tagged') "exit$($c.Code) $($c.Out[0])"
 
+    # ---- -Show <Term> (v0.4): each copy's lines containing the term, comments never a hit, secret-looking lines hidden.
+    Write-Fixture 'Win/Sec.cs' @'
+public class Sec {
+    private void CalculateSecColumns(Row r) {
+        // r.SellingPrice = 0;
+        var password = "x"; r.SellingPrice = 1;
+        r.SellingPrice = 2;
+    }
+    private void CalculateCommentOnlyColumns(Row r) {
+        // r.SellingPrice = 9;
+    }
+}
+'@
+    Save-Fixture 'show'
+    $w = Invoke-Script @('-Show', 'sellingprice')
+    Add-Row '-Show: exit 0, header names the term' ($w.Code -eq 0 -and $w.Out[0] -match '^pricing-copies -Show sellingprice @ .*C# copies') "exit$($w.Code) $($w.Out[0])"
+    Add-Row '-Show: listed copy with its numbered line, case ignored' ($w.Text -match '(?m)^## OrdersBLL\.cs › CalculateOrderDetailsColumnsAsync  Bll/OrdersBLL\.cs:3  \(listed\)' -and $w.Text -match '(?m)^\s+4  .*r\.TotalPrice = r\.SellingPrice') ($w.Text)
+    Add-Row '-Show: unlisted copy marked NOT LISTED' ($w.Text -match '(?m)^## Sec\.cs › CalculateSecColumns  Win/Sec\.cs:2  \(NOT LISTED in pricing\.md\)') ($w.Text)
+    Add-Row '-Show: a line that may name a secret is hidden' ($w.Text -match '(?m)^\s+4  \(text hidden' -and $w.Text -notmatch 'password') ($w.Text)
+    Add-Row '-Show: a commented-out line alone is not a hit' ($w.Text -match '(?ms)^## Sec\.cs › CalculateCommentOnlyColumns[^\n]*\n  \(no line in this method names') ($w.Text)
+    $w = Invoke-Script @('-Show', 'a;b')
+    Add-Row '-Show: a term that is not one identifier exits 2' ($w.Code -eq 2 -and -not $w.Out) "exit$($w.Code)"
+
     # ---- Could not run: exit 2 with a short message, no output.
     $s = Invoke-Script @() (Join-Path $Proj 'Win')
     Add-Row 'not the repo root: exit 2' ($s.Code -eq 2 -and $s.Err -match '^pricing-copies: could not run' -and -not $s.Out) "exit$($s.Code)"
