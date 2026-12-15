@@ -25,7 +25,8 @@ the note is wrong. **Never edit `.claude/`** (the guards block it): the proposal
    Test question: <a question that would catch this mistake again>. A right answer mentions: <the key facts>.
    ```
    For a **fact**, also give the note fix (steps 1–3 below). Lessons are advice for next time, not rules: they never
-   replace reading the code.
+   replace reading the code. Never record a security problem in a lesson file or a note: tell the developer in this
+   session only.
 
 ## 1. Prove the difference
 - Quote the note line (`file:line`) and the code that contradicts it (`file:line` or `sql-refs.ps1 -Definition

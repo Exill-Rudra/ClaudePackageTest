@@ -38,7 +38,6 @@ A map, not the proof: read the code before stating a fact. If they differ, trust
 - **Duplicate grants** (bug). New grants have no ID and the grid isn't reloaded after Save. Tick a cell, Save, untick, Save: an inactive second row is added, the first stays active, the button still shows. [inferred from code: FrmXtraFormRoleWiseFormActions.cs › AddChangedItem, Save @ 5b26475]
 - **Admin checks differ** (difference). Role `admin` gets all buttons (case ignored) but a filtered menu (exact case).
 - **Form name vs class** (pattern-risk). Menu-made rows store the class; buttons match `form.Name`. Class `frmXtraFormOrdersAddEdit` has `Name` `FrmXtraFormOrdersAddEdit`: such a pair matches only under case-insensitive collation. [inferred from code: frmXtraFormOrdersAddEdit.Designer.cs › FrmXtraFormOrdersAddEdit @ 5b26475]
-- **Inactive role** (difference): login doesn't check `Roles.IsActive`.
 - **WEBAPI role** (bug). Five controllers need role `WEBAPI`, but the key handler adds no role claim: a valid key gets 403. [inferred from code: CategoryController.cs › WEBAPI @ 5b26475]
 - **`IsReadOnly`** (difference): in the EF model, not in the script's table or `GetRoleWiseForms`. [inferred from code: RoleWiseForm.cs › IsReadOnly @ 5b26475]
 
