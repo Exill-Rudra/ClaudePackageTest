@@ -5,7 +5,7 @@ paths:
 
 # PhoenixRepository/Assets/DB: database scripts
 
-- **Design first, then wait for "go".** Show the script in the plan (it is money or data logic); once approved, write it as a new file (`upgrade-script` skill). Scripts here are applied to the company databases. [assumption: confirm with Ketan whether every company, every time]
+- **Design first.** Show the script in the plan (it is money or data logic); once there is a "go", write it as a new file (`upgrade-script` skill). Scripts here are applied to the company databases. [assumption: confirm with Ketan whether every company, every time]
 - **Never edit an existing script in this folder.** Never run any script, and never connect to a database.
 - **A schema change:** say which databases the script must run on: every company database, the master database, or both.
 - **Encodings differ. Don't convert or re-save.** `1_DBObjects.sql` is UTF-16 LE with CRLF line endings. The other scripts are plain ASCII. Plain `grep` and `sed` don't work on UTF-16, so search it with `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <name>` (every layer) or `sql-refs.ps1 -Definition <name>` (one object with types); fallback `iconv -f UTF-16LE -t UTF-8 PhoenixRepository/Assets/DB/1_DBObjects.sql | grep <pattern>`. [inferred from code: PhoenixRepository/Assets/DB/1_DBObjects.sql › (file encoding) @ 5b26475]

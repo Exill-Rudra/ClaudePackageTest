@@ -8,10 +8,10 @@ description: Finds and fixes a reported Phoenix bug. Use whenever someone report
 Fix the cause, not the symptom. **Reproduce first; never guess a fix.**
 
 ## 0. A wrong figure (a total, price, VAT or stock number that differs from what someone expects)
-- List EVERY place where the two figures can diverge, ranked most likely first, each with `file:line` and the
+- Give the top 3 places where the two figures can diverge, ranked most likely first, each with `file:line` and the
   input that would make it differ (short shipment, re-pricing on refresh, carriage or charge VAT, rounding mode,
-  a different code path such as the API, Sage). Don't lead with one guess.
-- When data decides which cause it is, draft a read-only `SELECT` (with `@OrderID`-style parameters) that puts the
+  a different code path such as the API, Sage). Don't lead with one guess; offer the rest on request.
+- When data decides which cause it is, draft ONE read-only `SELECT` (with `@OrderID`-style parameters) that puts the
   two figures and their parts side by side, for the developer to run. You never run SQL; say so.
 - Then reproduce the most likely cause below with illustrative figures.
 
@@ -35,7 +35,8 @@ Fix the cause, not the symptom. **Reproduce first; never guess a fix.**
 - The smallest change that removes the cause, copied from the existing guard when one exists. No refactor, no
   unrelated edits, no new package.
 - **Money or data logic** (pricing, VAT, stock, order status, credit, DB scripts): give the plan (files, lines,
-  the change, which copies) and **wait for "go"**. Otherwise make the fix on a `feature/` branch.
+  the change, which copies) and wait for a "go", unless the developer already gave one (CLAUDE.md, Making a change).
+  Otherwise make the fix on a `feature/` branch.
 - A database cause: draft the script with the upgrade-script skill; never run it.
 
 ## 4. Prove and report

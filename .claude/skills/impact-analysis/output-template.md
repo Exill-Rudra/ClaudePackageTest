@@ -1,10 +1,11 @@
 # impact-analysis: what the answer contains
 
-Order: answer → design → impact → also noticed → not checked → confidence → questions → one next step. Keep each part short; write
+Order: effort line → answer → design → impact → also noticed → not checked → confidence → questions → one next step. Keep each part short; write
 "none: <why>" for an empty impact row, never leave one out. Evidence is `file › symbol  path:line` from this session.
 SQL: `object › path:line` and declared types only, never SQL text.
 
 ```
+<Effort: S|M|L · <n> files · <companies> · verified by <build, pricing-copies -Changed, SELECT, …> · main risk: <one line>>
 <Answer: 2–4 lines. What to do and why. The main alternative in one line, and why not.>
 
 **Design** (on stated defaults: "Default: …")

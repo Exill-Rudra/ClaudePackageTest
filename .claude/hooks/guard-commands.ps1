@@ -6,26 +6,26 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database                940  a database tool, also behind a wrapper
-#   packages                944  adding, removing or updating a package
-#   config (names)          948  a config file named in the command
-#   config (reads)          952  a reader given a wildcard or a file list that could include a config file
-#   config (searches)       954  a search over a folder or the whole repo
-#   database (code)         956  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
-#   network                 958  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
-#   push-force/-protected   963  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
-#   git-config              992  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager               996  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           1000  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files               1004  a shell write into .claude/ or eval/
-#   released-script         1008  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
-#   protected-branch        1010  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option              1014  an option that runs a program or writes a file (see the note under the table)
-#   secret-search           1025  K4f: a search whose pattern looks for a password, key, token or connection string
-#   script-file             1034  K4f: running a script whose text connects to a database or sends data out (tag database/network)
-#   unparseable            1058  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
-#   destructive            1063  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
-#   kit-script-allow       1076  v0.2: ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
+#   database                956  a database tool, also behind a wrapper
+#   packages                960  adding, removing or updating a package
+#   config (names)          964  a config file named in the command
+#   config (reads)          968  a reader given a wildcard or a file list that could include a config file
+#   config (searches)       970  a search over a folder or the whole repo
+#   database (code)         972  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                 974  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected   979  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config              1008  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager               1012  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           1016  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files               1020  a shell write into .claude/ or eval/
+#   released-script         1024  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch        1026  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option              1030  an option that runs a program or writes a file (see the note under the table)
+#   secret-search           1041  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file             1050  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1076  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1081  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+#   kit-script-allow       1094  v0.2: ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
 # Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
 # variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
 # clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
@@ -112,7 +112,7 @@ $CommitLike = "(?i)$GitWord$GitGlobal\s+(commit|merge|cherry-pick|revert|am|reba
 $ExclusionText = '(?i)--exclude(-dir)?(=|\s+)("[^"]*"|''[^'']*''|\S+)|(-g|--glob|--iglob)(=|\s+)["'']?!("[^"]*"|[^\s"'']+)["'']?|["'']?:(!|\^|\(exclude\))[^\s"'']*["'']?|-Exclude\s+("[^"]*"|''[^'']*''|\S+)'
 # One example name per config type; a search is safe only if none of them can be read.
 $ConfigSamples = @('appsettings.json', 'appsettings.Production.json', 'App.config', 'NuGet.config', 'Profile.pubxml', 'cert.pfx', 'site.publishsettings')
-$SearchMsg = 'a search over a folder or the whole repo can print config files. Limit it to code (grep --include=''*.cs'', rg -g ''*.cs'', git grep ... -- ''*.cs''), or exclude appsettings*.json, App.config, NuGet.config, *.pubxml, *.pfx and *.publishsettings (--exclude=..., -g ''!...'', '':!...'').'
+$SearchMsg = 'a search over a folder, the whole repo, or files named through a variable or $(...) (the guard cannot see which files those are) can print config files. Name the files directly (git grep -n ... -- Phoenix.EFCore/Order.cs Phoenix.EFCore/Invoice.cs), or limit it to code (grep --include=''*.cs'', rg -g ''*.cs'', git grep ... -- ''*.cs''), or exclude appsettings*.json, App.config, NuGet.config, *.pubxml, *.pfx and *.publishsettings (--exclude=..., -g ''!...'', '':!...'').'
 $ConfigMsg = 'config and secret files are not read by Claude. Ask the developer for the setting name you need.'
 $ReadMsg   = 'a wildcard or a file list (xargs, find -exec, $(...), a variable, a pipe) can include config files. Read files by name, or limit the list to code (find . -name ''*.cs'').'
 $IndirectMsg = 'Claude spells out git commands and push targets in full. A variable, quotes inside a word, an alias or a function can hide a push to a protected branch.'
@@ -435,6 +435,22 @@ function Test-ExpandedArg($Tokens) {
         if (($v -replace '''[^'']*''', '') -match '[$`]') { return $true }
     }
     return $false
+}
+# v0.6: a variable set ONCE in the same command to a plain literal path (f=PhoenixWin/A.cs; sed -n 1,9p $f) is
+# replaced by its value, for the two file-list rules only, so they see the named file. Anything else stays unknown
+# and is treated as before: a loop variable, a second assignment, a value with $, quotes, spaces or a wildcard.
+# A config name in the value is still caught by the config (names) rule, which reads the text as written.
+function Expand-PlainVars([string]$s) {
+    if ($s -notmatch '\$') { return $s }
+    $found = [regex]::Matches($s, '(?:^|[;&\n(]\s*)([A-Za-z_]\w*)=([\w./\\:-]+|''[\w./\\:-]+'')(?=\s*(?:;|&&|\n|$))')
+    foreach ($m in $found) {
+        $name = $m.Groups[1].Value; $val = $m.Groups[2].Value.Trim("'")
+        $sets = [regex]::Matches($s, '(?<![\w$-])' + $name + '=').Count +
+                [regex]::Matches($s, '(?i)\b(?:for|read|select|local|declare|typeset|export|mapfile|readarray)\b[^;&|\n]*\b' + $name + '\b').Count
+        if ($sets -ne 1 -or $val.StartsWith('-')) { continue }
+        $s = [regex]::Replace($s, '\$\{' + $name + '\}|\$' + $name + '(?!\w)', $val)   # $val has no $, so it is literal
+    }
+    return $s
 }
 $PsPipeReaders = @('cat', 'type', 'gc', 'get-content', 'copy', 'copy-item', 'import-csv')
 function Test-UnsafeRead([string]$s, [string]$Tool) {
@@ -934,7 +950,7 @@ try {
         $scan = $Scan
         $flat = $scan -replace '["''`]', ''
         $flatAll = $flat -replace '\\', ''
-        $writes = [regex]::Replace($scan, $TempWrite, ' ') -match $WriteVerb      # K4h: temp copies are not repo writes
+        $writes = [regex]::Replace((Expand-PlainVars $scan), $TempWrite, ' ') -match $WriteVerb      # K4h: temp copies are not repo writes (v0.6: also f=/tmp/x; ... > $f)
         $destructive = Get-DestructiveKind @($scan, $flat, $flatAll)
 
         # RULE database
@@ -950,9 +966,9 @@ try {
             if ([regex]::Replace($t, $ExclusionText, ' ') -match $SecretFile) { Stop-Call 'config' $ConfigMsg }
         }
         # RULE config (reads)
-        if ($Lists -and (Test-UnsafeRead $scan $tool)) { Stop-Call 'config' $ReadMsg }
+        if ($Lists -and (Test-UnsafeRead (Expand-PlainVars $scan) $tool)) { Stop-Call 'config' $ReadMsg }
         # RULE config (searches)
-        if ($Lists -and (Test-UnsafeSearch $Raw)) { Stop-Call 'config' $SearchMsg }
+        if ($Lists -and (Test-UnsafeSearch (Expand-PlainVars $Raw))) { Stop-Call 'config' $SearchMsg }
         # RULE database (code)
         if ($scan -match $DbCode -or $flat -match $DbCode) { Stop-Call 'database' $DbMsg }
         # RULE network
@@ -1048,7 +1064,9 @@ try {
     # Fast path (timing): one plain command, with no separator, bracket, quote, escape, redirect or comment and no
     # wrapper or shell word in front, is its own only part, so the splitter is skipped.
     $plain = $scanAll -notmatch '[;&|()`${}<>#!\r\n''"\\]' -and $scanAll -notmatch $WrapperStart
-    $parts = if ($plain) { New-Parts } else { Get-CommandParts $scanAll ($tool -ne 'PowerShell') }
+    # v0.6: the parts are split from the text with plain one-time variables filled in (f=/tmp/x; iconv ... > $f), so a
+    # part sees the literal path; the whole-command pass above keeps the text as written for every other rule.
+    $parts = if ($plain) { New-Parts } else { Get-CommandParts (Expand-PlainVars $scanAll) ($tool -ne 'PowerShell') }
     $seen = [Collections.Generic.HashSet[string]]::new(); [void]$seen.Add($scanAll)
     # A part with no search tool and no git has no pattern or message to blank, so Get-ScanText is skipped for it.
     $needScan = '(?i)\b(?:git|grep|egrep|fgrep|rg|findstr|select-string|sls)\b'

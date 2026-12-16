@@ -33,8 +33,8 @@ affected / unsure** with a one-line reason. CALLER ONLY rows are affected only i
 LISTED or LISTED, NOT FOUND row is a note drift: propose `kit-update`.
 **Making the change in every copy:** `pricing-copies.ps1 -Show <Term>` (e.g. `SchoolPrice`, `VAT`) prints each copy's
 lines that touch it, side by side, in one call. Mark each difference **intended** (pricing.md explains it, e.g. returns
-have no finishes) or **drift** (no reason found: say so, don't silently copy it). Propose the same edit per copy, wait
-for "go" (money logic). After editing, run `pricing-copies.ps1 -Changed`: every copy should be CHANGED or have a
+have no finishes) or **drift** (no reason found: say so, don't silently copy it). Propose the same edit per copy (money logic: a
+"go" first, CLAUDE.md, Making a change). After editing, run `pricing-copies.ps1 -Changed`: every copy should be CHANGED or have a
 stated reason; then `-Show` again so the developer sees every copy changed alike.
 
 ## 4. SQL, tables, triggers, screens
@@ -63,7 +63,8 @@ impact list, anything else noticed, what was not checked, confidence, at most 2 
 design already uses), and one offered next step as the last line.
 - Hold the design back only when two readings of the request lead to different designs: then give each in two lines
   and ask which.
-- Money or data logic (pricing, VAT, stock, order status, DB scripts): after the answer, wait for "go" before any edit.
+- Then CLAUDE.md "Making a change" decides: without a "go", wait for one; with a "go" already given, implement unless
+  you found something the developer likely doesn't know that changes the change.
 - Confidence: **high** (every caller traced to an entry point, SQL checked, no unsure rows), **medium** (traced, some
   rows unsure or a search skipped), **low** (a starting symbol not found, SQL not checked).
 - **Look past the checklist** before you send: anything else in the code you read that can give a wrong result goes

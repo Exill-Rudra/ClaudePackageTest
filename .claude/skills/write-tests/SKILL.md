@@ -22,7 +22,7 @@ description: Writes or plans xUnit tests for Phoenix logic in the Phoenix.xUnitT
 - Most BLL logic calls a DAL that runs a stored procedure or SQL function. Test it **without a database**: pass the
   looked-up values in (an existing parameter or overload), or put the arithmetic behind a small pure C# method
   that both the BLL and the test call. Name the seam and its cost in one line.
-- A seam that changes money or data logic is a code change: plan it and wait for "go" (CLAUDE.md).
+- A seam that changes money or data logic is a code change: plan it first (CLAUDE.md, Making a change).
 - The choice of seam, stub or test database is **Ketan's call** (access tracker row 40): say so. **Never** a live
   or company database, a connection string, or `dotnet ef`.
 
