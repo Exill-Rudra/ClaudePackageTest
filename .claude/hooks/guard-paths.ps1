@@ -15,7 +15,7 @@
 #   git-dir                193   an edit inside .git/ (config and hooks make git run programs)
 #   released-script        197   an edit to an existing script in PhoenixRepository/Assets/DB/
 #   ef-generated           201   CompiledModel/: blocked; another generated EF Core file ASKS (v0.5, pending Ketan), blocked when nobody can be asked
-#   protected-branch       215  any edit while on a protected branch or a detached HEAD
+#   protected-branch       215  any edit while on a protected branch or a detached HEAD (v0.6: except Write of a NEW docs/team/lessons/*.md)
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -221,7 +221,10 @@ try {
             $onProtected = ($branch -eq '') -or ([string]$branch -match "(?i)$ProtectedBranch")
             $branchChecked = $true
         }
-        if ($onProtected) {
+        # v0.6: a NEW lesson file from kit-update (docs/team/lessons/<name>.md) may be written on any branch, so a correction
+        # made on Staging/... is not lost. It stays an untracked file (commits are blocked there); edits still need a feature branch.
+        $newLesson = ($tool -eq 'Write') -and ($rel -match '(?i)^docs/team/lessons/[^/]+\.md$') -and -not [IO.File]::Exists($full)
+        if ($onProtected -and -not $newLesson) {
             Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
         }
     }

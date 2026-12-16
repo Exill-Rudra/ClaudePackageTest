@@ -16,7 +16,7 @@ the note is wrong. **Never edit `.claude/`** (the guards block it): the proposal
    bindings, seeds, the API path, another copy); or **reasoning** (a near-copy cited, a risk called a bug, a count
    that didn't add up). Then ask: where else could the same slip happen? Check those places now, in this session.
 4. **Record the lesson** in `docs/team/lessons/<yyyy-mm-dd>-<short-name>.md` (an ordinary file in the developer's
-   repo; say you wrote it), in this shape:
+   repo; say you wrote it; a new file there is allowed on any branch, even a protected one), in this shape:
    ```markdown
    ## <the lesson in one line, as advice: "A saved field can be bound only in the designer file">
    Kind: fact | place | reasoning. Asked: "<the question>". Wrong: <the claim>. Right: <the fact>.

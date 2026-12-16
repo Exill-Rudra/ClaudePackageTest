@@ -4,10 +4,11 @@
 #   one group per ';'; files before '›' (comma-separated, optional :line), symbols after it.
 
 # Every tag in the kit's notes (.claude/docs/**/*.md and .claude/rules/*.md, install.md and start pages excluded).
-function Get-NoteTags([string]$ClaudeDir) {
+# -Dirs: other folders under $ClaudeDir (v0.6: notes-check also passes the repo root with docs/team/lessons).
+function Get-NoteTags([string]$ClaudeDir, [string[]]$Dirs = @('docs', 'rules')) {
     $out = [System.Collections.Generic.List[object]]::new()
     $files = [System.Collections.Generic.List[string]]::new()
-    foreach ($d in @('docs', 'rules')) {
+    foreach ($d in $Dirs) {
         $p = [IO.Path]::Combine($ClaudeDir, $d)
         if ([IO.Directory]::Exists($p)) { foreach ($f in [IO.Directory]::GetFiles($p, '*.md', [IO.SearchOption]::AllDirectories)) { $files.Add($f) } }
     }

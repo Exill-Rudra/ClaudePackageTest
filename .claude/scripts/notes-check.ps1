@@ -1,6 +1,6 @@
 #requires -Version 7.0
 # notes-check: are the kit's notes still true to the code? Checks every [inferred from code: … @ sha] tag in
-# .claude/docs/ and .claude/rules/:
+# .claude/docs/, .claude/rules/ and, v0.6, the team's lessons in docs/team/lessons/:
 #   - each named file exists in the repo (tracked; matched by path suffix or file name);
 #   - each named symbol occurs in that file (C# and SQL; UTF-16 1_DBObjects.sql decoded like sql-refs);
 #   - each file:line is within the file;
@@ -73,6 +73,8 @@ try {
     }
 
     $tags = Get-NoteTags (Join-Path $PWD '.claude')
+    # v0.6: lessons recorded by kit-update in the developer's repo (docs/team/lessons/) are checked the same way.
+    foreach ($lt in (Get-NoteTags $PWD.Path @('docs/team/lessons'))) { $tags.Add($lt) }
     $ok = 0; $missing = 0; $unchecked = 0
     $rows = [Collections.Generic.List[string]]::new()
     foreach ($t in $tags) {
