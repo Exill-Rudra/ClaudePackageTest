@@ -129,7 +129,7 @@ flowchart TB
         subgraph K2["2. Workflows: how Claude works"]
             S1["Developer skills: impact-analysis, error-fix,<br/>write-tests, review, logic-summary,<br/>compat-check, upgrade-script, kit-update"]
             S2["Samuel skills: explain-logic, feature-spec,<br/>status-check, guided tour, flag it"]
-            A["Agents: sql-tracer, independent-reviewer"]
+            A["Agents: sql-tracer, change-reviewer"]
             SC["Scripts: pricing-copies, sql-refs,<br/>co-change, team-digest, check-stale"]
         end
         subgraph K3["3. Guards: what Claude cannot do"]
@@ -234,7 +234,9 @@ sequenceDiagram
 | **kit-update** | Skill | Turns a correction ("the note is wrong here") into a small, evidenced kit change for Ketan's team to review. This is the team's shared memory | 🔜 Mon 7 Dec |
 | **error-fix** | Skill | From an error message: reproduce it, find the root cause, fix it on a branch, prove the fix. It **never says "fixed" without showing the proof** (the failing test now passing) | 🔜 Mon 7 Dec (a lean version, if the task evaluation needs it) |
 | **co-change** | Script | Looks at the code history: which files usually change together, and whether a past fix reached one pricing copy but missed another. It feeds impact-analysis | 🔜 After 10 Dec |
-| **review** + **independent-reviewer** | Skill + agent | Reviews a pull request against the team's checklist | 🔜 8–10 Dec |
+| **review** | Skill | Reviews a diff or branch against the team's checklist | ✅ Built |
+| **change-reviewer** | Agent | Checks a finished change in a critical area in a fresh context: the pricing copy left out, the twin screen, the API path, the audit trigger, the upgrade script | ✅ Built (16 Dec) |
+| **verify** | Script | After a change: builds what the machine can build (Windows: the whole solution), checks every pricing copy changed alike, flags script and EF-model steps | ✅ Built (16 Dec) |
 | **compat-check** | Skill | Before a .NET or library upgrade, lists what would break in Phoenix, for Ketan to decide | 🔜 8–10 Dec |
 | **write-tests** | Skill | Writes the test **first** (it must fail), then the change, then runs the tests | 🔜 After 10 Dec (needs Ketan's OK for a test project) |
 | **logic-summary** | Skill | A plain-English summary of what a change does | 🔜 After 10 Dec |
