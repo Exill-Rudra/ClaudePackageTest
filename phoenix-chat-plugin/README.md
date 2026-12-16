@@ -37,7 +37,7 @@ Hooks and sub-agents **do not run in chat** ([platform support][G]), so nothing 
 - Phoneix.API/Payload
 - PhoenixWin/DPD
 
-Add nothing else without Ketan's OK.
+Add nothing else without the kit owner's OK.
 
 The same list is in `plugins/phoenix/skills/phoenix-guide/references/approved-folders.md`, so the guide
 suggests only these folders. Change both together, by reviewed PR.

@@ -13,7 +13,7 @@ Trust the code over this note; if they differ, say so and propose /kit-update (p
 | Back order → order | [inferred from code: FrmXtraFormBackOrders.cs › CreateOrders @ 5b26475] | — |
 
 ## Rules
-1. **Statuses are data:** `Statuses` rows of type `SOSTATUS`; C# maps `Code` to `ID`. Codes in use include `FORWARDORDER`, `ORDERAWAITINGAPPROVAL`, `ORDERAWAITINGPICKING`, `ORDERSHIPPED`, `ORDERCANCELLED`. Returns use types `CREDITTYPE` and `CREDITRETURNREASON`. [inferred from code: frmXtraFormOrdersAddEdit.cs › FrmXtraFormOrdersAddEdit_Load; FrmXtraFormOrderCreditReturnAddEdit.cs › BindDropdownsAsync @ 5b26475] The lifecycle order is not set in one place. [assumption: confirm with Ketan]
+1. **Statuses are data:** `Statuses` rows of type `SOSTATUS`; C# maps `Code` to `ID`. Codes in use include `FORWARDORDER`, `ORDERAWAITINGAPPROVAL`, `ORDERAWAITINGPICKING`, `ORDERSHIPPED`, `ORDERCANCELLED`. Returns use types `CREDITTYPE` and `CREDITRETURNREASON`. [inferred from code: frmXtraFormOrdersAddEdit.cs › FrmXtraFormOrdersAddEdit_Load; FrmXtraFormOrderCreditReturnAddEdit.cs › BindDropdownsAsync @ 5b26475] The lifecycle order is not set in one place. [assumption: confirm with the team]
 2. **New orders.** API orders and orders converted from back orders start at `ORDERAWAITINGAPPROVAL`. A trigger on `Orders` logs each status change to `OrderStatusLogs`. [inferred from code: OrdersBLL.cs › CreateOrderFromAPI; 1_DBObjects.sql › TRG_OrderStatusLog @ 5b26475]
 3. **Numbering.** `SO` + 2-digit year + 6 digits; `BO` and `MN` + year + 4 digits. Each continues from the latest number and restarts at 1 each year. `OrderNo` is unique on orders and back orders. [inferred from code: 1_DBObjects.sql › GenerateSONumber, GenerateBONumber, IX_Orders_OrderNo @ 5b26475]
 4. **Back order → order.** `CreateOrders` gives the new order an SO number, status `ORDERAWAITINGAPPROVAL` and `FromBackOrderID`. Line units = the back-order line's allocated units; finishes are copied; total and VAT are recalculated at the same selling price. [inferred from code: FrmXtraFormBackOrders.cs › CreateOrders @ 5b26475]
@@ -23,7 +23,7 @@ Trust the code over this note; if they differ, say so and propose /kit-update (p
 - **Numbering.** `SO26000123` → `SO26000124`; the first order of 2027 → `SO27000001`; `BO260042` → `BO260043`. [inferred from code: 1_DBObjects.sql › GenerateSONumber, GenerateBONumber @ 5b26475]
 - **Back order → order.** 10 units, 6 allocated, selling £6.80, `T1`, VAT 20%: new line 6 units; Total £40.80; VAT £8.16; line total £48.96. [inferred from code: FrmXtraFormBackOrders.cs › CreateOrders @ 5b26475]
 
-## Known quirks [assumption: confirm each with Ketan]
+## Known quirks [assumption: confirm each with the team]
 - **Number from the latest row** (pattern-risk). The next SO number is read from the latest order by ID with `NOLOCK`; two simultaneous saves could compute the same number, and the unique constraint would reject one.
 - **4-digit back-order sequence** (pattern-risk). After `BO269999` the number becomes `BO260000`, which the unique constraint rejects. What is the yearly volume?
 - **Raw status IDs in SQL** (pattern-risk). One trigger compares status IDs directly instead of codes. [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel @ 5b26475]

@@ -7,7 +7,7 @@ personal data, no gendered pronouns.
 ## 1. Read the facts
 - Read `references/activity.md`: written from git by the sync, with each recent branch's Jira key, dates,
   commit count, whether it is merged, and its business areas. It has no names and no commit messages.
-- If it is missing, say "The activity list isn't available yet; Ketan can check the sync." and stop.
+- If it is missing, say "The activity list isn't available yet; a developer can check the sync." and stop.
 - If its `generated` date is more than 2 days before today, say so ONCE, in one line, then answer.
 - If a Jira or Atlassian tool is available, read each key's ticket title (read only: never edit,
   comment on or move a ticket). Without one, don't ask Samuel for titles.

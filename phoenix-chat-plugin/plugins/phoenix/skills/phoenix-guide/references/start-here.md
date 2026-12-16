@@ -13,7 +13,7 @@ Hi Samuel. I explain how Phoenix works today, in plain English. Try asking:
 - "How current is this?"
 
 I can't see Phoenix's screens, the database code, the web-connection code or the Sage link yet, so
-I'll say when an answer needs Ketan.
+I'll say when an answer needs a developer.
 ---
 
 Notes:

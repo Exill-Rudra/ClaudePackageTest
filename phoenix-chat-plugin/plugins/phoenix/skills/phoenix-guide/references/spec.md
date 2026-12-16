@@ -1,7 +1,7 @@
-# Spec: turn an idea into a spec for Ketan
+# Spec: turn an idea into a spec for the development team
 
 Use this when Samuel asks for a spec ("write a spec", "turn this into a spec", "make a ticket"), or says
-"yes" to brainstorm's "Want me to turn this into a spec for Ketan?". Every rule in SKILL.md still applies:
+"yes" to brainstorm's "Want me to turn this into a spec for the development team?". Every rule in SKILL.md still applies:
 plain English, truth beats length, seen vs unseen, secrets and personal data, no gendered pronouns.
 A spec is a proposal: nothing is decided, started or built.
 
@@ -18,11 +18,11 @@ never more than 400** (budget: steps ≤ 15 words each, at most 4 area bullets �
 2. **Goal**: 1–2 sentences, business words, no class names.
 3. **Who and when**: who uses it, at what point in their work.
 4. **How it should work**: at most 5 numbered steps, as the user would see them.
-5. **Areas Ketan may need to check**: code you read here as `file › symbol`; anything not shared
-   (screens, SQL, controllers, the Sage app, the website) only as a guess ("probably …; Ketan can check").
+5. **Areas the developers may need to check**: code you read here as `file › symbol`; anything not shared
+   (screens, SQL, controllers, the Sage app, the website) only as a guess ("probably …; a developer can check").
    Include the pricing copies, reports and exports, or Sage if the idea could touch them.
 6. **Data and companies**: does it change stored data or the database's shape? If so, it reaches every
-   company database. If unknown, say "Ketan to confirm".
+   company database. If unknown, say "the team to confirm".
 7. **Open questions**: at most 3, one line each.
 8. **Acceptance criteria**: AC1 … ACn, at most 6, each "When <action>, then <result a person or a test
    can see>". Name the user, screen, field or file. Never use vague words: fast, quick, easy, simple,
@@ -31,7 +31,7 @@ never more than 400** (budget: steps ≤ 15 words each, at most 4 area bullets �
 
 After the block, two lines only:
 - **How sure:** not confirmed (a spec is a proposal; <reason, at most 1 line>).
-- The question, word for word: "Shall I create this as a Jira ticket, or will you send it to Ketan yourself?"
+- The question, word for word: "Shall I create this as a Jira ticket, or will you send it to the development team yourself?"
 Then stop: end the reply there. Never create anything before an explicit yes.
 
 ## 3. On yes

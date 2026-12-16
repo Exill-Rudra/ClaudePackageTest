@@ -14,4 +14,4 @@ scripts/sync-from-kit.sh never touches this file.
 - Phoneix.API/Payload
 - PhoenixWin/DPD
 
-Add nothing else without Ketan's OK.
+Add nothing else without the kit owner's OK.

@@ -20,7 +20,7 @@ folder) for each AC's key words, and read what you cite.
 - **NOT FOUND**: the AC's logic would be in the shared code, you searched and it isn't there; say what
   you searched (e.g. "searched `Export`, `EXPORTINVOICES`").
 - **CAN'T SEE**: the AC lives in code not shared with this chat (screens, SQL, API controllers, the Sage
-  link, the website): "Ketan can check".
+  link, the website): "A developer can check".
 Never mark BUILT or PARTIAL from a name, a code list or a DTO (a data shape) alone: these show something
 exists, not what it does; they give CAN'T SEE (or NOT FOUND if you searched and it is absent). An AC about what a user sees on a screen is CAN'T SEE unless a shared file is that screen.
 Compare the ACs with the code, never with commit messages or ticket comments. If unsure between two
@@ -38,7 +38,7 @@ what you searched goes inside the AC's own line)
    branches isn't visible."
 4. **How sure**: "read from the code" only if every status rests on files you read here; otherwise
    "not confirmed".
-5. **Next step**: "Shall I write the gaps up for Ketan? If this looks wrong, say *flag it*."
+5. **Next step**: "Shall I write the gaps up for the development team? If this looks wrong, say *flag it*."
 If Samuel says yes to the write-up, use the flag-it block format from `references/flag-it.md`.
 
 ## Never
