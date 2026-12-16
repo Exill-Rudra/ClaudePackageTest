@@ -1,7 +1,7 @@
 # Source of each reference file. Written by scripts/sync-from-kit.sh; do not edit.
-# kit-commit: 3cecaa1905eb4d385b23b5e12c993c8b1e1649b5
+# kit-commit: d678ebfb5fb3338b1c599c77329cde6f298d11d7
 # columns: file  kit-path  kit-commit  sha256  how
-pricing.md  .claude/docs/modules/pricing.md  3cecaa190  efe7d71abd0cf00fa6d444ec5994002db37bebd5061f60f966ad0b2673e74fc5  byte-for-byte
-stock.md  .claude/docs/modules/stock.md  3cecaa190  7d9907be88d1663a49d81eec9b56e32da43ab9a51737705c61278a36411f819a  byte-for-byte
-orders.md  .claude/docs/modules/orders.md  3cecaa190  81ffc27fe5acfb2ff422b03fd6071ec03d0e883b63556c0d8287440236c505d9  byte-for-byte
-handbook-digest.md  .claude/CLAUDE.md  3cecaa190  119c3f7863a48cd48af8d8e1f03bb10cb84132a6512b513f760934ad73f575cb  derived:intro+traps
+pricing.md  .claude/docs/modules/pricing.md  d678ebfb5  46283b25b3f10b22fcb462b2fe544c3d0f0c601812509da13f58b98fb6eecd34  byte-for-byte
+stock.md  .claude/docs/modules/stock.md  d678ebfb5  6a4416a274f30d2a60c5075f2c923302c025b89042284992e7205e0719b3d640  byte-for-byte
+orders.md  .claude/docs/modules/orders.md  d678ebfb5  6f5e2c3e5f9b53e253508f96a8716a85720db571d3a666cc6c260ec35f1c4a98  byte-for-byte
+handbook-digest.md  .claude/CLAUDE.md  d678ebfb5  0e87a948b457c245976e49b4cdb5524eff56504dcb15d4428345260d4491821c  derived:intro+traps

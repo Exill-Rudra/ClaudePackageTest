@@ -1,26 +1,26 @@
 # Stock
 
-verified-at: 5b26475 (25 Nov 2026). Scope: per-item stock figures, the SQL that keeps them, the C# that reads them.
-Trust the code over this note; if they differ, say so and propose /kit-update (planned).
+verified-at: 5b26475 (14 Dec 2026, re-audited line by line). Scope: per-item stock figures, the SQL that keeps them, the C# that reads them.
+A map, not the proof: read the code before stating a fact. If they differ, trust the code and propose the fix (kit-update skill).
 
 ## Where it lives
 C# writes the source rows (orders, POs, `Stock`); triggers keep table `Inventory` (one row per item).
 | Figure | Kept by (SQL) | Read by (C#) |
 |---|---|---|
 | Warehouse, showroom | [inferred from code: 1_DBObjects.sql › TRG_Inventory_INS @ 5b26475] | — |
-| Forward orders, picked/packed | [inferred from code: 1_DBObjects.sql › TRG_Inventory_OD_INS, TRG_Inventory_OD_UPD @ 5b26475] | — |
+| Forward orders, picked/packed | [inferred from code: 1_DBObjects.sql › TRG_Inventory_OD_INS, TRG_Inventory_OD_UPD, TRG_Inventory_OD_DEL, TRG_Inventory_Orders_UPD @ 5b26475] | — |
 | Back orders | [inferred from code: 1_DBObjects.sql › TRG_Inventory_BOD_INS @ 5b26475] | — |
 | Goods in, outstanding POs | [inferred from code: 1_DBObjects.sql › TRG_Inventory_POI_INS, TRG_Inventory_POD_INS @ 5b26475] | — |
-| Allocated | [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel, TRG_Inventory_Item_UPD @ 5b26475] | — |
+| Allocated | [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel, TRG_AllocateStockAfterInsert, TRG_AllocateStockAfterUpdate_New, TRG_AllocateStockAfterDelete, TRG_Inventory_Item_UPD @ 5b26475] | C# also edits `Items.UnitsAllocated`: [inferred from code: frmXtraFormOrdersAddEdit.cs › AllocateStock, StockManagementForDeallocation; frmXtraFormOrdersPicking.cs › StockManagementForDeallocationAsync @ 5b26475] |
 | Total, available, sold | [inferred from code: 1_DBObjects.sql › VW_InventoryItemsNew, GetInventoryItemsNew @ 5b26475] | [inferred from code: InventoryBLL.cs › GetInventoryItemsNew @ 5b26475] |
 
 ## Rules (sources: the table)
 1. To explain a stock figure, read the trigger, not only the C#.
 2. A `Stock` row adds its units to warehouse or showroom, by location.
-3. `FORWARDORDER` lines add to forward-order units. Picked/packed counts packed units once non-zero, else picked.
-4. **Allocate and release** (order types `THP`, `CHG` skipped).
+3. **Forward-order units** follow the order's status (+ all its line units on entering `FORWARDORDER`, − on leaving) and line inserts, edits and deletes. Picked/packed counts packed units once non-zero, else picked, and is removed when the order goes `ORDERPACKED` → `ORDERSHIPPED`. [inferred from code: 1_DBObjects.sql › TRG_Inventory_Orders_UPD, TRG_Inventory_OD_INS, TRG_Inventory_OD_UPD, TRG_Inventory_OD_DEL @ 5b26475]
+4. **Allocate and release.** Line triggers move `Items.UnitsAllocated` on a new line, a quantity or item change, a quotation/forward/back-order flag change, a line delete, and on picking (`ORDERINPICKING` → `ORDERPICKED` with nothing picked before releases the line's allocation, remark "Qty Picked."). Order-level events below skip types `THP` and `CHG`; the delete trigger skips `THP` only. [inferred from code: 1_DBObjects.sql › TRG_AllocateStockAfterInsert, TRG_AllocateStockAfterUpdate_New, TRG_AllocateStockAfterDelete @ 5b26475]
    - A forward order moving from `FORWARDORDER` to `ORDERAWAITINGPAYMENT` or `ORDERAWAITINGPICKING` adds its lines' allocated units to `Items.UnitsAllocated`, which is copied into `Inventory`.
-   - `ORDERCANCELLED` subtracts them (not below 0) and returns picked units to `Stock`. This is skipped when a forward order or quotation is cancelled from awaiting approval, on hold or forward order.
+   - `ORDERCANCELLED`, per allocated line, one way or the other: units picked go back to `Stock` and `Items.UnitsAllocated` is left as it is; with nothing picked, `Items.UnitsAllocated` falls by the line's allocated units (not below 0) and an `OUT` row goes to `AllocatedStockMovements`. Either way `OrderDetails.UnitsAllocated` becomes 0 (old value kept in `UnitsDeallocated`). Skipped when a forward order or quotation is cancelled from awaiting approval, on hold or forward order. [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel @ 5b26475]
 5. **Goods in.** A receipt on a PO line in status `OUTSTANDING` or `COMPLETED` adds received − allocated. Outstanding falls by received, for `OUTSTANDING` lines only.
 6. **Reading.** Total = warehouse + showroom + goods in. Available = Total − allocated, never below 0; SoldOver is the negative shortfall. Sold YTD and prior year go by the invoice date's calendar year.
 
@@ -30,5 +30,7 @@ C# writes the source rows (orders, POs, `Stock`); triggers keep table `Inventory
 
 ## Known quirks [assumption: confirm each with the team]
 - **Disabled and duplicate triggers** (difference). `TRG_Stock_INS_UPD_OLD` and `TRG_StockMovementLog_UPD` are disabled, and `_NEW`/`_OLD` variants coexist; check which is live.
-- **`GetInventoryUnits*`** (difference): only the older view `VW_InventoryItems` calls them. Is that view still used?
+- **`GetInventoryUnits*`** (difference): only `GetInventoryUnitsOutstandingOrder` is called (by `VW_InventoryItems`, still used by the inventory screen through `GetInventoryItems` and by Sage item history through `InsertItemsHistory`); the other six have no caller.
 - **Other PO statuses** (pattern-risk): receipts on lines not `OUTSTANDING`/`COMPLETED` don't change goods in.
+- **Picked lines on cancel** (difference). Cancel doesn't lower `Items.UnitsAllocated` for a line with units picked, because picking already released it (`ORDERINPICKING` → `ORDERPICKED`). [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel, TRG_AllocateStockAfterUpdate_New @ 5b26475]
+- **One order per update** (pattern-risk). The cancel trigger reads status and order number into single variables, so an `UPDATE` of several orders at once is handled as one. One order can't hold two lines of one item (`UK_OrderDetails`). [inferred from code: 1_DBObjects.sql › TRG_AllocateStockOrderLevel @ 5b26475]
