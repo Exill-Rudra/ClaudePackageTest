@@ -26,6 +26,7 @@ A map, not the proof: read the code before stating a fact. If they differ, trust
 - **Allocated.** Stocked item, 10 ordered, 6 available, not forward: `UnitsAllocated` 6; forward order: 0.
 
 ## Known quirks [assumption: confirm each with the team]
+- **Unknown dispatch code is ignored** (pattern-risk). `CreateOrderFromAPI` sets `DispatchID` only when `DispatchMethodCODE` matches a `DISPATCHCODE` row (any case); a blank or mistyped code leaves it null with no error, and validation never checks it. The desktop web import instead falls back to the default delivery address's dispatch method. [inferred from code: OrdersBLL.cs › CreateOrderFromAPI; frmXtraFormCustomers.cs › ImportBulkWebOrdersAsync @ 5b26475] [assumption: whether every caller always sends a code; the web shop's payload would confirm it]
 - **Import skips validation** (difference). The desktop web import doesn't call `ValidateOrderPostDataFromAPI`, so the API's checks (duplicate `WebOrderNum`, active address…) don't apply there.
 - **Where the SO number is set** (difference). Neither `CreateOrderFromAPI` nor the order screen assigns `OrderNo`, and no default or trigger in `Assets/DB` does; `GenerateSONumber` is called only by back-order conversion. Is a DB default kept outside the scripts?
 - **`…API` procedures** (difference): mapped in EF, not in any `Assets/DB` script.

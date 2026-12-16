@@ -19,6 +19,7 @@ SQL: `object › path:line` and declared types only, never SQL text.
 - Screens and reports: <how each loads and saves the value: the save-method line AND the designer binding line>
 - Scripts and EF: <new upgrade script; EF regeneration; seed rows>
 - Company databases: <every company | master only | none>: <why>
+- Business decisions: <for a new or changed business rule, the decisions it raises: is it allowed (legal), VAT and finance treatment, refunds or later changes, partial payment; named for the business to decide, not answered; or "none: <why>">
 
 **Also noticed:** <outside the checklist, in code you read: one line each, `file › symbol  path:line`, bug or pattern-risk; or "none">
 **Not checked:** <searches not run, dynamic SQL, reflection, other repos, live data>

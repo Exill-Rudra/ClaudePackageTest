@@ -72,7 +72,9 @@ function Get-HiddenFlag([string]$Path, [string]$Line) {
 }
 
 try {
-    $words = @($Term.Trim() -split '[\s_.:-]+' | Where-Object { $_ })
+    $Term = $Term.Trim()   # v0.7.1: 'GB' or "next day" is searched as GB / next day; the check below is unchanged
+    if ($Term.Length -ge 2 -and $Term[0] -eq $Term[-1] -and $Term[0] -in @([char]39, [char]34)) { $Term = $Term.Substring(1, $Term.Length - 2).Trim() }
+    $words = @($Term -split '[\s_.:-]+' | Where-Object { $_ })
     if ($Term -cnotmatch '^[A-Za-z0-9_][A-Za-z0-9_ .:-]{0,79}$' -or $words.Count -lt 1 -or $words.Count -gt 6) {
         throw 'give one name or a short phrase: letters, digits, space and _ . : - only (up to 6 words)'
     }
