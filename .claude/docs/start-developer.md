@@ -6,7 +6,7 @@ a person reviews and merges every change.
 
 ## Install or update
 1. Copy the kit's `.claude/` folder into the root of your Phoenix clone (on an update, replace the old one).
-   Ketan gives you the copy until `.claude/` is committed to the repo.
+   The kit owner gives you the copy until `.claude/` is committed to the repo.
 2. Start `claude` in the clone and accept the trust prompt once (until then the kit's allow list is ignored).
 3. Your kit version is the one line in `.claude/VERSION`, for example `kit 1a2b3c4 2026-12-10`.
 Windows needs nothing else (the checks run on the built-in PowerShell). Details: `.claude/docs/install.md`.
@@ -40,15 +40,15 @@ Want to see a plan before any edit? Use plan mode (Shift+Tab). Small fixes outsi
 Work on a feature branch (`feature/<ticket>-<name>`). Open the PR from the template (`.github/pull_request_template.md`).
 
 ## Auto mode (Samuel, 10 Dec)
-Stay in the default mode until Ketan says auto mode is allowed. Then:
+Stay in the default mode until the kit owner says auto mode is allowed. Then:
 - **Use auto mode only on your own working branch, never on Development, QA, Staging or main.**
-- **If Claude or the kit ever reports that kit files (`.claude/`) changed, stop and check with Ketan before
+- **If Claude or the kit ever reports that kit files (`.claude/`) changed, stop and check with the kit owner before
   you go on.**
 Why: in auto mode a script can still change kit files. The kit reports it when Claude finishes its turn, not
-straight after the command; Ketan's review of any `.claude/` change in the PR is the real control.
+straight after the command; the PR review of any `.claude/` change is the real control.
 
 ## When Claude is wrong
-Send Ketan three things: your question, Claude's answer (or a screenshot), and the `.claude/VERSION` line.
+Send the kit owner three things: your question, Claude's answer (or a screenshot), and the `.claude/VERSION` line.
 If Claude says a note is out of date, it proposes the corrected line as a diff (`kit-update`): forward that too.
 
 ## Samuel's chat plugin

@@ -27,7 +27,7 @@ A map, not the proof: read the code before stating a fact. If they differ, trust
 - **Credit warning.** Limit £5,000, balance £3,200, in progress £1,500, new order £600: exceeded by £300 (6%); the user sees the warning and can still confirm.
 - **Band change.** Band `Discount` 10 → 12: a new line at £10.00 sells at £8.80 (was £9.00); a line saved earlier stays £9.00 until refreshed.
 
-## Known quirks [assumption: confirm each with Ketan]
+## Known quirks [assumption: confirm each with the team]
 - **School flag hidden** (difference). The band edit screen's `FlatDiscountable` box IS saved, through its data binding (the hand-copy line is commented out), but its layout item is hidden (`Visibility = Never`), so users can't set it: a band becomes a school band only by a data script. [inferred from code: frmXtraFormCustomersPriceBandAddEdit.Designer.cs:1506, :1627; frmXtraFormCustomersPriceBandAddEdit.cs:249, :254 @ 5b26475]
 - **Forward-order credit % divides by the limit** (bug). With `CreditLimit` 0 the forward-order screen divides by zero; the order screen guards it (`== 0 ? 1`). [inferred from code: FrmXtraFormForwardOrders.cs › (percentage) @ 5b26475]
 - **Pricing-year tables** (difference): SQL creates `Customers_2024` and `Customers_2025`, but the EF model has only `Customers_2024`. Is a new `Customers_<year>` made each year, and by whom? [inferred from code: 1_DBObjects.sql › CREATE TABLE Customers_2024, Customers_2025; Phoenix.EFCore/Customers_2024.cs @ 5b26475]

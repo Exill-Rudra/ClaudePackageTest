@@ -28,7 +28,7 @@ C# writes the source rows (orders, POs, `Stock`); triggers keep table `Inventory
 - **Available.** Warehouse 40, showroom 5, goods in 10, allocated 48: Total 55, Available 7. With 60 allocated: Available 0, SoldOver −5. [inferred from code: 1_DBObjects.sql › VW_InventoryItemsNew @ 5b26475]
 - **Goods in.** An `OUTSTANDING` PO line receives 12 units, 5 allocated: goods in +7, outstanding −12. On a `COMPLETED` line: goods in +7, outstanding unchanged. [inferred from code: 1_DBObjects.sql › TRG_Inventory_POI_INS @ 5b26475]
 
-## Known quirks [assumption: confirm each with Ketan]
+## Known quirks [assumption: confirm each with the team]
 - **Disabled and duplicate triggers** (difference). `TRG_Stock_INS_UPD_OLD` and `TRG_StockMovementLog_UPD` are disabled, and `_NEW`/`_OLD` variants coexist; check which is live.
 - **`GetInventoryUnits*`** (difference): only `GetInventoryUnitsOutstandingOrder` is called (by `VW_InventoryItems`, still used by the inventory screen through `GetInventoryItems` and by Sage item history through `InsertItemsHistory`); the other six have no caller.
 - **Other PO statuses** (pattern-risk): receipts on lines not `OUTSTANDING`/`COMPLETED` don't change goods in.

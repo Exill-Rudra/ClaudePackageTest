@@ -26,7 +26,7 @@ A map, not the proof: read the code before stating a fact. If they differ, trust
 - **Number.** Invoice row `ID` 1234 → `InvoiceNo` 501234; the next credit note, `ID` 1235 → 501235.
 - **Due date.** Order 1 Mar, no due date, terms `30DAYS`, shipped 10 Mar: due 9 Apr (today + 30), not 31 Mar.
 
-## Known quirks [assumption: confirm each with Ketan]
+## Known quirks [assumption: confirm each with the team]
 - **`OrderID` is shared by orders and returns** (bug). `CreateInvoiceAsync` checks "any invoice with this `OrderID`" without the type. If return 42 already has a `CRD` with `OrderID` 42, shipping order 42 creates no invoice (packing says "Invoice data already created"). [inferred from code: frmXtraFormCommon.cs › CreateInvoiceAsync, CreateInvoiceOrderReturnAsync; frmXtraFormOrdersPacking.cs › CreateInvoiceForShippedOrder @ 5b26475]
 - **`OrderReturn` tables and procs** (difference): not defined in `Assets/DB`, like `GetOrderReturns`; where is their script?
 - **`EXPORTED` before the Sage import** (pattern-risk). Invoices are saved as `EXPORTED` before ImportPlus runs, and the invoice run never checks its exit code (the customer run does). If the import fails, the invoices stay `EXPORTED` and are never sent again; debug builds never run the import. [inferred from code: FrmXtraFormSAGEService.cs › ProcessInvoicesAsync, ProcessCustomersAsync @ 5b26475]

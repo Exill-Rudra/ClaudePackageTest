@@ -6,14 +6,14 @@ Paths: screens are under `PhoenixWin/Views/<folder>/`, BLL under `PhoenixReposit
 
 ## How a request flows (most modules; some look-up lists such as couriers and price bands read `_unitOfWork.<Entity>.GetAll()` in the screen)
 Screen (`FrmXtraForm…`, a `FrmXtraFormCrud` list or a `FrmXtraFormCrudSave` edit dialog) → static `…BLL.Get…Async` → `internal static …DAL.Get…Async` → `DbContextFactory.Create().GetProcedures().<Proc>Async(filterQuery)` → stored procedure `dbo.<Proc>` → result mapped to a DTO with AutoMapper (`MapperConfig.cs`). Saves go the other way through the unit of work: `_unitOfWork.<Entity>.AddOrUpdate(entity)` then `_unitOfWork.Complete()`. [inferred from code: InvoicesBLL.cs › GetInvoicesAsync; InvoicesDAL.cs › GetInvoicesAsync; FrmXtraFormCustomersAddEdit.cs › (save: AddOrUpdate, Complete) @ 5b26475]
-**35 of the 126 procedures mapped in `Innovation2EntitiesProcedures.cs` are not defined in any `Assets/DB` script**, including every `…API` procedure, `GetOrderReturns`, `GetOrderReturnDetails`, `GetPriceBands`, `GetSizes`, `GetColors`, `GetCustomersProspects`, `GetCalendarEvents`. For those, SQL can't be read from the repo. [inferred from code: Innovation2EntitiesProcedures.cs vs 1_DBObjects.sql › CREATE PROCEDURE names @ 5b26475] Where they are kept: [assumption: confirm with Ketan]
+**35 of the 126 procedures mapped in `Innovation2EntitiesProcedures.cs` are not defined in any `Assets/DB` script**, including every `…API` procedure, `GetOrderReturns`, `GetOrderReturnDetails`, `GetPriceBands`, `GetSizes`, `GetColors`, `GetCustomersProspects`, `GetCalendarEvents`. For those, SQL can't be read from the repo. [inferred from code: Innovation2EntitiesProcedures.cs vs 1_DBObjects.sql › CREATE PROCEDURE names @ 5b26475] Where they are kept: [assumption: confirm with the team]
 List procs take a `filterQuery` string built by the screen (for example `" and I.CustomerID = 5"`). [inferred from code: FrmXtraFormInvoices.cs › (filterCriteria) @ 5b26475]
 
 ## Menu → screen
 - The side menu is a DevExpress accordion in `frmMDIXtraFormMain`. Each entry's `AccessibleName` is the **form class name**; `OpeningSideBarForms` finds that type by reflection and opens it as an MDI tab with `FormScopeFactory.CreateForm`. [inferred from code: frmMDIXtraFormMain.cs › OpeningSideBarForms @ 5b26475]
 - At start-up `InsertFormMasterData` copies every menu entry into table `FormMaster` (`FormName` = element, `FormDisplayName` = menu text, `OrgFormName` = form class). Edit dialogs are seeded there with `FormType = 'DIALOG'`. Permissions key on `FormMaster.OrgFormName`. [inferred from code: frmMDIXtraFormMain.cs › InsertFormMasterData, ProcessElements; 3.2_DataSeed.sql › INSERT INTO dbo.FormMaster @ 5b26475]
 - Top-level groups (seed): Sales, Purchasing, Inventory, Products, Users & Roles, System, Exit. [inferred from code: 3.2_DataSeed.sql › INSERT INTO dbo.FormMaster @ 5b26475]
-- The menu text and which group each list screen sits under are set in the main form's designer, which this map does not read. Group per screen below follows its `Views/` folder. [assumption: confirm with Ketan]
+- The menu text and which group each list screen sits under are set in the main form's designer, which this map does not read. Group per screen below follows its `Views/` folder. [assumption: confirm with the team]
 - To find the menu text for a screen: `git grep -n '"<FormClassName>"' -- 'PhoenixWin/Views/frmMDIXtraFormMain.Designer.cs'` (a symbol search; don't open the designer).
 
 ## Modules: list screen → edit screen → BLL → DAL → procs → main tables
@@ -44,10 +44,10 @@ List procs take a `filterQuery` string built by the screen (for example `" and I
 
 Row tags:
 - Orders, back orders, invoices, invoice search, returns, customers, products, items, stock, purchasing, users, permissions, settings, companies: [inferred from code: each list screen's `.cs` › its `…BLL.Get…Async` call; each BLL › DAL method; each DAL › `GetProcedures().<Proc>Async`; procedure bodies in 1_DBObjects.sql › FROM/JOIN @ 5b26475]
-- `GetOrderReturns` and `GetOrderReturnDetails` are mapped in `Innovation2EntitiesProcedures.cs` but are **not defined in any script in `Assets/DB/`**, nor is the `OrderReturn` table, so their tables are not traced. How a return becomes a `CRD` credit note is traced in `invoices.md`. [assumption: confirm with Ketan where these procedures are kept]
-- Order workflow screens filter `GetOrders` by status: [assumption: confirm with Ketan] (not each screen traced).
+- `GetOrderReturns` and `GetOrderReturnDetails` are mapped in `Innovation2EntitiesProcedures.cs` but are **not defined in any script in `Assets/DB/`**, nor is the `OrderReturn` table, so their tables are not traced. How a return becomes a `CRD` credit note is traced in `invoices.md`. [assumption: confirm with the team where these procedures are kept]
+- Order workflow screens filter `GetOrders` by status: [assumption: confirm with the team] (not each screen traced).
 - Customer sub-lists and goods in: [inferred from code: each DAL › `GetProcedures().<Proc>Async`; frmXtraFormGoodsReceived.cs › SaveAsync; frmXtraFormGoodsAllocation.cs › PrepareStockAndPODToSave @ 5b26475] (K3b; details in `customers.md`, `purchasing.md`).
-- Look-ups and reports: names from the form classes and BLL file names only; DAL and procs not traced. [assumption: confirm with Ketan]
+- Look-ups and reports: names from the form classes and BLL file names only; DAL and procs not traced. [assumption: confirm with the team]
 
 ## Which screen for which question
 - "The list of invoices" = `FrmXtraFormInvoices` (`InvoicesBLL.GetInvoicesAsync` → `InvoicesDAL.GetInvoicesAsync` → `GetInvoices`; the sync `FetchGridData` path uses `InvoicesBLL.GetInvoices`). `FrmXtraFormInvoiceSearch` is a separate line-level search (`GetInvoiceSearchData`). [inferred from code: FrmXtraFormInvoices.cs › (GetInvoicesAsync call); FrmXtraFormInvoiceSearch.cs › (GetInvoiceSearchDataAsync call) @ 5b26475]

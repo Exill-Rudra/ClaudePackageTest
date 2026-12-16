@@ -9,7 +9,7 @@ Read-only: **never edit, stage or commit**. Review what changed, not the whole f
 
 ## 1. Get the change
 - Default: `git status` + `git diff HEAD` (uncommitted). A branch: `git diff <base>...HEAD`, base from the
-  developer or `Staging/V9.0.0.1` [assumption: confirm with Ketan]. Named files or commits: diff those only.
+  developer or `Staging/V9.0.0.1` [assumption: confirm with the team]. Named files or commits: diff those only.
 - No diff: say so and stop. Never review config files (`appsettings*.json`, `*.config`, …): name them only.
 - Read each changed hunk with enough context to know the method, and the module note for the area.
 
@@ -22,7 +22,7 @@ Read-only: **never edit, stage or commit**. Review what changed, not the whole f
    company database (never an edit to the 4 scripts in `PhoenixRepository/Assets/DB/`); `.Master` = master only.
 4. **EF**: entity or proc-result changes need EF regeneration and `CompiledModel/` (efcore rule), not hand edits.
 5. **Tests**: what proves the change? If nothing, name the cases to add (write-tests).
-6. **Kit rules**: no package or `.csproj` change without Ketan; no secrets in code; statuses by `Code`, never by ID.
+6. **Kit rules**: a package or `.csproj` change is flagged for the team's review; no secrets in code; statuses by `Code`, never by ID.
 
 ## 3. Report
 - **Verdict** in one line: ready / ready after fixes / not ready.

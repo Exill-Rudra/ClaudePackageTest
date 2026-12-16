@@ -14,7 +14,7 @@
 #   kit-files              189   an edit inside .claude/ or eval/
 #   git-dir                193   an edit inside .git/ (config and hooks make git run programs)
 #   released-script        197   an edit to an existing script in PhoenixRepository/Assets/DB/
-#   ef-generated           201   CompiledModel/: blocked; another generated EF Core file ASKS (v0.5, pending Ketan), blocked when nobody can be asked
+#   ef-generated           201   CompiledModel/: blocked; another generated EF Core file ASKS (v0.5, pending the team), blocked when nobody can be asked
 #   protected-branch       215  any edit while on a protected branch or a detached HEAD (v0.6: except Write of a NEW docs/team/lessons/*.md)
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1

@@ -1,6 +1,6 @@
 ---
 name: compat-check
-description: Reports on Phoenix's NuGet packages and .NET versions: outdated, deprecated or vulnerable packages, obsolete-API warnings and framework support. Use when asked "are our packages up to date / risky / vulnerable?", "can we upgrade X?", "is X compatible with .NET 10?" or for a dependency or security audit. A report only: it never changes a package or project file (Ketan decides).
+description: Reports on Phoenix's NuGet packages and .NET versions: outdated, deprecated or vulnerable packages, obsolete-API warnings and framework support. Use when asked "are our packages up to date / risky / vulnerable?", "can we upgrade X?", "is X compatible with .NET 10?" or for a dependency or security audit. A report only: it never changes a package or project file (the developer decides).
 ---
 
 # compat-check
@@ -31,5 +31,5 @@ read `NuGet.config`** (or any config file).
 - **Fix version**: for each vulnerable package, the lowest version outside the advisory's affected range (the
   advisory page or `dotnet package search <id> --exact-match`); prefer it to a major upgrade. Unknown: say so.
 - **Recommendation**: what to update first and why (vulnerable before outdated), the risk of each (breaking
-  majors, DevExpress licence and designer, EF Core tooling), and that **Ketan decides**; nothing was changed.
+  majors, DevExpress licence and designer, EF Core tooling), and that **the developer decides**; nothing was changed.
 - **Not checked**: projects that didn't restore, commands that didn't run.

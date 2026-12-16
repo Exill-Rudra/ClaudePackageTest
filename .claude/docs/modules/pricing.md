@@ -31,7 +31,7 @@ A charge type is a `Charges` row; its `CalculationMethod` is `FR` (flat: Selling
 - **School band.** £12.00, school 10%, finishes £2.50, 3 units, `T1`, VAT 20%: Selling 12.00 + 1.20 = £13.20; Total (13.20 + 2.50) × 3 = £47.10; VAT £9.42; line total £56.52.
 - **Discount.** £8.00, discount 15%, 10 units, `T1`, VAT 20%: Selling 8.00 − 1.20 = £6.80; Total £68.00; VAT £13.60; line total £81.60. Non-`T1`: VAT £0, line total £68.00.
 
-## Known quirks [assumption: confirm each with Ketan]
+## Known quirks [assumption: confirm each with the team]
 - **Starting price** (difference). OrdersBLL and the back-order and invoice screens start from the item's list price; the order and return screens only when flagged; OrderDetailsBLL and OrderReturnDetailsBLL from the line's current price. [inferred from code: frmXtraFormOrdersAddEdit.cs › CalculateOrderDetailsColumnsAsync; OrderDetailsBLL.cs › CalculateOrderDetailsColumnsForAVUnits @ 5b26475]
 - **School band is a markup** (pattern-risk): added to the price, though the SQL column is named `Discount`.
 - **Whole-number SQL rates** (bug). `GetSchoolRate`, `GetDiscountRate` and both `_2024` copies are `returns decimal` (decimal(18,0)): 7.5% becomes 8% (£0.96 on £12.00, not £0.90), and a rate under 0.5% becomes 0, so a school band below 0.5% prices as an ordinary band.

@@ -20,11 +20,11 @@ Status codes are rows in `Statuses` (type in `StatusTypes`), read with `Statuses
 ## Orders (details: `docs/modules/orders.md`)
 - **SO / BO / MN numbers**: `SO` + yy + 6 digits (order), `BO` + yy + 4 (back order), `MN` + yy + 4 (manifest). [inferred from code: OrdersBLL.cs › GenerateSONumber, GenerateMNNumber; BackOrdersBLL.cs › GenerateBONumber @ 5b26475]
 - **Order type** (`OrderType`): `STO` stock, `SPO` special, `FNO` finishes only, `THP` third party, `CHG` charges. [inferred from code: 3.2_DataSeed.sql › INSERT INTO dbo.OrderType @ 5b26475]
-- **Back order**: the part of an order that can't be supplied yet (`BackOrders`) [assumption: confirm with Ketan]; converted to a new SO with `CreateOrders` when stock arrives. [inferred from code: FrmXtraFormBackOrders.cs › CreateOrders @ 5b26475]
-- **Forward order**: an order for later dispatch [assumption: confirm with Ketan], status `FORWARDORDER`, confirmed by email (`FORWARDORDERCONFIRMATION`). [inferred from code: frmXtraFormCommon.cs › (FORWARDORDER lookup) @ 5b26475]
+- **Back order**: the part of an order that can't be supplied yet (`BackOrders`) [assumption: confirm with the team]; converted to a new SO with `CreateOrders` when stock arrives. [inferred from code: FrmXtraFormBackOrders.cs › CreateOrders @ 5b26475]
+- **Forward order**: an order for later dispatch [assumption: confirm with the team], status `FORWARDORDER`, confirmed by email (`FORWARDORDERCONFIRMATION`). [inferred from code: frmXtraFormCommon.cs › (FORWARDORDER lookup) @ 5b26475]
 - **Manifest**: courier dispatch list for shipped orders (`FrmXtraFormMailManifestOrder`, report `XtraReportManifest`, number MN…).
-- **Finishes**: decoration added to products (print method, bagging) [assumption: confirm with Ketan]: `Finishes` per customer, `OrderFinishes`/`InvoiceFinishes` on documents, price in `FinishesPrice`; types `FINISHTYPE`, `FINISHPRINTMETHOD`, `BAGGING`. [inferred from code: FrmXtraFormCustomerFinishes.cs › (GetStatusID calls); Phoenix.EFCore/OrderFinish.cs @ 5b26475]
-- **AV units**: `AvailableUnits`, the units on a line that stock can cover now [assumption: confirm with Ketan]; priced by `OrderDetailsBLL.CalculateOrderDetailsColumnsForAVUnits`. [inferred from code: OrderDetailsBLL.cs › CalculateOrderDetailsColumnsForAVUnits @ 5b26475]
+- **Finishes**: decoration added to products (print method, bagging) [assumption: confirm with the team]: `Finishes` per customer, `OrderFinishes`/`InvoiceFinishes` on documents, price in `FinishesPrice`; types `FINISHTYPE`, `FINISHPRINTMETHOD`, `BAGGING`. [inferred from code: FrmXtraFormCustomerFinishes.cs › (GetStatusID calls); Phoenix.EFCore/OrderFinish.cs @ 5b26475]
+- **AV units**: `AvailableUnits`, the units on a line that stock can cover now [assumption: confirm with the team]; priced by `OrderDetailsBLL.CalculateOrderDetailsColumnsForAVUnits`. [inferred from code: OrderDetailsBLL.cs › CalculateOrderDetailsColumnsForAVUnits @ 5b26475]
 - **Allocated** (`UnitsAllocated`): units reserved for orders, kept by triggers (`stock.md`).
 
 ## Invoices and returns
@@ -47,4 +47,4 @@ Status codes are rows in `Statuses` (type in `StatusTypes`), read with `Statuses
 | `STOCKMOVEMENT` | stock movement reasons |
 | `SHIPPINGTERMS`, `CURRENCY` | purchase orders |
 | `CPROSPECTSTATUS`, `ORDERCHECKS`, `CALENDAREVENTTYPE`, `CALENDAREVENTLOCATION` | prospects, order checks, calendar |
-[inferred from code: `git grep -ohE '"[A-Z]{4,}"' -- '*.cs'` near `GetStatusID`/`GetStatusesAsync` @ 5b26475] Meaning of each report-layout type: [assumption: confirm with Ketan]
+[inferred from code: `git grep -ohE '"[A-Z]{4,}"' -- '*.cs'` near `GetStatusID`/`GetStatusesAsync` @ 5b26475] Meaning of each report-layout type: [assumption: confirm with the team]

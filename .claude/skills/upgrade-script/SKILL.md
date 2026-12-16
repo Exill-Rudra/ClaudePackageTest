@@ -14,7 +14,7 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
   If it exists, **say so first** (type, entity, DTO, screen) and ask what is really wanted (longer? another type?
   a second field?), with your default. **Write no script in that reply**; draft it once the developer answers.
 - **Archive copies**: `Customers`, `Items` and `PriceBands` have `_2024` and `_2025` tables. Say whether the
-  change belongs there too; default no [assumption: confirm with Ketan].
+  change belongs there too; default no [assumption: confirm with the team].
 - **Which databases**: every company database (company tables), or master only (`Phoenix.EFCore.Master` tables).
 - **Dependants**: `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Table>` and `<Column>` list the procs,
   views, functions, triggers and indexes that use it, the log DB table, and the C# (the table name misses the
@@ -31,11 +31,11 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
   OBJECT_ID(N'dbo.<Table>') AND name = N'<Column>')`; `CREATE OR ALTER` for procs, functions and views;
   `IF OBJECT_ID(N'dbo.<Table>', N'U') IS NULL` for a table. New columns are `NULL` or have a named DEFAULT.
 - Match `1_DBObjects.sql`'s style: `[dbo].[Name]`, `GO` between batches, one `PRINT N'…';` per step.
-- Format, file name and folder: [assumption: confirm with Ketan]. There is no numbered upgrade folder and no
+- Format, file name and folder: [assumption: confirm with the team]. There is no numbered upgrade folder and no
   released sample yet (access tracker row 27). Never add the change to `1_DBObjects.sql`.
 - **Where it goes:** while planning, show it in the reply. Once the developer approves, write it as a new UTF-8 file, at
   the path they give or `PhoenixRepository/Assets/DB/Upgrade_<yyyyMMdd>_<Change>.sql` [assumption: the team's release
-  folder and name, confirm with Ketan]. Never run it.
+  folder and name, confirm with the team]. Never run it.
 
 ## 3. After the script (point to the recipe, don't repeat it)
 - EF model (efcore rule; recipe step 3): entity and context added as the generator would when implementing; the developer

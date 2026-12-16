@@ -25,7 +25,7 @@ A map, not the proof: read the code before stating a fact. If they differ, trust
 - **Allocate.** Allocate the 12: 10 to location A, 2 to location B: `Stock` A +10, B +2, goods in −12, two `POALLOCATED` movements.
 - **Number.** `PO260417` → `PO260418`; the first PO of 2027 → `PO270001`.
 
-## Known quirks [assumption: confirm each with Ketan]
+## Known quirks [assumption: confirm each with the team]
 - **One-row variables in the stock trigger** (pattern-risk). `TRG_PurchaseOrderDetails_Stock_UPD` reads current/new units into scalar variables; when several lines are allocated in one save, the `StockMovements` balance may come from one line only. [inferred from code: 1_DBObjects.sql › TRG_PurchaseOrderDetails_Stock_UPD @ 5b26475]
 - **Receipt author** (difference). The receipt row takes `CreatedBy` from the PO line (who created the line), not the user who received it. [inferred from code: 1_DBObjects.sql › TRG_PurchaseOrderDetails_Insert_UnitReceived @ 5b26475]
 - **4-digit PO sequence and "latest row" numbering** (pattern-risk): same limits as back-order numbers (`orders.md`).

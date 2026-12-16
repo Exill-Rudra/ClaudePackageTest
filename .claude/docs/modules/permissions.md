@@ -33,7 +33,7 @@ A map, not the proof: read the code before stating a fact. If they differ, trust
 - **New screen.** Open it from the menu once per company (makes `FormMaster`), then script its `FormActions`.
 - **New role.** Roles screen per company DB; grant menu and buttons; set on users. [inferred from code: FrmXtraFormRolesAddEdit.cs › AddOrUpdate @ 5b26475]
 
-## Known quirks [assumption: confirm each with Ketan]
+## Known quirks [assumption: confirm each with the team]
 - **New screens can't get button rights** (bug). Add a menu screen after the `ACTION` codes exist: no `FormActions` rows, so the editor never lists it and non-admins never see its coded buttons.
 - **Duplicate grants** (bug). New grants have no ID and the grid isn't reloaded after Save. Tick a cell, Save, untick, Save: an inactive second row is added, the first stays active, the button still shows. [inferred from code: FrmXtraFormRoleWiseFormActions.cs › AddChangedItem, Save @ 5b26475]
 - **Admin checks differ** (difference). Role `admin` gets all buttons (case ignored) but a filtered menu (exact case).
@@ -42,5 +42,5 @@ A map, not the proof: read the code before stating a fact. If they differ, trust
 - **`IsReadOnly`** (difference): in the EF model, not in the script's table or `GetRoleWiseForms`. [inferred from code: RoleWiseForm.cs › IsReadOnly @ 5b26475]
 
 ## Open questions
-- The seed has the `ACTION` type but no `ACTION` codes. Where do a new company's codes come from? [assumption: confirm with Ketan]
-- One role per user: intended? [assumption: confirm with Ketan]
+- The seed has the `ACTION` type but no `ACTION` codes. Where do a new company's codes come from? [assumption: confirm with the team]
+- One role per user: intended? [assumption: confirm with the team]

@@ -9,7 +9,7 @@
 # What it runs
 #   changes   git diff HEAD --name-only plus untracked files (the uncommitted change; nothing else is read).
 #   build     Windows: dotnet build Phoenix.sln, the whole solution incl. PhoenixWin and Phoenix.SAGEService
-#             [assumption: confirm the command with Ketan]. Elsewhere (WSL, Linux): dotnet build of Phoneix.API, which
+#             [assumption: confirm the command with the team]. Elsewhere (WSL, Linux): dotnet build of Phoneix.API, which
 #             also builds PhoenixRepository, Phoenix.EFCore and Phoenix.EFCore.Master; a changed Windows-only project
 #             (PhoenixWin, Phoenix.SAGEService, Phoenix.xUnitTest) is a NOTE "not built here" with the Windows command.
 #             No dotnet on PATH: "build blocked: .NET SDK not found" (FAIL).

@@ -8,7 +8,7 @@ description: Writes or plans xUnit tests for Phoenix logic in the Phoenix.xUnitT
 ## 1. Read the project live (never from memory)
 - `Phoenix.xUnitTest/Phoenix.xUnitTest.csproj`: target framework, xUnit version, and its `ProjectReference`s.
   Testing BLL code needs a reference to `PhoenixRepository/Phoenix.Repository.csproj`; adding one is a `.csproj`
-  edit: **ask first**. Never add, remove or update a package (Ketan decides).
+  edit: **ask first**. Never add, remove or update a package (the developer decides).
 - The existing tests (`git ls-files Phoenix.xUnitTest`): note any that can't pass anywhere (a hard-coded exe path)
   so you run only yours.
 
@@ -23,7 +23,7 @@ description: Writes or plans xUnit tests for Phoenix logic in the Phoenix.xUnitT
   looked-up values in (an existing parameter or overload), or put the arithmetic behind a small pure C# method
   that both the BLL and the test call. Name the seam and its cost in one line.
 - A seam that changes money or data logic is a code change: plan it first (CLAUDE.md, Making a change).
-- The choice of seam, stub or test database is **Ketan's call** (access tracker row 40): say so. **Never** a live
+- The choice of seam, stub or test database is **the developer's choice**: recommend one and say what it costs. **Never** a live
   or company database, a connection string, or `dotnet ef`.
 
 ## 4. Write, run, report

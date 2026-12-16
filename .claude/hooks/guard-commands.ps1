@@ -972,7 +972,7 @@ try {
         }
         # RULE packages
         if ($Raw -match $Package) {
-            Stop-Call 'packages' 'package versions are not changed by Claude. Report it with /compat-check; Ketan decides.'
+            Stop-Call 'packages' 'package versions are not changed by Claude. Report it with /compat-check.'
         }
         # RULE config (names)
         foreach ($t in @($scan, $flat, $flatAll)) {

@@ -25,7 +25,7 @@ A map, not the proof: read the code before stating a fact. If they differ, trust
 - **Rejected.** `STO`, `WebOrderNum` "W-1001" already used, one line with units 0: 400 with both errors listed; nothing saved.
 - **Allocated.** Stocked item, 10 ordered, 6 available, not forward: `UnitsAllocated` 6; forward order: 0.
 
-## Known quirks [assumption: confirm each with Ketan]
+## Known quirks [assumption: confirm each with the team]
 - **Import skips validation** (difference). The desktop web import doesn't call `ValidateOrderPostDataFromAPI`, so the API's checks (duplicate `WebOrderNum`, active address…) don't apply there.
 - **Where the SO number is set** (difference). Neither `CreateOrderFromAPI` nor the order screen assigns `OrderNo`, and no default or trigger in `Assets/DB` does; `GenerateSONumber` is called only by back-order conversion. Is a DB default kept outside the scripts?
 - **`…API` procedures** (difference): mapped in EF, not in any `Assets/DB` script.

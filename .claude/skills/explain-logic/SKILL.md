@@ -25,13 +25,13 @@ wrong fact is worse than a missing one.
    the note's example when there is one.
 4. **Watch out**: at most 3 surprises a business reader would not expect (the note's Known quirks), one line each.
 5. **How sure**: end each step and each watch-out with exactly one label in brackets:
-   **checked by Ketan** (a note says Ketan confirmed it) / **from the checked notes** / **read from the code**
-   (you read it this session) / **not confirmed** (anything else, including `[assumption: confirm with Ketan]`).
+   **confirmed by the team** (a note says the team confirmed it) / **from the checked notes** / **read from the code**
+   (you read it this session) / **not confirmed** (anything else, including `[assumption: confirm with the team]`).
 6. **For developers**: ONE last line, `file › symbol` for the main steps. The only place for code names.
 
 ## 3. Rules
-- Never invent a rule, figure or name. If the notes and the code don't answer it, say what is not known and that
-  Ketan can check.
+- Never invent a rule, figure or name. If the notes and the code don't answer it, say what is not known and what
+  would confirm it.
 - Logic that is copied (pricing) can differ by screen: say which case you explained and, in one line, how the
   others differ.
 - No kit chatter, no report footer, no commands for the reader. End with one offer, e.g. "Want this shorter for
