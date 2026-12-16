@@ -5,6 +5,8 @@
 #   Line:    "Phoenix kit: notes <names> (verified at <sha>) ...; branch <name> (protected: yes|no)." plus, v0.2, one
 #            "<note>: N tagged file(s) changed since <sha>" per stale note (lib/notes-tags.ps1), plus ".NET SDK not
 #            found" only when it is missing; the PowerShell version is named only inside the PowerShell 7 offer.
+#            v0.6: "Base <remote branch> (last fetch N day(s) ago) has N commit(s) since this branch started, touching the
+#            <top 3 note areas> area(s)" when the base moved; no network call; nothing when the base has no new commits.
 #   Offer:   Windows only, when pwsh.exe is not found and %LOCALAPPDATA%\claude-kit\ps7-declined does not exist.
 #   Snapshot (K1): reads session_id from the hook input and, if this session has none yet (so resume and compact keep
 #            the first one), records the kit folders' state for stop-check.ps1 (lib/snapshot.ps1). One git process.
@@ -84,6 +86,58 @@ try {
             }
             foreach ($k in $unknown.Keys) { $text += " Notes verified at $k, a commit this clone does not have: treat them as unverified." }
         }
+    } catch { }
+    # v0.6: what changed on the base branch since this branch started, as of the last fetch (no network call). Base =
+    # the branch's upstream on a protected branch, else the remote protected branch (newest 6 by commit date) whose
+    # merge-base with HEAD is newest. One line naming the note areas those commits touched; nothing when none.
+    try {
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            $base = ''; $mb = ''
+            if ($prot -eq 'yes' -and $branch -ne 'detached HEAD') {
+                $up = & git -C $proj rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
+                if ($LASTEXITCODE -eq 0 -and $up) { $base = [string]$up; $mb = 'HEAD' }
+            } else {
+                $refs = @(& git -C $proj for-each-ref --sort=-committerdate --format='%(refname:short)' refs/remotes 2>$null |
+                          Where-Object { $_ -match '^[^/]+/(.+)$' -and $Matches[1] -match "(?i)$ProtectedBranch" -and $_ -notmatch '/HEAD$' } | Select-Object -First 6)
+                $runs = @{}
+                foreach ($r in $refs) {
+                    $psi = [Diagnostics.ProcessStartInfo]::new('git')
+                    $psi.Arguments = '-C "' + $proj + '" merge-base HEAD "' + $r + '"'
+                    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
+                    $runs[$r] = [Diagnostics.Process]::Start($psi)
+                }
+                $mbs = @{}
+                foreach ($r in $refs) { $pr = $runs[$r]; $o = $pr.StandardOutput.ReadToEnd().Trim(); [void]$pr.StandardError.ReadToEnd(); $pr.WaitForExit(); if ($pr.ExitCode -eq 0 -and $o) { $mbs[$r] = $o } }
+                if ($mbs.Count -gt 0) {
+                    $keys = @($refs | Where-Object { $mbs.ContainsKey($_) })
+                    $times = @(& git -C $proj show -s --format=%ct @($keys | ForEach-Object { $mbs[$_] }) 2>$null)
+                    $best = -1
+                    for ($i = 0; $i -lt $keys.Count -and $i -lt $times.Count; $i++) { if ([long]$times[$i] -gt $best) { $best = [long]$times[$i]; $base = $keys[$i]; $mb = $mbs[$keys[$i]] } }
+                }
+            }
+            if ($base) {
+                $log = @(& git -C $proj log --format=%H --name-only "$mb..$base" -- 2>$null)
+                $n = @($log | Where-Object { $_ -match '^[0-9a-f]{40}$' }).Count
+                if ($n -gt 0) {
+                    $changedSet = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                    foreach ($l in $log) { if ($l -and $l -notmatch '^[0-9a-f]{40}$') { [void]$changedSet.Add([IO.Path]::GetFileName($l)) } }
+                    $hits = @{}   # note name -> distinct changed tagged files
+                    if ($staleTags) { foreach ($tg in $staleTags) { foreach ($g in $tg.Groups) { foreach ($f in $g.Files) {
+                        $bn = [IO.Path]::GetFileName($f); $nn = [IO.Path]::GetFileNameWithoutExtension($tg.Note)
+                        if ($changedSet.Contains($bn)) { if (-not $hits.ContainsKey($nn)) { $hits[$nn] = @{} }; $hits[$nn][$bn] = 1 }
+                    } } } }
+                    $ranked = @($hits.Keys | Sort-Object -Property @{ Expression = { $hits[$_].Count }; Descending = $true }, @{ Expression = { $_ } })
+                    $areas = @($ranked | Select-Object -First 3)
+                    if ($ranked.Count -gt 3) { $areas += "+$($ranked.Count - 3) more" }
+                    $fh = [IO.Path]::Combine((Find-RepoTop $proj), '.git', 'FETCH_HEAD')
+                    $age = if ([IO.File]::Exists($fh)) { ' (last fetch ' + [int]([DateTime]::UtcNow - [IO.File]::GetLastWriteTimeUtc($fh)).TotalDays + ' day(s) ago)' } else { '' }
+                    $what = if ($areas.Count -gt 0) { "touching the $($areas -join ', ') area(s): read those files fresh" } else { 'none in the notes'' areas' }
+                    $since = if ($mb -eq 'HEAD') { 'not in your local copy yet' } else { 'since this branch started' }
+                    $text += " Base $base$age has $n commit(s) $since, $what."
+                }
+            }
+        } finally { $ErrorActionPreference = $eap }
     } catch { }
     if (-not $dotnetFound) { $text += ' .NET SDK not found, so builds cannot run here.' }
     $text += ' Context for you; do not repeat it to the user unless it matters.'
