@@ -62,7 +62,7 @@ The kit ships `"defaultMode": "default"`; the allow list keeps safe work prompt-
 
 ## Speed
 
-Each shell command starts one PowerShell guard, each file tool one, and the end-of-task check runs once when Claude finishes. Measured on WSL (PowerShell 7, median of 10): about 0.6 s per file-tool guard and 0.85 s per shell-command guard, most of it PowerShell's start-up; session start about 0.9 s once; stop-check about 0.8 s each time Claude finishes. The hooks use .NET calls only, because loading a cmdlet module costs 0.1–0.4 s per call. **Not yet measured on the Windows PC.**
+Each shell command starts one PowerShell guard, each file tool one, and the end-of-task check runs once when Claude finishes. Measured on WSL (PowerShell 7, median of 10): about 0.6 s per file-tool guard and 0.85 s per shell-command guard, most of it PowerShell's start-up; session start about 0.9 s once; stop-check about 0.8 s each time Claude finishes. The hooks use .NET calls only, because loading a cmdlet module costs 0.1–0.4 s per call. **Not yet measured on the Windows PC:** run `powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/time-hooks.ps1` from the repo root (median and slowest of 10 calls per hook, started exactly as settings.json starts them). If a Read call costs much more than on WSL, Read can leave the path guard's matcher: the deny rules in settings.json cover its config names (incl. `*.pubxml.user`) and the evaluation answer keys; Grep and Glob stay guarded (secret and folder searches).
 
 ## Maintaining the kit
 
