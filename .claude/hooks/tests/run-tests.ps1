@@ -723,7 +723,20 @@ exit $LASTEXITCODE
     $ask = @($cfg.permissions.ask)
     foreach ($r in @('Edit(**/*.csproj)', 'Edit(**/*.props)', 'Edit(**/*.targets)', 'Edit(**/Directory.Build.rsp)')) { Add-Case 'settings' "settings: $r asks first" ($ask -ccontains $r) ($ask -join ' ') }
     $pm = @($cfg.hooks.PreToolUse | Where-Object { $_.hooks[0].args[5] -ceq (Get-StartCommand 'guard-paths') })[0].matcher
-    Add-Case 'settings' 'settings: guard-paths matcher includes Glob' (($pm -split '\|') -ccontains 'Glob') $pm
+    # v0.7.3: Glob leaves the path guard (speed; it returns names only). Read stays until deny rules are shown to ignore
+    # case on Windows; the whole-disk Read deny rules below already back it up.
+    Add-Case 'settings' 'settings: guard-paths matcher is Read, Grep and the edit tools, not Glob' ($pm -ceq 'Read|Grep|Edit|Write|MultiEdit|NotebookEdit|WebFetch') $pm
+    $deny = @($cfg.permissions.deny)
+    foreach ($n in @('appsettings*.json', 'App.config', 'Web.config', 'NuGet.config', '*.pubxml', '*.pubxml.user', '*.pfx', '*.publishsettings', 'Settings.Designer.cs')) {
+        Add-Case 'settings' "settings: Read of $n denied in the project and anywhere on disk" (($deny -ccontains "Read(**/$n)") -and ($deny -ccontains "Read(//**/$n)")) $n
+    }
+    Add-Case 'settings' 'settings: eval answer keys denied to Read' (($deny -ccontains 'Read(/eval/**/answers/**)') -and ($deny -ccontains 'Read(/eval/tasks/**/hidden/**)')) ''
+    # v0.7.3: every Bash deny and ask rule has a PowerShell twin, so the settings layer also covers the PowerShell tool.
+    foreach ($kind in @('deny', 'ask')) {
+        $list = @($cfg.permissions.$kind)
+        $miss = @($list | Where-Object { $_ -clike 'Bash(*' } | Where-Object { $list -cnotcontains ('PowerShell(' + $_.Substring(5)) })
+        Add-Case 'settings' "settings: every Bash $kind rule has a PowerShell twin" ($miss.Count -eq 0) ($miss -join ' | ')
+    }
     Add-Case 'settings' 'settings: guard-paths matcher includes WebFetch (K4f)' (($pm -split '\|') -ccontains 'WebFetch') $pm
     $counts['settings hooks'] = "$pass pass, $fail fail"
 
