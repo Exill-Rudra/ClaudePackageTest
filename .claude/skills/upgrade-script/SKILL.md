@@ -32,7 +32,7 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
   `IF OBJECT_ID(N'dbo.<Table>', N'U') IS NULL` for a table. New columns are `NULL` or have a named DEFAULT.
 - Match `1_DBObjects.sql`'s style: `[dbo].[Name]`, `GO` between batches, one `PRINT N'…';` per step.
 - Format, file name and folder: [assumption: confirm with the team]. There is no numbered upgrade folder and no
-  released sample yet (access tracker row 27). Never add the change to `1_DBObjects.sql`.
+  released sample yet. Never add the change to `1_DBObjects.sql`.
 - **Where it goes:** while planning, show it in the reply. Once the developer approves, write it as a new UTF-8 file, at
   the path they give or `PhoenixRepository/Assets/DB/Upgrade_<yyyyMMdd>_<Change>.sql` [assumption: the team's release
   folder and name, confirm with the team]. Never run it.

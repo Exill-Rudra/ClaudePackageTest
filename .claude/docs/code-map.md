@@ -1,6 +1,6 @@
 # Code map: where things are
 
-verified-at: 5b26475 (8 Dec 2026; sub-list and goods-in rows traced in K3b). Scope: desktop screens, BLL/DAL, procedures and tables per module; the API; shared base forms.
+verified-at: 5b26475 (8 Dec 2026). Scope: desktop screens, BLL/DAL, procedures and tables per module; the API; shared base forms.
 Read on demand for "where is…" and "how do I add…" questions. Trust the code over this map; if they differ, say so and offer the corrected line.
 Paths: screens are under `PhoenixWin/Views/<folder>/`, BLL under `PhoenixRepository/BLL/`, DAL under `PhoenixRepository/DAL/`, procedures in `PhoenixRepository/Assets/DB/1_DBObjects.sql` (UTF-16: search with `phx-find.ps1` or `sql-refs.ps1`).
 
@@ -46,7 +46,7 @@ Row tags:
 - Orders, back orders, invoices, invoice search, returns, customers, products, items, stock, purchasing, users, permissions, settings, companies: [inferred from code: each list screen's `.cs` › its `…BLL.Get…Async` call; each BLL › DAL method; each DAL › `GetProcedures().<Proc>Async`; procedure bodies in 1_DBObjects.sql › FROM/JOIN @ 5b26475]
 - `GetOrderReturns` and `GetOrderReturnDetails` are mapped in `Innovation2EntitiesProcedures.cs` but are **not defined in any script in `Assets/DB/`**, nor is the `OrderReturn` table, so their tables are not traced. How a return becomes a `CRD` credit note is traced in `invoices.md`. [assumption: confirm with the team where these procedures are kept]
 - Order workflow screens filter `GetOrders` by status: [assumption: confirm with the team] (not each screen traced).
-- Customer sub-lists and goods in: [inferred from code: each DAL › `GetProcedures().<Proc>Async`; frmXtraFormGoodsReceived.cs › SaveAsync; frmXtraFormGoodsAllocation.cs › PrepareStockAndPODToSave @ 5b26475] (K3b; details in `customers.md`, `purchasing.md`).
+- Customer sub-lists and goods in: [inferred from code: each DAL › `GetProcedures().<Proc>Async`; frmXtraFormGoodsReceived.cs › SaveAsync; frmXtraFormGoodsAllocation.cs › PrepareStockAndPODToSave @ 5b26475] (details in `customers.md`, `purchasing.md`).
 - Look-ups and reports: names from the form classes and BLL file names only; DAL and procs not traced. [assumption: confirm with the team]
 
 ## Which screen for which question
@@ -80,6 +80,6 @@ Row tags:
 - Desktop and API reach the same BLL: `PostOrderAsync` and the customers-screen web import both run `OrdersBLL.CreateOrderFromAPI`. [inferred from code: PhoenixERPController.cs › PostOrderAsync; frmXtraFormCustomers.cs › ImportBulkWebOrdersAsync @ 5b26475]
 
 ## Other projects
-- `Phoenix.SAGEService`: WinForms app (company selector, then `FrmXtraFormSAGEService` with timers) that exports invoices to Sage as XML (`FrmXtraFormSAGEService.ExportSAGEInvoiceXMLAsync` → `InvoicesBLL.GetInvoicesSAGEAsync` → `GetInvoicesSAGE`; lines `GetInvoiceDetailsSAGE`). **Out of scope for the kit:** listed only. [inferred from code: FrmXtraFormSAGEService.cs › ExportSAGEInvoiceXMLAsync @ 5b26475]
+- `Phoenix.SAGEService`: WinForms app (company selector, then `FrmXtraFormSAGEService` with timers) that exports invoices to Sage as XML (`FrmXtraFormSAGEService.ExportSAGEInvoiceXMLAsync` → `InvoicesBLL.GetInvoicesSAGEAsync` → `GetInvoicesSAGE`; lines `GetInvoiceDetailsSAGE`). **Service internals not traced** (timers, files, the Sage import); the figures it sends are critical (trap 8, `invoices.md` rule 8). [inferred from code: FrmXtraFormSAGEService.cs › ExportSAGEInvoiceXMLAsync @ 5b26475]
 - `Phoenix.EFCore` (company model, generated) and `Phoenix.EFCore.Master` (master model, generated): see `rules/efcore.md`.
 - `Phoenix.xUnitTest`: no working test suite yet.

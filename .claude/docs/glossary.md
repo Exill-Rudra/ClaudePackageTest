@@ -30,7 +30,7 @@ Status codes are rows in `Statuses` (type in `StatusTypes`), read with `Statuses
 ## Invoices and returns
 - **Invoice type** (`InvoiceType`): `INV` invoice, `CRD` credit note. [inferred from code: 3.2_DataSeed.sql › INSERT INTO dbo.InvoiceType @ 5b26475]
 - **Credit return**: goods returned against an order (`OrderReturn`, screen `FrmXtraFormOrderCreditReturn`), producing a `CRD` credit note; types `CREDITTYPE`, `CREDITRETURNREASON`. Return lines are priced without finishes (`pricing.md`).
-- **SAGE export**: invoices sent to Sage by `Phoenix.SAGEService` (`GetInvoicesSAGE`); out of scope.
+- **SAGE export**: invoices sent to Sage by `Phoenix.SAGEService` (`GetInvoicesSAGE`); service internals not traced, the figures sent are critical (trap 8).
 
 ## Status types in use (C# string counts at 5b26475)
 | Type | Used for |

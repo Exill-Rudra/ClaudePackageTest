@@ -723,9 +723,9 @@ exit $LASTEXITCODE
     $ask = @($cfg.permissions.ask)
     foreach ($r in @('Edit(**/*.csproj)', 'Edit(**/*.props)', 'Edit(**/*.targets)', 'Edit(**/Directory.Build.rsp)')) { Add-Case 'settings' "settings: $r asks first" ($ask -ccontains $r) ($ask -join ' ') }
     $pm = @($cfg.hooks.PreToolUse | Where-Object { $_.hooks[0].args[5] -ceq (Get-StartCommand 'guard-paths') })[0].matcher
-    # v0.7.3: Glob leaves the path guard (speed; it returns names only). Read stays until deny rules are shown to ignore
-    # case on Windows; the whole-disk Read deny rules below already back it up.
-    Add-Case 'settings' 'settings: guard-paths matcher is Read, Grep and the edit tools, not Glob' ($pm -ceq 'Read|Grep|Edit|Write|MultiEdit|NotebookEdit|WebFetch') $pm
+    # v0.7.4: Read and Glob leave the path guard (speed); the Read deny rules below cover what it blocked for them.
+    # Pending: a Windows check that deny rules ignore case (AppSettings.json, app.config).
+    Add-Case 'settings' 'settings: guard-paths matcher is Grep and the edit tools, not Read or Glob' ($pm -ceq 'Grep|Edit|Write|MultiEdit|NotebookEdit|WebFetch') $pm
     $deny = @($cfg.permissions.deny)
     foreach ($n in @('appsettings*.json', 'App.config', 'Web.config', 'NuGet.config', '*.pubxml', '*.pubxml.user', '*.pfx', '*.publishsettings', 'Settings.Designer.cs')) {
         Add-Case 'settings' "settings: Read of $n denied in the project and anywhere on disk" (($deny -ccontains "Read(**/$n)") -and ($deny -ccontains "Read(//**/$n)")) $n
