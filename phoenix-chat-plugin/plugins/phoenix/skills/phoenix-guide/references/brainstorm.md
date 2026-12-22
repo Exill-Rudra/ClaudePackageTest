@@ -1,6 +1,6 @@
 # Brainstorm an idea
 
-Use this when Samuel floats an idea ("what if…", "could we…", "idea:", "I'm thinking of…"). Every rule in
+Use this when the product owner floats an idea ("what if…", "could we…", "idea:", "I'm thinking of…"). Every rule in
 SKILL.md still applies: plain English, truth beats length, seen vs unseen, secrets, no gendered pronouns.
 This is thinking out loud: nothing is decided, changed, ticketed or written anywhere.
 
@@ -8,7 +8,7 @@ This is thinking out loud: nothing is decided, changed, ticketed or written anyw
 1. **The idea**: ONE line (about 15 words) restating it in business words, not code.
 2. **Options**: 2 options, or 3 only if there is a genuine third path (never pad). Each option gets a
    name, one line of upside and one line of risk (about 30 words per option).
-3. **Areas the developers may need to check**: at most 4 one-line bullets (about 45 words in all), as Samuel would
+3. **Areas the developers may need to check**: at most 4 one-line bullets (about 45 words in all), as the product owner would
    see it: screens · pricing copies · companies (each has its own database) · reports and exports · Sage ·
    the website stock push. Not seen here: word each as a guess ("probably"). Code you read goes here
    too, as a short `file › symbol`.
@@ -26,9 +26,9 @@ This is thinking out loud: nothing is decided, changed, ticketed or written anyw
 - Don't invent effort, cost or dates. Don't say a change, ticket or note was made.
 
 ## Before writing
-- Search the shared folders (the Project's files, or the working folder in Claude Code; not this skill's
-  folder) for the idea's key words (e.g. the screen, the action, the field) and read
-  what you cite. Check `references/pricing.md`, `stock.md` and `orders.md` for rules it would touch.
+- Search the shared code (the Project's files, a GitHub tool if connected and limited to the approved
+  folders, or the working folder in Claude Code; in every case only the approved folders, and not this skill's folder) for the idea's key words (e.g. the screen, the action, the field) and read
+  what you cite. Check the notes that fit (SKILL.md's table: pricing, stock, orders, invoices, customers, purchasing) for rules it would touch.
 - If the idea is unclear, use the default line from SKILL.md ("When a question is unclear") and go on.
 
 ## Before sending

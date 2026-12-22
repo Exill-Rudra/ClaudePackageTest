@@ -4,7 +4,7 @@
 #   secret   PHOENIX_READ_KEY  read-only deploy key on that repo (private SSH key)
 #   variable KIT_BRANCH        the Phoenix branch that holds the kit's .claude/ folder
 #   variable ACTIVITY_BRANCH   optional: the named branch for team activity (default: KIT_BRANCH)
-# It copies ONLY the 4 kit notes and SOURCE, writes references/activity.md from git branch
+# It copies ONLY the kit files listed in references/SOURCE, writes references/activity.md from git branch
 # names, dates, counts and changed file names (no authors, no commit messages), and bumps the
 # plugin's patch version so the org marketplace picks the change up. SKILL.md is never
 # touched: behaviour changes go through reviewed pull requests.
@@ -49,12 +49,12 @@ jobs:
           path: kit
 
       - name: Copy reference notes
-        run: scripts/sync-from-kit.sh --checkout kit
+        run: bash scripts/sync-from-kit.sh --checkout kit
 
       - name: Write team activity (git names, dates and counts only)
         env:
           ACTIVITY_BRANCH: ${{ vars.ACTIVITY_BRANCH || vars.KIT_BRANCH }}
-        run: scripts/activity.sh --repo kit --branch "$ACTIVITY_BRANCH"
+        run: bash scripts/activity.sh --repo kit --branch "$ACTIVITY_BRANCH"
 
       - name: Commit and push if anything changed
         run: |
@@ -74,22 +74,24 @@ jobs:
           p.write_text(json.dumps(d, indent=2) + "\n")
           print("version ->", d["version"])
           PY
+          # The synced files are the ones SOURCE lists (sync-from-kit.sh writes it).
+          mapfile -t synced < <(awk -v r="$refs" 'NF && $1 !~ /^#/ {print r "/" $1}' "$refs/SOURCE")
+          [ "${#synced[@]}" -gt 0 ] || { echo "refusing to publish: SOURCE lists no files"; exit 1; }
           # Refuse to publish notes or activity that contain secret-like text.
           if grep -n -i -E 'password|secret|connectionstring|server=|data source=|api[_-]?key|BEGIN [A-Z ]*PRIVATE KEY' \
-               -- "$refs/pricing.md" "$refs/stock.md" "$refs/orders.md" "$refs/handbook-digest.md" "$refs/activity.md"; then
+               -- "${synced[@]}" "$refs/activity.md"; then
             echo "refusing to publish: secret-like text in the kit notes or activity (lines above)"; exit 1
           fi
-          # Guard: only the 4 notes, SOURCE, activity.md and plugin.json may change.
+          # Guard: only the synced files, SOURCE, activity.md and plugin.json may change.
+          allowed=("${synced[@]}" "$refs/SOURCE" "$refs/activity.md" plugins/phoenix/.claude-plugin/plugin.json)
           unexpected="$(git status --porcelain | awk '{print $2}' \
-            | grep -v -x -e "$refs/pricing.md" -e "$refs/stock.md" -e "$refs/orders.md" \
-                -e "$refs/handbook-digest.md" -e "$refs/SOURCE" -e "$refs/activity.md" \
-                -e 'plugins/phoenix/.claude-plugin/plugin.json' || true)"
+            | grep -v -x -F "${allowed[@]/#/-e}" || true)"
           if [ -n "$unexpected" ]; then
             echo "refusing to commit unexpected changes:"; echo "$unexpected"; exit 1
           fi
           short="$(git -C kit rev-parse --short=9 HEAD)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "$refs/pricing.md" "$refs/stock.md" "$refs/orders.md" "$refs/handbook-digest.md" "$refs/SOURCE" "$refs/activity.md" plugins/phoenix/.claude-plugin/plugin.json
+          git add -- "${allowed[@]}"
           git commit -m "sync from kit $short"
           git push

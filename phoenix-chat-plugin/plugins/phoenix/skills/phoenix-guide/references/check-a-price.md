@@ -1,13 +1,13 @@
 # Check a price
 
-Use this when Samuel pastes the figures for an order or invoice line and asks whether they are right
+Use this when the product owner pastes the figures for an order or invoice line and asks whether they are right
 ("check this price", "why is this price…", "is this total right"). Every rule in SKILL.md still applies:
 plain English, truth beats length, seen vs unseen, and the whole reply is at most 180 words. This chat
 never sees or touches a real database: work only from the pasted figures and `references/pricing.md`.
 
 ## 1. Inputs: ask only for what's missing
 Unit price (or price band), quantity, discount % or school rate %, finishes per unit (if any), VAT
-treatment (UK `T1` and its rate, or no VAT), the screen it came from, and the figure Samuel saw.
+treatment (UK `T1` and its rate, or no VAT), the screen it came from, and the figure the product owner saw.
 - If an input is missing, ask ONE short question with a default, then answer for that default, e.g.
   "Is this a UK customer (VAT code `T1`) at 20%? I've assumed yes." (20% is the rate the note's
   illustrative examples use.) If several are missing, ask about the one that changes the result most
@@ -29,22 +29,26 @@ be called the note's assumption, and the label is then "not confirmed".
 
 ## 4. When it doesn't match: the most likely cause
 Try these, from pricing.md only, in this order. Name a cause only if recomputing with it gives the
-figure Samuel saw, to the penny.
+figure the product owner saw, to the penny.
 1. A decimal rate used as a whole number (Known quirks: whole-number SQL rates).
 2. School band vs discount: the school band is added, a discount is taken off (Rules 1–2).
 3. VAT: charged only for `T1`, and rounded half to even (Rule 5).
 4. An existing line that kept its earlier selling price (Rule 3).
 5. Which pricing copy or screen: starting price, returns without finishes, back-order conversion
    (pricing.md › Every line-price copy; Known quirks).
-If none reproduces it: "Can't tell from the checked notes: a developer can check <thing>."
+If none reproduces it to the penny, give **up to 3 of these causes that could make a difference of that size and
+direction**, closest fit first, each worded as a possibility with its rule ("possibly: VAT rounded
+half to even (Rule 5)"). If none fits at all: "Can't tell from the checked notes: a developer can check <thing>."
 
 ## 5. Reply shape
-1. Verdict, as the first line: "Matches.", "Doesn't match: most likely <cause>." or "Can't tell from
+1. Verdict, as the first line: "Matches.", "Doesn't match: most likely <cause>." (a cause that reproduces it),
+   "Doesn't match; the notes don't pin the cause." (then the possible causes) or "Can't tell from
    the checked notes: a developer can check <thing>." If an input was missing, the first line is instead the ONE
    question, ending in "?", with its default ("Is this a UK customer (`T1`) at 20%? I've assumed yes."),
    and the verdict comes second. Stating an assumption without asking doesn't count.
 2. Working: at most 6 short lines of plain arithmetic, £ with 2 decimals, each ending with its rule.
-3. Only if it doesn't match: one line on the cause, saying whether the note marks it as an assumption.
+3. Only if it doesn't match: one line on the cause, or up to 3 short lines of possible causes, saying
+   whether the note marks any as an assumption. Possibilities only: the label is "not confirmed".
 4. How sure: "from the checked notes", or "not confirmed" when the verdict rests on an assumption,
    including a default you assumed (VAT rate or code).
 5. "Shall I write this up for the development team? If this looks wrong, say *flag it*."

@@ -1,7 +1,12 @@
 # Source of each reference file. Written by scripts/sync-from-kit.sh; do not edit.
-# kit-commit: d678ebfb5fb3338b1c599c77329cde6f298d11d7
-# columns: file  kit-path  kit-commit  sha256  how
-pricing.md  .claude/docs/modules/pricing.md  d678ebfb5  46283b25b3f10b22fcb462b2fe544c3d0f0c601812509da13f58b98fb6eecd34  byte-for-byte
-stock.md  .claude/docs/modules/stock.md  d678ebfb5  6a4416a274f30d2a60c5075f2c923302c025b89042284992e7205e0719b3d640  byte-for-byte
-orders.md  .claude/docs/modules/orders.md  d678ebfb5  6f5e2c3e5f9b53e253508f96a8716a85720db571d3a666cc6c260ec35f1c4a98  byte-for-byte
-handbook-digest.md  .claude/CLAUDE.md  d678ebfb5  0e87a948b457c245976e49b4cdb5524eff56504dcb15d4428345260d4491821c  derived:intro+traps
+# kit-commit: 2fe0c9b8e383ec8bd49f222e61c5e5ca68ab8402
+# columns: file  kit-path  verified-at  sha256  how
+pricing.md  .claude/docs/modules/pricing.md  14-Dec-2026  46283b25b3f10b22fcb462b2fe544c3d0f0c601812509da13f58b98fb6eecd34  byte-for-byte
+stock.md  .claude/docs/modules/stock.md  14-Dec-2026  6a4416a274f30d2a60c5075f2c923302c025b89042284992e7205e0719b3d640  byte-for-byte
+orders.md  .claude/docs/modules/orders.md  14-Dec-2026  6f5e2c3e5f9b53e253508f96a8716a85720db571d3a666cc6c260ec35f1c4a98  byte-for-byte
+invoices.md  .claude/docs/modules/invoices.md  14-Dec-2026  ec3b8c764c3dd82bc038152db6a540bcf52fe554783479b45558cc3e099b1ca6  byte-for-byte
+customers.md  .claude/docs/modules/customers.md  14-Dec-2026  121f3458b7cb2dc01035b93b59cae7a143e6b8361d32ba453ea6c1839d374af3  byte-for-byte
+purchasing.md  .claude/docs/modules/purchasing.md  14-Dec-2026  231fdb9936cb28285fabdf18b86c31c35136880e46d6fe120243e4f64568c88a  byte-for-byte
+glossary.md  .claude/docs/glossary.md  8-Dec-2026  14a2850ce29f9b69d0e613be9e9f36fb2739ce8434e9487a1cc800f04c506104  byte-for-byte
+lessons.md  .claude/docs/lessons.md  n/a  94f2cb3e11de345d6f5bf8e03ec018af38850cf5a7f08eb2f02c27fb9463d328  byte-for-byte
+handbook-digest.md  .claude/CLAUDE.md  n/a  c4e22ec50b899153ad4ccdf406a12ee6fa0ba898dfb192129e78bd70c50546b4  derived:intro+traps

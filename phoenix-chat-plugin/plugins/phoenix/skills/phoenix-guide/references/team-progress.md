@@ -1,16 +1,20 @@
 # Team progress: what is the team working on?
 
-Use this when Samuel asks "what's the team working on?", "what changed this week?", "where are we on …"
+Use this when the product owner asks "what's the team working on?", "what changed this week?", "where are we on …"
 or about progress. Every rule in SKILL.md still applies: plain English, truth beats length, secrets and
 personal data, no gendered pronouns.
 
 ## 1. Read the facts
-- Read `references/activity.md`: written from git by the sync, with each recent branch's Jira key, dates,
-  commit count, whether it is merged, and its business areas. It has no names and no commit messages.
-- If it is missing, say "The activity list isn't available yet; a developer can check the sync." and stop.
-- If its `generated` date is more than 2 days before today, say so ONCE, in one line, then answer.
+- **With a GitHub tool** (read only): list the branches and pull requests with commits in the last 14 days.
+  For each, take its Jira key (from the branch or title), dates, commit count, whether it is merged, and its
+  business areas from the files it changed, using `references/module-map.md`. Don't read commit messages,
+  and drop every name, login and email the tool returns.
+- **Otherwise** read `references/activity.md`: written from git by the sync, with the same facts and no names
+  or commit messages. If it is missing, say "The activity list isn't available yet; a developer can check the
+  sync." and stop.
+- If activity.md's `generated` date is more than 2 days before today, say so ONCE, in one line, then answer.
 - If a Jira or Atlassian tool is available, read each key's ticket title (read only: never edit,
-  comment on or move a ticket). Without one, don't ask Samuel for titles.
+  comment on or move a ticket). Without one, don't ask the product owner for titles.
 
 ## 2. Name each piece of work, never a person
 - Prefer the Jira ticket title. Otherwise use the key + area, e.g. "PHX-102 (couriers/DPD)".
@@ -19,7 +23,8 @@ personal data, no gendered pronouns.
 - An "unnamed branch": "unnamed work on <area>". Never guess what it is.
 - Never name or hint at who did the work, even if asked: "progress is shown per feature, not per person".
 
-## 3. Group by feature (today = the current date)
+## 3. Group by feature (today = the current date; if you don't know it, use the newest date in the data and
+say so in one line)
 - **Merged this week**: merged yes, merge date in the last 7 days. Explain "merged" once: joined into the
   shared branch named in activity.md.
 - **In progress**: not merged, last commit in the last 7 days.
@@ -36,8 +41,8 @@ doesn't exist, and never guess from another branch.
 2. The groups as above (for "where are we on X", just its line and one plain-English sentence).
 3. **How sure:** from commit activity: shows work happening, not that it works.
 4. Next step: "Want me to check <key> against its acceptance criteria? If this looks wrong, say *flag it*."
-   Use the key Samuel asked about, else the most recent one; with no key at all, offer to check by area.
-If Samuel says yes, follow `references/status-check.md`.
+   Use the key asked about, else the most recent one; with no key at all, offer to check by area.
+If the product owner says yes, follow `references/status-check.md`.
 
 ## Never
 - Never call anything done, finished, complete, ready, working or built from commits. "Merged" means only

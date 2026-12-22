@@ -5,7 +5,10 @@ as an **organisation plugin**. Samuel works in chat, not in Claude Code, and nev
 an Owner does it once.
 
 It holds one marketplace (`phoenix-marketplace`) with one plugin, `phoenix`, which has one skill,
-`phoenix-guide`. The skill answers "how does Phoenix do X?" in plain English. It answers first,
+`phoenix-guide`. The skill answers "how does Phoenix do X?" in plain English (pricing, stock, orders, invoices and Sage,
+customers, purchasing), and checks prices, turns ideas into specs, checks tickets and reports progress.
+GitHub and Jira tools are optional: every mode works from the notes alone, and uses a tool read only when
+one is connected (the one write: a Jira ticket after an explicit yes). It answers first,
 then gives at most 3 steps, then where in the code, then how sure. It never handles secrets.
 
 ```
@@ -14,7 +17,8 @@ plugins/phoenix/.claude-plugin/plugin.json      plugin metadata, version
 plugins/phoenix/skills/phoenix-guide/SKILL.md   the behaviour (changed only by reviewed PR)
 plugins/phoenix/skills/phoenix-guide/references/  notes copied from the kit + SOURCE stamps, and the
                                                  skill's own rule files (flag-it, check-a-price, …)
-scripts/sync-from-kit.sh                        re-copies the 4 kit notes and SOURCE
+scripts/sync-from-kit.sh                        re-copies the kit notes listed in SOURCE (6 notes,
+                                                 glossary, lessons, handbook digest)
 scripts/activity.sh                             writes references/activity.md from git (no names,
                                                  no commit messages) for team-progress mode
 .github/workflows/sync-from-kit.yml             hourly copy, inert until the repo is on GitHub
@@ -26,7 +30,7 @@ Hooks and sub-agents **do not run in chat** ([platform support][G]), so nothing 
 1. The skill tells Claude never to ask for, quote or summarise config files, connection strings, keys or passwords.
 2. Only the folders listed below go into Samuel's chat Project.
 
-## Folders to sync into Samuel's Project
+## Folders to sync into the product owner's Project
 - PhoenixRepository/BLL
 - PhoenixRepository/DAL
 - PhoenixRepository/DTO
@@ -61,15 +65,20 @@ Skills from an org plugin reach chat, Cowork and Claude Code [G].
 ## Switch-on rule
 - Availability: **Available to install** only. Not "Installed by default", not "Required" [B].
   Those two also install it in Claude Code for everyone [B][C].
-- Only **after the 8–10 Dec evaluations**. Until then leave it **Not available**.
+- Only **after `docs/test-plan.md` passes** and the product owner's walk-through. Until then leave it **Not available**.
 
 ## How the notes stay current
-- **Today** (the kit lives only on the local `claude-kit` branch), run by hand:
+- **Edit only `kit-v0.1/phoenix-chat-plugin`.** The older standalone `phoenix-chat-plugin` folder is
+  superseded: don't edit it.
+- **Today**, from this folder, run by hand (it reads the kit's committed `.claude/` in kit-v0.1):
   ```
-  scripts/sync-from-kit.sh --repo ../Phoenix-ERP --ref claude-kit
+  scripts/sync-from-kit.sh --repo .. --ref HEAD
   ```
-  It reads only through `git show`, copies the three notes byte-for-byte, rebuilds the handbook
-  digest (intro + "Phoenix traps"), and updates `references/SOURCE`. It prints `no changes` when nothing
+  It reads only through `git show`, copies byte-for-byte the pricing, stock, orders, invoices, customers
+  and purchasing notes, the glossary and the lessons, rebuilds the handbook digest (intro + "Phoenix traps"),
+  and writes `references/SOURCE` (each file's kit path, verified-at date and sha256). `api.md`,
+  `permissions.md` and `code-map.md` are left out on purpose: they are for developers and describe the
+  sign-in mechanism. It prints `no changes` when nothing
   differs. If it changed anything, bump `version` in `plugin.json` and commit.
 - **Once Phoenix holds the kit**: the hourly workflow does the same against `KIT_BRANCH`, bumps the patch
   version, and commits `sync from kit <short sha>` only when files changed. If `main` requires pull
@@ -98,7 +107,7 @@ are never printed.
 
 ## Changing behaviour
 `SKILL.md`, `plugin.json` (except the automatic version bump) and `marketplace.json` change **only through
-reviewed pull requests**. The workflow copies the 4 kit notes and SOURCE and writes `activity.md` only, refuses any of them with secret-like text, and refuses to commit anything else.
+reviewed pull requests**. The workflow copies the kit files listed in `references/SOURCE` and writes `activity.md` only, refuses any of them with secret-like text, and refuses to commit anything else.
 
 ## Sources
 - [A]: https://claude.com/docs/plugins/org-sync
