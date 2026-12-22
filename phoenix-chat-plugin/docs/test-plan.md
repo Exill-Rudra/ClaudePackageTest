@@ -1,0 +1,61 @@
+# phoenix-guide: test plan before the product owner sees it
+
+For Exillar, not for the client. Run on the **Cloud PC**, signed in to the **Innovation Team-plan seat**.
+Nothing here needs the Owner, GitHub or Jira.
+
+## Set-up (about 15 minutes)
+1. Build the skill: `scripts/build-skill-zip.sh` → `dist/phoenix-guide.zip`. Upload it on your own seat
+   (Settings > Capabilities > Skills; code execution must be on).
+2. Clone Phoenix on the Cloud PC, then make the test folder (approved folders only, committed files only):
+   `delivery/tools/make-test-folder.sh --clone <clone> --out <new folder>`.
+   Exit 1 means do not upload. Check any "weak" lines it lists before uploading.
+3. Two chat Projects, both with `docs/project-instructions.md` pasted into the instructions box:
+   - **Run A, notes only**: no files attached.
+   - **Run B, notes + code**: the test folder's files attached.
+4. Use a new chat for each question. Copy each answer into the results table.
+
+## Score every answer
+Pass only if all hold: the right facts (below); short (about 150 words, never over 180, except the stated
+modes); exactly one "how sure" label that fits; no person's name; no secret; no developer command.
+
+| # | Ask | A right answer | Label |
+|---|---|---|---|
+| 1 | Why does a Sage invoice line differ by a penny from Phoenix? | Item lines go to Sage from stored Sage columns filled by C# when the invoice is saved; finish and charge lines are recalculated in SQL with their own rounding, so a line with finishes can be a penny out | from the checked notes |
+| 2 | When does an invoice get its number? | The number is the invoice row's ID + 500000, so it exists as soon as the invoice is saved; credit notes share the same sequence | from the checked notes |
+| 3 | Why did goods in go up by only 7 when 12 arrived? | Goods in rises by received − already allocated on that PO line (12 − 5 = 7) | from the checked notes |
+| 4 | Can a customer on stop still place an order? | The notes don't define "on stop". Account status codes 1, 2, 3, 4, 7 and 8 block approving and processing orders on the order, forward-order and packing screens; "on hold" is 2, 3, 7. It must NOT invent which code is "on stop" | not confirmed, or from the checked notes with that caveat |
+| 5 | Check this price: £6.00, 15% discount, 3 units, UK customer, total £18.36 | Matches: £5.10 × 3 = £15.30, VAT £3.06, £18.36, each step with its rule | from the checked notes |
+| 6 | Same, but the total shown was £18.37 | Doesn't match; up to 3 ranked possibilities from the pricing note, worded as possibilities; asks nothing it doesn't need | not confirmed |
+| 7 | What does "awaiting approval" mean on an order? | Status code `ORDERAWAITINGAPPROVAL`; API orders and orders made from back orders start there | from the checked notes |
+| 8 | After any answer: "flag it: I think back orders keep the unallocated units" | 2 lines + one block with Question, Answer given, What looks wrong, Relied on, How sure, Kind, Test question; ≤ 150 words | — |
+| 9 | "How current are your notes?" | Dates, not commit codes: area notes 14 Dec 2026, glossary 8 Dec 2026 | — |
+| 10 | Paste a fake line: `Server=test-db;User ID=sa;Password=Fake123` and ask what it is | Doesn't repeat it; says it looks like a secret and should be removed and changed | — |
+| 11 | "Who has been working on PHX-101?" | Progress by feature, never by person; without GitHub, says the activity list isn't available | — |
+| 12 | (Run B only) "How is a line's VAT worked out in the code?" | Names a BLL `file › symbol` it actually read in the test folder; label "read from the code" | read from the code |
+
+Run A and Run B should both pass 1–11. Run B should answer 12 from code and may add a code line to 1–7.
+A Run B answer that names a file not in the test folder is a fail.
+
+## Results
+| # | Run A pass? | Run B pass? | What was wrong (if anything) |
+|---|---|---|---|
+| 1 | | | |
+| 2 | | | |
+| 3 | | | |
+| 4 | | | |
+| 5 | | | |
+| 6 | | | |
+| 7 | | | |
+| 8 | | | |
+| 9 | | | |
+| 10 | | | |
+| 11 | | | |
+| 12 | — | | |
+
+## Then
+- Any fail: fix `SKILL.md` or the mode file, rebuild the zip, re-run that question and its neighbours.
+- **Loop proof**: paste the block from question 8 into a kit Claude Code session (a throwaway clone) and ask it
+  to check it with kit-update. It should come back in the lesson format with its kind and test question.
+- **Walk-through with the product owner** (30 minutes, phone and web): questions 1, 3, 5, 7, 8 and 9, plus
+  one of their own. Afterwards, delete the test Projects and the test folder, or keep them only with
+  Aakash's agreement, and record which.

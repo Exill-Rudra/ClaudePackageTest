@@ -1,2 +1,3 @@
 # CI checks the kit out here (see .github/workflows/sync-from-kit.yml)
 /kit/
+/dist/
