@@ -110,8 +110,7 @@ A general-purpose AI tool doesn't know any of this. The kit means Claude starts 
 2. **Evidence, not confidence.** Every fact points to the code, and anything unchecked is labelled.
 3. **Firm limits where they matter, freedom elsewhere.** Real risks are blocked outright. Everyday work runs without pop-ups.
 4. **It learns and stays current.** Corrections are kept, and notes are re-checked as the code changes.
-5. **Measured, not just promised.** It is tested against plain Claude Code on the same Phoenix questions.
-6. **Yours to keep.** It lives in Innovation's own code and doesn't depend on Exillar or on third-party add-ons.
+5. **Yours to keep.** It lives in Innovation's own code and doesn't depend on Exillar or on third-party add-ons.
 
 ---
 
@@ -128,14 +127,7 @@ A general-purpose AI tool doesn't know any of this. The kit means Claude starts 
 
 ---
 
-## 9. Proof so far
-
-- **Better answers:** on 6 new Phoenix questions, the kit scored **23/30**, against **17/30** for plain Claude Code (our own scoring, 11 Dec). The formal evaluations are graded by Ketan and reported separately.
-- **Safety:** every rule has automatic tests, and every one must pass before a new version of the kit is released.
-
----
-
-## 10. Next (not promised; each needs the team's agreement)
+## 9. Next (not promised; each needs the team's agreement)
 
 - **A shared record of merged work:** a short note for each merged pull request, so every developer's Claude knows what the team recently delivered, and why.
 - **One guided flow for a ticket:** from branch to plan, change, checks, review and pull request text.
@@ -143,9 +135,9 @@ A general-purpose AI tool doesn't know any of this. The kit means Claude starts 
 
 ---
 
-## 11. Common questions
+## 10. Common questions
 
-- **"Is our code safe?"** Passwords, databases and protected branches are firmly blocked, and every rule is tested. Claude does read the source code to do its work. The final safeguard is GitHub's branch protection, where a person must approve every merge.
+- **"Is our code safe?"** Passwords, databases and protected branches are firmly blocked. Claude does read the source code to do its work. The final safeguard is GitHub's branch protection, where a person must approve every merge.
 - **"Does it touch our database?"** No. Database tools are blocked, and Claude is never given a database login.
 - **"Can it make mistakes?"** Yes. That's why it shows its evidence, says what it didn't check, works on a separate branch, and has every change reviewed by a person.
 - **"Do developers need to install anything?"** On Windows, no. If an optional tool is missing, Claude offers to install it and waits for a yes.
