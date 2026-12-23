@@ -1,7 +1,7 @@
 # Customers
 
 verified-at: 5b26475 (14 Dec 2026, re-audited line by line). Scope: customers, price bands, customer-product discounts, account status and credit, and how a band reaches a line price. The pricing rules themselves: `pricing.md`.
-A map, not the proof: read the code before stating a fact. If they differ, trust the code and propose the fix (kit-update skill).
+A map, not the proof: read the code before stating a fact. If they differ, trust the code and say so in one line.
 
 ## Where it lives
 | Step | C# | SQL |

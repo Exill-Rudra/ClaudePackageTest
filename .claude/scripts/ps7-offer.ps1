@@ -14,7 +14,7 @@ try {
     $dir = Join-Path $env:LOCALAPPDATA 'claude-kit'
     [void][IO.Directory]::CreateDirectory($dir)
     [IO.File]::WriteAllText((Join-Path $dir 'ps7-declined'), "declined $([DateTime]::UtcNow.ToString('s'))Z`r`n")
-    [Console]::Out.WriteLine("ps7-offer: recorded. The kit keeps running its checks on the built-in Windows PowerShell 5.1 and won't offer PowerShell 7 again. To get the offer back, delete $dir\ps7-declined.")
+    [Console]::Out.WriteLine("ps7-offer: recorded. The guards keep running on the built-in Windows PowerShell 5.1 and PowerShell 7 won't be offered again. Without it, phx-find, sql-refs and pricing-copies can't run: Claude uses plain searches and says which checks it skipped. Install it any time with: winget install --id Microsoft.PowerShell -e --source winget (or delete $dir\ps7-declined to get the offer back).")
     exit 0
 }
 catch {

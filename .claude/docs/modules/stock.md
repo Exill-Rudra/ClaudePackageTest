@@ -1,7 +1,7 @@
 # Stock
 
 verified-at: 5b26475 (14 Dec 2026, re-audited line by line). Scope: per-item stock figures, the SQL that keeps them, the C# that reads them.
-A map, not the proof: read the code before stating a fact. If they differ, trust the code and propose the fix (kit-update skill).
+A map, not the proof: read the code before stating a fact. If they differ, trust the code and say so in one line.
 
 ## Where it lives
 C# writes the source rows (orders, POs, `Stock`); triggers keep table `Inventory` (one row per item).

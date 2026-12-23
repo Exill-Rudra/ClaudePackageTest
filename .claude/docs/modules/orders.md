@@ -1,7 +1,7 @@
 # Orders
 
 verified-at: 5b26475 (14 Dec 2026, re-audited line by line). Scope: sales-order statuses, numbering, back orders, returns. See also `pricing.md`, `stock.md`.
-A map, not the proof: read the code before stating a fact. If they differ, trust the code and propose the fix (kit-update skill).
+A map, not the proof: read the code before stating a fact. If they differ, trust the code and say so in one line.
 
 ## Where it lives
 | Step | C# | SQL |

@@ -1,6 +1,6 @@
 ---
 name: change-reviewer
-description: Independent check of a finished change in a Phoenix critical area (pricing and its copies, SQL rate functions and types, stock triggers, order/invoice status, schema/EF/upgrade scripts, the Sage export, permissions), run in a fresh context BEFORE Claude reports the change as done. Give it the agreed plan in a few lines (what should change and why) and the area. It reads the uncommitted diff AND what the diff should have touched but didn't (the pricing copy left out, the twin screen, the API path, the audit trigger, the year tables, the upgrade script), and returns ranked findings with file:line. Read-only.
+description: Independent check of a finished change in a Phoenix critical area (the list in CLAUDE.md › Making a change, step 1), run in a fresh context BEFORE Claude reports the change as done. Give it the agreed plan in a few lines (what should change and why) and the area. It reads the uncommitted diff AND what the diff should have touched but didn't (the pricing copy left out, the twin screen, the API path, the audit trigger, the year tables, the upgrade script), and returns ranked findings with file:line. Read-only.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---

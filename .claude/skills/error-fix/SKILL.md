@@ -34,8 +34,8 @@ Fix the cause, not the symptom. **Reproduce first; never guess a fix.**
 ## 3. Fix
 - The smallest change that removes the cause, copied from the existing guard when one exists. No refactor, no
   unrelated edits, no new package.
-- **Money or data logic** (pricing, VAT, stock, order status, credit, DB scripts): give the plan (files, lines,
-  the change, which copies) and wait for a "go", unless the developer already gave one (CLAUDE.md, Making a change).
+- **A critical area** (money or data logic: the list in CLAUDE.md › Making a change): give the plan (files, lines,
+  the change, which copies) and wait for a "go", unless the developer already gave one.
   Otherwise make the fix on a `feature/` branch.
 - A database cause: draft the script with the upgrade-script skill; never run it.
 

@@ -1,7 +1,7 @@
 # Code map: where things are
 
 verified-at: 5b26475 (8 Dec 2026). Scope: desktop screens, BLL/DAL, procedures and tables per module; the API; shared base forms.
-Read on demand for "where is…" and "how do I add…" questions. Trust the code over this map; if they differ, say so and offer the corrected line.
+Read on demand for "where is…" and "how do I add…" questions. Trust the code over this map; if they differ, say so in one line.
 Paths: screens are under `PhoenixWin/Views/<folder>/`, BLL under `PhoenixRepository/BLL/`, DAL under `PhoenixRepository/DAL/`, procedures in `PhoenixRepository/Assets/DB/1_DBObjects.sql` (UTF-16: search with `phx-find.ps1` or `sql-refs.ps1`).
 
 ## How a request flows (most modules; some look-up lists such as couriers and price bands read `_unitOfWork.<Entity>.GetAll()` in the screen)

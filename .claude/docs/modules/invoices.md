@@ -1,7 +1,7 @@
 # Invoices
 
 verified-at: 5b26475 (14 Dec 2026, re-audited line by line). Scope: how an order or credit return becomes an invoice, invoice statuses and numbers, the Sage hand-off (by name only). Line pricing: `pricing.md`; order statuses: `orders.md`.
-A map, not the proof: read the code before stating a fact. If they differ, trust the code and propose the fix (kit-update skill).
+A map, not the proof: read the code before stating a fact. If they differ, trust the code and say so in one line.
 
 ## Where it lives
 | Step | C# | SQL |

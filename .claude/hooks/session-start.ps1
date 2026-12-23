@@ -8,6 +8,7 @@
 #            v0.6: "Base <remote branch> (last fetch N day(s) ago) has N commit(s) since this branch started, touching the
 #            <top 3 note areas> area(s)" when the base moved; no network call; nothing when the base has no new commits.
 #   Offer:   Windows only, when pwsh.exe is not found and %LOCALAPPDATA%\claude-kit\ps7-declined does not exist.
+#            v0.7.5: after a decline, every session adds one sentence naming the scripts that can't run and the fallback.
 #   Snapshot (K1): reads session_id from the hook input and, if this session has none yet (so resume and compact keep
 #            the first one), records the kit folders' state for stop-check.ps1 (lib/snapshot.ps1). One git process.
 #            Any snapshot error is silent: stop-check then stays silent too.
@@ -146,11 +147,19 @@ try {
         $pwshDirs = @()
         if ($env:ProgramFiles) { $pwshDirs += [IO.Path]::Combine($env:ProgramFiles, 'PowerShell', '7') }
         if ($env:LOCALAPPDATA) { $pwshDirs += [IO.Path]::Combine($env:LOCALAPPDATA, 'Microsoft', 'WindowsApps') }
-        $declined = $env:LOCALAPPDATA -and [IO.File]::Exists([IO.Path]::Combine($env:LOCALAPPDATA, 'claude-kit', 'ps7-declined'))
-        if (-not $declined -and -not (Find-Exe 'pwsh' $pwshDirs)) {
-            $text += ' PowerShell 7 offer (do this FIRST, before any other work, and only once): tell the user that the kit''s safety checks run on the built-in Windows PowerShell 5.1, which works, but the kit''s analysis scripts (pricing-copies and sql-refs) run only on PowerShell 7, so without it you cannot run them and will say what was not checked. ' +
-                     'Offer to install it with exactly: winget install --id Microsoft.PowerShell -e --source winget . Run it only if the user says yes, and then ask them to start a new session. ' +
-                     'If the user says no: tell them you will continue on the built-in Windows PowerShell 5.1, then run exactly: powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline . It records the answer in %LOCALAPPDATA%\claude-kit (outside the repo), so the offer is not repeated.'
+        if (-not (Find-Exe 'pwsh' $pwshDirs)) {
+            # v0.7.5: phx-find, sql-refs and pricing-copies need PowerShell 7. The offer comes once; after a "no", every
+            # session still says which scripts can't run and what to use instead, so a skipped check is never silent.
+            $declined = $env:LOCALAPPDATA -and [IO.File]::Exists([IO.Path]::Combine($env:LOCALAPPDATA, 'claude-kit', 'ps7-declined'))
+            $fallback = 'search C# with git grep -n <name> -- ''*.cs'' (designer bindings included) and the SQL scripts with the Grep tool (path PhoenixRepository/Assets/DB, glob *.sql; it reads the UTF-16 file), check every pricing copy by hand from pricing.md, and say in the answer which of those checks were skipped'
+            if (-not $declined) {
+                $text += ' PowerShell 7 offer (do this FIRST, before any other work, and only once): tell the user that the kit''s safety checks run on the built-in Windows PowerShell 5.1, which works, but the kit''s search and analysis scripts (phx-find, sql-refs and pricing-copies) run only on PowerShell 7; without it you fall back to plain searches and say what was not checked. ' +
+                         'Offer to install it with exactly: winget install --id Microsoft.PowerShell -e --source winget . Run it only if the user says yes, and then ask them to start a new session. ' +
+                         'If the user says no: tell them you will continue on the built-in Windows PowerShell 5.1 without those scripts, then run exactly: powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline . It records the answer in %LOCALAPPDATA%\claude-kit (outside the repo), so the offer is not repeated. ' +
+                         'Until PowerShell 7 is installed: ' + $fallback + '.'
+            } else {
+                $text += ' PowerShell 7 is not installed (the user declined it), so phx-find, sql-refs and pricing-copies cannot run here: ' + $fallback + '. When a skipped check matters to the answer, mention once that installing PowerShell 7 (winget install --id Microsoft.PowerShell -e --source winget) enables them.'
+            }
         }
     }
     # JSON by hand (.NET calls only: loading ConvertTo-Json's module costs ~100-250 ms). Escape \ " and control characters.

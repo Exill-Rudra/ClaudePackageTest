@@ -1,6 +1,6 @@
 ---
 name: sql-tracer
-description: Read-only SQL tracer for Phoenix. Give it ONE starting name (a SQL proc, function, view, table or column, or a C# method that calls SQL). It follows the value through C#, EF Core and the SQL functions, procs and views in PhoenixRepository/Assets/DB (1_DBObjects.sql is UTF-16, which git grep can't read), and returns the chain with path:line evidence, the declared types of the parameters and columns on it, any rounding or type conversion, the triggers on its tables (stock and audit log), the seed rows that give a code its meaning, and whether every company database is affected. Use it from impact-analysis, or whenever a change touches SQL.
+description: Read-only SQL tracer for Phoenix. Give it ONE starting name (a SQL proc, function, view, table or column, or a C# method that calls SQL). It follows the value through C#, EF Core and the SQL functions, procs and views in PhoenixRepository/Assets/DB (1_DBObjects.sql is UTF-16, which git grep can't read), and returns the chain with path:line evidence, the declared types of the parameters and columns on it, any rounding or type conversion, the triggers on its tables (stock and audit log), the seed rows that give a code its meaning, and whether every company database is affected. Use it only for a long chain (4 or more SQL objects), from impact-analysis or for a SQL change; for one to three objects, run sql-refs.ps1 -Definition yourself instead (faster).
 tools: Read, Bash
 model: inherit
 ---

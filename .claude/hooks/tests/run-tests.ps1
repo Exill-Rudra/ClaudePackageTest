@@ -564,7 +564,7 @@ exit $LASTEXITCODE
     Add-Case 'session' "line leads with notes and verified-at, then branch ($Interp)" ($st.Code -eq 0 -and $st.Text -match $lead -and $st.Text.Contains('do not repeat it to the user unless it matters') -and -not $st.Text.Contains('.NET SDK') -and $st.Text -notmatch 'FAKE') $st.Raw
     Add-Case 'session' 'one line, no guards or PowerShell version unless the offer applies' (($st.Text -notmatch '[\r\n]') -and ($Interp -eq 'ps51' -or -not $st.Text.Contains('PowerShell'))) $st.Text
     if ($Interp -eq 'ps51') {
-        Add-Case 'session' '5.1, no pwsh, no marker: offer FIRST, exact winget command, decline step' ($st.Text.Contains('PowerShell 7 offer (do this FIRST') -and $st.Text.Contains($offer) -and $st.Text.Contains('only if the user says yes') -and $st.Text.Contains('continue on the built-in Windows PowerShell 5.1') -and $st.Text.Contains('powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline')) $st.Text
+        Add-Case 'session' '5.1, no pwsh, no marker: offer FIRST, exact winget command, decline step' ($st.Text.Contains('PowerShell 7 offer (do this FIRST') -and $st.Text.Contains('(phx-find, sql-refs and pricing-copies) run only on PowerShell 7') -and $st.Text.Contains('Until PowerShell 7 is installed: search C#') -and $st.Text.Contains($offer) -and $st.Text.Contains('only if the user says yes') -and $st.Text.Contains('continue on the built-in Windows PowerShell 5.1') -and $st.Text.Contains('powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline')) $st.Text
         # pwsh installed (a pwsh.exe on PATH): no offer, and the guards still run on 5.1 (no handover).
         $fp = Join-Path $root 'fakepwsh'; New-Item -ItemType Directory -Force $fp | Out-Null; Set-Content (Join-Path $fp 'pwsh.exe') 'FAKE'
         $env:KIT_PATH_ADD = "$shim`:$FakeBin`:$fp"
@@ -581,7 +581,7 @@ exit $LASTEXITCODE
         $marker = Join-Path $lad 'claude-kit/ps7-declined'
         Add-Case 'session' 'ps7-offer -Decline writes the marker in LOCALAPPDATA (outside the repo)' ($pc -eq 0 -and (Test-Path $marker) -and ($po | Out-String).Contains('recorded') -and -not (git -C $Proj status --porcelain --ignored)) "exit$pc $po"
         $st3 = Get-Start
-        Add-Case 'session' 'after a decline: status line only, no offer' ($st3.Text -match $lead -and -not $st3.Text.Contains('offer')) $st3.Text
+        Add-Case 'session' 'after a decline: no offer, but every session names the scripts that cannot run and the fallback (v0.7.5)' ($st3.Text -match $lead -and -not $st3.Text.Contains('offer') -and $st3.Text.Contains('phx-find, sql-refs and pricing-copies cannot run here') -and $st3.Text.Contains('glob *.sql') -and $st3.Text.Contains('say in the answer which of those checks were skipped') -and ($st3.Text -notmatch '[\r\n]')) $st3.Text
     } else {
         Add-Case 'session' 'not Windows: no PowerShell 7 offer, no winget' (-not $st.Text.Contains('offer') -and -not $st.Text.Contains('winget')) $st.Text
         $po = & pwsh -NoProfile -NonInteractive -File (Join-Path (Split-Path $Hooks -Parent) 'scripts/ps7-offer.ps1') -Decline 2>&1; $pc = $LASTEXITCODE

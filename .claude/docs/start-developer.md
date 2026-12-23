@@ -9,7 +9,10 @@ a person reviews and merges every change.
    The kit owner gives you the copy until `.claude/` is committed to the repo.
 2. Start `claude` in the clone and accept the trust prompt once (until then the kit's allow list is ignored).
 3. Your kit version is the one line in `.claude/VERSION`, for example `kit 1a2b3c4 2026-12-10`.
-Windows needs nothing else (the checks run on the built-in PowerShell). Details: `.claude/docs/install.md`.
+4. **Windows: install PowerShell 7** (`winget install --id Microsoft.PowerShell -e --source winget`; Claude offers
+   it at your first start). The safety checks run on the built-in PowerShell, but Claude's Phoenix search tools
+   (phx-find, sql-refs, pricing-copies) need PowerShell 7. Without it Claude falls back to plain searches, which
+   can't see everything, and tells you which checks it skipped. Details: `.claude/docs/install.md`.
 
 ## Ask in plain words: the right skill starts by itself
 | You type | Skill |
@@ -49,7 +52,7 @@ straight after the command; the PR review of any `.claude/` change is the real c
 
 ## When Claude is wrong
 Send the kit owner three things: your question, Claude's answer (or a screenshot), and the `.claude/VERSION` line.
-If Claude says a note is out of date, it proposes the corrected line as a diff (`kit-update`): forward that too.
+If Claude says a note is out of date, say "kit-update" to get the corrected line as a diff, and forward that too.
 
 ## Samuel's chat plugin
 If the "phoenix" plugin is on your Claude account, this repo turns it off in Claude Code

@@ -1,7 +1,7 @@
 # Permissions
 
 verified-at: 5b26475 (15 Dec 2026). Scope: roles, menu and ribbon-button access, the rights editor, the API check.
-A map, not the proof: read the code before stating a fact. If they differ, trust the code and propose the fix (kit-update skill).
+A map, not the proof: read the code before stating a fact. If they differ, trust the code and say so in one line.
 
 ## Where it lives
 | Step | C# | SQL |

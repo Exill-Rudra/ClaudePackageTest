@@ -1,7 +1,7 @@
 # API (`Phoneix.API`, folder spelled that way)
 
 verified-at: 5b26475 (14 Dec 2026, re-audited line by line). Scope: what the API does for callers (endpoint → BLL), how a request picks its company, the order-import path. Auth by name and flow only. Controller list: `code-map.md` › API.
-A map, not the proof: read the code before stating a fact. If they differ, trust the code and propose the fix (kit-update skill).
+A map, not the proof: read the code before stating a fact. If they differ, trust the code and say so in one line.
 
 ## Where it lives
 | Step | C# | SQL |
