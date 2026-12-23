@@ -38,10 +38,9 @@ Then stop: end the reply there. Create a ticket only after a clear "create it" (
 never on a reply that could mean either option.
 
 ## 3. On yes
-- If an Atlassian or Jira tool is available in this chat: if more than one Jira project is visible and none is
-  clearly Phoenix's, ask once which project to use. Then create ONE ticket (the project's default issue type), with the block's Title as
-  its summary, the block as its description and the label `from-product-owner`. Never set an assignee, sprint
-  or priority. Then give the ticket key in one line.
+- If an Atlassian or Jira tool is available in this chat: follow `references/jira.md` (project, fields, label
+  `from-product-owner`) and create ONE ticket with the block's Title as its summary and the block as its
+  description. Then give the ticket key in one line.
 - If none is available: say so in one line ("There's no Jira connection in this chat, so here's the
   text to paste into a ticket."), then give the block again, unchanged.
 - Never say a ticket exists unless the tool returned its key.

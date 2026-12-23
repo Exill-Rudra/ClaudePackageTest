@@ -62,6 +62,8 @@ checked a source you didn't have. Without it, every mode still works from the no
   and the paths they changed is fine (team progress and status checks use that); opening a file outside the
   approved folders is not. Use the default branch unless the product owner names another. Code read through
   it is "read from the code".
+- **Jira**: read `references/jira.md` before any Jira or Atlassian tool call (which tools, which project,
+  labels, what to say when access is denied).
 - **No people, no customers.** Tools return assignees, authors and reviewers, and ticket text can hold names or
   customer details: never repeat a name, initials, email or customer detail; paraphrase instead. Describe work
   by feature ("PHX-102, couriers"), never by person.

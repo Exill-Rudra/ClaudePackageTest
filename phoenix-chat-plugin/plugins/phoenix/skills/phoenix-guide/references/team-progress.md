@@ -9,6 +9,9 @@ personal data, no gendered pronouns.
   For each, take its Jira key (from the branch or title), dates, commit count, whether it is merged, and its
   business areas from the files it changed, using `references/module-map.md`. Don't read commit messages,
   and drop every name, login and email the tool returns.
+- **With only a Jira tool**: follow `references/jira.md`; search the Phoenix project for tickets updated in the
+  last 7 days (`project = <KEY> AND updated >= -7d ORDER BY updated DESC`), and group them by status: "marked
+  Done in Jira", "in progress", "to do". Ticket key and title only, never who.
 - **Otherwise** read `references/activity.md`: written from git by the sync, with the same facts and no names
   or commit messages. If it is missing, say "The activity list isn't available yet; a developer can check the
   sync." and stop.

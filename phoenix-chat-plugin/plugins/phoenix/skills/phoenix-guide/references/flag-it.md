@@ -10,7 +10,7 @@ The reply has exactly two parts. Nothing else: no headings, no recap, and no off
 1. **At most 2 lines to the product owner**, e.g. "Here's the correction for the development team. Copy the block and send it
    to the development team; only they can change the notes." If an Atlassian or Jira tool is available in this chat, the
    second line may offer to create a ticket labelled `kit-correction` with this text, with the same
-   redaction; create it only after a yes.
+   redaction; create it only after a yes, following `references/jira.md`.
 2. **One copyable block** (a fenced `text` block) of **at most 150 words**, with these seven lines. The last
    two match the developers' lesson format, so their kit-update skill can check it and keep it as a lesson:
 

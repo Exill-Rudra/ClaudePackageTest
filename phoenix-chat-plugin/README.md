@@ -14,6 +14,7 @@ then gives at most 3 steps, then where in the code, then how sure. It never hand
 ```
 .claude-plugin/marketplace.json                 marketplace (must be on the default branch)
 plugins/phoenix/.claude-plugin/plugin.json      plugin metadata, version
+plugins/phoenix/.mcp.json                       Atlassian's remote connector (Jira); set-up: docs/atlassian-setup.md
 plugins/phoenix/skills/phoenix-guide/SKILL.md   the behaviour (changed only by reviewed PR)
 plugins/phoenix/skills/phoenix-guide/references/  notes copied from the kit + SOURCE stamps, and the
                                                  skill's own rule files (flag-it, check-a-price, …)
