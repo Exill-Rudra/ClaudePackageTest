@@ -13,8 +13,8 @@ personal data, no gendered pronouns.
   last 7 days (`project = <KEY> AND updated >= -7d ORDER BY updated DESC`), and group them by status: "marked
   Done in Jira", "in progress", "to do". Ticket key and title only, never who.
 - **Otherwise** read `references/activity.md`: written from git by the sync, with the same facts and no names
-  or commit messages. If it is missing, say "The activity list isn't available yet; a developer can check the
-  sync." and stop.
+  or commit messages. If it is missing too, give SKILL.md's "Say what isn't connected" lines for GitHub and
+  Jira (team progress needs one of them) and stop.
 - If activity.md's `generated` date is more than 2 days before today, say so ONCE, in one line, then answer.
 - If a Jira or Atlassian tool is available, read each key's ticket title (read only: never edit,
   comment on or move a ticket). Without one, don't ask the product owner for titles.

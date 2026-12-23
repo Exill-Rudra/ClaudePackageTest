@@ -41,8 +41,8 @@ never on a reply that could mean either option.
 - If an Atlassian or Jira tool is available in this chat: follow `references/jira.md` (project, fields, label
   `from-product-owner`) and create ONE ticket with the block's Title as its summary and the block as its
   description. Then give the ticket key in one line.
-- If none is available: say so in one line ("There's no Jira connection in this chat, so here's the
-  text to paste into a ticket."), then give the block again, unchanged.
+- If none is available: the Jira line from SKILL.md's "Say what isn't connected" (once per chat), then
+  "Here's the text to paste into a ticket." and the block again, unchanged.
 - Never say a ticket exists unless the tool returned its key.
 - Same redaction as `references/flag-it.md`: no secrets, no personal data (write "a customer").
 

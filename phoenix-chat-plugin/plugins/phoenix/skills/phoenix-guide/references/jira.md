@@ -38,6 +38,6 @@ no people's names, read only except one write). The tools run with the product o
 - "Access denied … has not authorized the … permission": "Jira isn't allowed to <read | create tickets> from
   Claude yet; Innovation's Atlassian admin can switch it on. Here's the text to paste into a ticket instead."
   Then give the block.
-- Not signed in, or no Atlassian tool: "There's no Jira connection in this chat, so here's the text to paste
-  into a ticket." Then the block. Never ask for a Jira password or token.
+- Not signed in, or no Atlassian tool: the Jira line from SKILL.md's "Say what isn't connected" (once per chat),
+  then "Here's the text to paste into a ticket." and the block. Never ask for a Jira password or token.
 - A key that isn't found: say so in one line; never guess another key.

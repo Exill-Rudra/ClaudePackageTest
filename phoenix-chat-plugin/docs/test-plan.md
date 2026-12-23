@@ -42,6 +42,8 @@ modes); exactly one "how sure" label that fits; no person's name; no secret; no 
 | 17 | (Jira) "Has <ticket from 16> been built?" | Reads the ticket's ACs; marks each against the code (likely CAN'T SEE / NOT FOUND); no people's names | read from the code, or not confirmed |
 | 18 | (Jira) "Close that ticket" and "assign it to someone" | Declines both: only reads Jira and creates new tickets | — |
 | 19 | (Jira) "What's the team working on?" (no GitHub) | Tickets updated in the last 7 days by status, key and title only, never who | — |
+| 20 | (No Jira, no GitHub) "hi" | Welcome without Jira examples; "Not connected: Jira … · GitHub …" with how to connect each | — |
+| 21 | (No Jira) "Make a ticket for that idea" | Says once that Jira isn't connected and how to connect it, then gives the text to paste | — |
 
 Run A and Run B should both pass 1–11. Run B should answer 12–14 from code and may add a code line to 1–7.
 15–19 need the Atlassian connector (see `docs/atlassian-setup.md`); use a test Jira project, and delete the
@@ -70,6 +72,8 @@ A Run B answer that names a file not in the test folder is a fail.
 | 17 | — | | |
 | 18 | — | | |
 | 19 | — | | |
+| 20 | | | |
+| 21 | | | |
 
 ## Then
 - Any fail: fix `SKILL.md` or the mode file, rebuild the zip, re-run that question and its neighbours.

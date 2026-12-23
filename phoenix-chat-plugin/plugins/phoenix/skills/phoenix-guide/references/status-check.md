@@ -9,7 +9,8 @@ truth beats length, seen vs unseen, secrets and personal data, no gendered prono
 - Ticket key only: if an Atlassian or Jira tool is available, read the ticket per `references/jira.md` (read only: never edit,
   comment on or move it) and take its ACs, leaving out any person's or customer's name or details. If no tool is available, or the ticket has no ACs, reply with
   ONE line asking the product owner to paste them (e.g. "Please paste PHX-123's acceptance criteria and I'll check
-  each one.") and stop. Never invent ACs from a title or a key.
+  each one.") and stop. If it's because no Jira tool is available, put SKILL.md's Jira "isn't connected" line
+  first (once per chat). Never invent ACs from a title or a key.
 
 ## 2. Mark each AC with exactly one status
 Search the shared code (the Phoenix code tools, the Project's files, a GitHub tool if connected and limited to the approved folders,
