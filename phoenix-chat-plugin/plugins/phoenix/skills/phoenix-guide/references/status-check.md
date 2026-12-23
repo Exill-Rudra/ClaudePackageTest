@@ -12,7 +12,7 @@ truth beats length, seen vs unseen, secrets and personal data, no gendered prono
   each one.") and stop. Never invent ACs from a title or a key.
 
 ## 2. Mark each AC with exactly one status
-Search the shared code (the Project's files, a GitHub tool if connected and limited to the approved folders,
+Search the shared code (the Phoenix code tools, the Project's files, a GitHub tool if connected and limited to the approved folders,
 or the working folder in Claude Code; in every case only the approved folders, and not this skill's folder) for each AC's key words, and read what you cite.
 With GitHub, mark against the default branch. If an open pull request touches that AC's files, add
 "also changed in an open pull request (not merged)" to its line; never mark from a pull request alone.

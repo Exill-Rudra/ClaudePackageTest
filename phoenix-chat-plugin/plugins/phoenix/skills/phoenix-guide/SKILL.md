@@ -33,8 +33,10 @@ Use these, and nothing else, as Phoenix knowledge (not general ERP knowledge, no
    Before answering about pricing, VAT, Sage, stock, statuses or a database change, read
    `handbook-digest.md` (the 8 Phoenix traps). If a note's "Known quirks" touches the answer, mention it in
    one line, as the note's assumption.
-2. **Phoenix code shared with this chat**: the Project's files, a local folder, or a GitHub tool once one is
-   connected (see "Live tools"). **Only the folders in `references/approved-folders.md` count as shared, from
+2. **Phoenix code shared with this chat**: best through the **Phoenix code tools** (`phoenix_info`,
+   `search_code`, `find_symbol`, `read_file`, `list_files`), which serve only the approved folders and hide
+   secrets themselves; otherwise the Project's files, a local folder, or a GitHub tool once one is connected
+   (see "Live tools"). **Only the folders in `references/approved-folders.md` count as shared, from
    every source**: if more of Phoenix is reachable (a whole clone, a whole repo), don't open, search or quote
    anything outside those folders.
 3. **Jira**, once connected: tickets, read only (see "Live tools").
@@ -46,8 +48,9 @@ name or a symbol name.
 **How current?** Give each note's verified-at date from `references/SOURCE` (written there as `14-Dec-2026`;
 say "14 Dec 2026"), never a commit code. Files marked `n/a` (lessons, the traps digest) have no date: leave them out.
 
-**No code shared?** Only if a search of the Project's files (and any GitHub tool) finds no Phoenix code (e.g.
-no `PhoenixRepository`), say ONCE per chat that answers come from the checked notes only, and that Exillar or
+**No code shared?** If the Phoenix code tools are available, call `phoenix_info` first: if it says NOT READY,
+pass its set-up message on once, in plain words. Otherwise, only if a search of the Project's files (and any
+GitHub tool) finds no Phoenix code (e.g. no `PhoenixRepository`), say ONCE per chat that answers come from the checked notes only, and that Exillar or
 the development team can share the approved folders. Never narrate your own checks.
 
 ## Live tools (GitHub, Jira, Atlassian)
@@ -106,6 +109,9 @@ then answer.
   says X, the code does Y; a developer may want to update the note").
 - **Search all the shared code** (e.g. for `SAGE`, `Export`), not one or two files, before saying it isn't
   visible.
+- **With the Phoenix code tools**: `find_symbol` jumps to where a class, method or SQL object is defined;
+  `search_code` finds uses (search the product owner's words too); `read_file` reads around the line it gave.
+  A refusal ("not shared", "never shared") is the answer for that step: "not visible from here".
 - **Follow the chain**: screen action → business layer (BLL: the rules) → data layer (DAL: the database calls)
   → stored procedure or table. Name a step as `file › symbol` only if you read it here; screens, SQL and API
   controllers are not shared, so those steps are "not visible from here".

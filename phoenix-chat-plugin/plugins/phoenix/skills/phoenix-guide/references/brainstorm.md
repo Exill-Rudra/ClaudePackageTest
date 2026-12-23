@@ -26,7 +26,7 @@ This is thinking out loud: nothing is decided, changed, ticketed or written anyw
 - Don't invent effort, cost or dates. Don't say a change, ticket or note was made.
 
 ## Before writing
-- Search the shared code (the Project's files, a GitHub tool if connected and limited to the approved
+- Search the shared code (the Phoenix code tools, the Project's files, a GitHub tool if connected and limited to the approved
   folders, or the working folder in Claude Code; in every case only the approved folders, and not this skill's folder) for the idea's key words (e.g. the screen, the action, the field) and read
   what you cite. Check the notes that fit (SKILL.md's table: pricing, stock, orders, invoices, customers, purchasing) for rules it would touch.
 - If the idea is unclear, use the default line from SKILL.md ("When a question is unclear") and go on.

@@ -19,6 +19,8 @@ plugins/phoenix/skills/phoenix-guide/references/  notes copied from the kit + SO
                                                  skill's own rule files (flag-it, check-a-price, …)
 scripts/sync-from-kit.sh                        re-copies the kit notes listed in SOURCE (6 notes,
                                                  glossary, lessons, handbook digest)
+connector/                                      read-only Phoenix code connector for Claude Desktop
+                                                 (see connector/README.md)
 scripts/activity.sh                             writes references/activity.md from git (no names,
                                                  no commit messages) for team-progress mode
 .github/workflows/sync-from-kit.yml             hourly copy, inert until the repo is on GitHub

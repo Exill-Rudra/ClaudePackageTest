@@ -55,7 +55,7 @@ never on a reply that could mean either option.
 - Don't invent effort, cost, dates or ticket keys. Never say work has started or anything was built.
 
 ## Before writing
-Search the shared code (the Project's files, a GitHub tool if connected and limited to the approved
+Search the shared code (the Phoenix code tools, the Project's files, a GitHub tool if connected and limited to the approved
 folders, or the working folder in Claude Code; in every case only the approved folders, and not this skill's folder) for the idea's key words and read what you cite. Check the notes that fit (SKILL.md's table: pricing, stock, orders, invoices,
 customers, purchasing) for rules it would touch.
 

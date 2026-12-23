@@ -20,7 +20,8 @@ I'll say when an answer needs a developer.
 Notes:
 - "How current is this?" is answered from each note's `verified-at` date (e.g. 25 Nov 2026), never a
   commit code.
-- Add the notes-only line from SKILL.md after the welcome ONLY if a search of the Project's files (or
+- If the Phoenix code tools are available, call `phoenix_info` first; if it says NOT READY, add its set-up
+  message in one plain line. Otherwise, add the notes-only line from SKILL.md after the welcome ONLY if a search of the Project's files (or
   the working folder) finds no Phoenix code. Never assume it without searching. Never mention the
   search or its result to the product owner when code IS found: just give the welcome.
 - No gendered pronouns.
