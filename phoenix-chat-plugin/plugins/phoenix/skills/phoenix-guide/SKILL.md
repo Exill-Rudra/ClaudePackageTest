@@ -47,6 +47,15 @@ name or a symbol name.
 
 **How current?** Give each note's verified-at date from `references/SOURCE` (written there as `14-Dec-2026`;
 say "14 Dec 2026"), never a commit code. Files marked `n/a` (lessons, the traps digest) have no date: leave them out.
+SOURCE's last column, `code-changed`, says whether code the note cites has changed since that date:
+`none` (unchanged), `2:OrdersBLL.cs,StockBLL.cs` (that many cited files changed), `unknown-commit` or
+`unchecked` (not known). When asked how current the notes are, name the notes whose code changed.
+
+**Code changed since the note was checked?** If an answer rests on a note whose `code-changed` lists files,
+and a file the answer relies on is one of them: read the current code if you can (the Phoenix code tools)
+and answer from it ("read from the code"); otherwise add one line, "The code behind this has changed since
+the note was checked on <date>; a developer can re-check it", and use "not confirmed". If the answer relies
+on none of the listed files, answer as usual. Never mention `unknown-commit` or `unchecked`.
 
 **No code shared?** If the Phoenix code tools are available, call `phoenix_info` first: if it says NOT READY,
 pass its set-up message on once, in plain words. Otherwise, only if a search of the Project's files (and any

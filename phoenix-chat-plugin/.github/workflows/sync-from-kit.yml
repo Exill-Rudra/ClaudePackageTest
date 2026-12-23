@@ -49,7 +49,7 @@ jobs:
           path: kit
 
       - name: Copy reference notes
-        run: bash scripts/sync-from-kit.sh --checkout kit
+        run: bash scripts/sync-from-kit.sh --checkout kit --phoenix kit   # pwsh is on GitHub's Ubuntu runners
 
       - name: Write team activity (git names, dates and counts only)
         env:

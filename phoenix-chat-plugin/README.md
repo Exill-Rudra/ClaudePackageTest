@@ -79,7 +79,10 @@ Skills from an org plugin reach chat, Cowork and Claude Code [G].
   ```
   It reads only through `git show`, copies byte-for-byte the pricing, stock, orders, invoices, customers
   and purchasing notes, the glossary and the lessons, rebuilds the handbook digest (intro + "Phoenix traps"),
-  and writes `references/SOURCE` (each file's kit path, verified-at date and sha256). `api.md`,
+  and writes `references/SOURCE` (each file's kit path, verified-at date and sha256).
+  Add `--phoenix <clone>` (on the Cloud PC, or in CI) to also record, per note, which cited code files
+  changed since the note was checked (`code-changed`), using the kit's own `notes-tags.ps1` (needs pwsh).
+  It runs only `git diff --name-only` in the clone; no Phoenix file is opened. Without it: `unchecked`. `api.md`,
   `permissions.md` and `code-map.md` are left out on purpose: they are for developers and describe the
   sign-in mechanism. It prints `no changes` when nothing
   differs. If it changed anything, bump `version` in `plugin.json` and commit.
