@@ -1,0 +1,45 @@
+{
+  "manifest_version": "0.3",
+  "name": "phoenix-code",
+  "display_name": "Phoenix code (read only)",
+  "version": "0.2.0",
+  "description": "Lets Claude read the approved folders of a local Phoenix ERP clone, read only. Config files are never served and secret-like values are masked.",
+  "long_description": "For the phoenix-guide skill. Claude can list, search and read code only inside the approved Phoenix folders (business layer, data layer, data shapes, tenant code, codes, API payloads, DPD). Screens, SQL scripts, API controllers, the Sage service and every config file are refused by the connector itself, not just by instructions. Nothing is written and nothing is sent anywhere.",
+  "author": {
+    "name": "Phoenix ERP team"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js",
+        "--root",
+        "${user_config.phoenix_folder}",
+        "--folders",
+        "${__dirname}/server/approved-folders.md"
+      ],
+      "env": {}
+    }
+  },
+  "tools": [
+    { "name": "phoenix_info", "description": "Which Phoenix folders are shared, and the clone's branch and commit" },
+    { "name": "list_files", "description": "List code files in an approved folder" },
+    { "name": "search_code", "description": "Search the approved folders for literal text" },
+    { "name": "find_symbol", "description": "Find where a C# or SQL name is defined" },
+    { "name": "read_file", "description": "Read lines of one code file, with line numbers" }
+  ],
+  "user_config": {
+    "phoenix_folder": {
+      "type": "directory",
+      "title": "Phoenix clone folder",
+      "description": "The top folder of a Phoenix ERP clone (the one that holds PhoenixRepository). Only its approved folders are ever read.",
+      "required": true
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32", "darwin"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}
