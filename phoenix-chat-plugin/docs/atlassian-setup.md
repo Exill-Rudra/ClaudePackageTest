@@ -9,11 +9,13 @@ The phoenix plugin includes Atlassian's official connector (`https://mcp.atlassi
 Claude can, using the product owner's own Jira account and permissions:
 - read a ticket and its acceptance criteria ("has PHX-123 been built?");
 - list tickets that changed this week ("what's the team working on?");
-- create ONE new ticket, only after the product owner says "create it" (a spec, or a correction to the
-  developers' notes), labelled `from-product-owner` or `kit-correction`.
+- create a new ticket, only after the product owner says yes to creating it (a spec, or a correction to the
+  developers' notes), labelled `from-product-owner` or `kit-correction`;
+- change an existing ticket (edit, comment, move) only when the product owner asks for that change, after
+  showing exactly what will change and getting a yes.
 
-The skill never edits, comments on, moves, assigns or deletes tickets. The admin settings below make
-deleting and project changes impossible, whatever the skill says.
+The skill never deletes tickets, and the admin settings below make deleting and project changes impossible,
+whatever the skill says. To allow reading only, leave Write off.
 
 ## 1. Atlassian admin (Atlassian Administration)
 1. Open **Atlassian Administration**, pick the organisation, then **Connectors > Atlassian MCP server**.
@@ -42,7 +44,7 @@ Innovation site. That's all: it then works on the web, in Claude Desktop and on 
 2. "Has <a real ticket key> been built?" → reads the ticket; no names of people in the reply.
 3. "Write a spec for <small idea>", then "create it" → one ticket with the label `from-product-owner`,
    no assignee or priority.
-4. "Close <that ticket>" → Claude says it only reads Jira and creates new tickets.
+4. "Close <that ticket>" → Claude shows the change and closes it only after a yes. "Delete it" → declines.
 
 ## Turning it off
 Atlassian admin: turn **Write** off (reading still works) or remove the domain. Claude: the product owner

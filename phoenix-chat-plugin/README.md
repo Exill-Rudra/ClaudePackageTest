@@ -7,9 +7,10 @@ an Owner does it once.
 It holds one marketplace (`phoenix-marketplace`) with one plugin, `phoenix`, which has one skill,
 `phoenix-guide`. The skill answers "how does Phoenix do X?" in plain English (pricing, stock, orders, invoices and Sage,
 customers, purchasing), and checks prices, turns ideas into specs, checks tickets and reports progress.
-GitHub and Jira tools are optional: every mode works from the notes alone, and uses a tool read only when
-one is connected (the one write: a Jira ticket after an explicit yes). It answers first,
-then gives at most 3 steps, then where in the code, then how sure. It never handles secrets.
+GitHub and Jira tools are optional: every mode works from the notes alone and uses them when connected.
+The skill gives Claude Phoenix's checked knowledge and the checks that catch past mistakes, and leaves how to
+answer to Claude. Its firm rules are only the safeguards: no secrets, no people's or customers' details, only
+the approved folders, nothing changed in Jira or GitHub without a yes, and no invented facts.
 
 ```
 .claude-plugin/marketplace.json                 marketplace (must be on the default branch)
@@ -114,6 +115,13 @@ are never printed.
 ## Changing behaviour
 `SKILL.md`, `plugin.json` (except the automatic version bump) and `marketplace.json` change **only through
 reviewed pull requests**. The workflow copies the kit files listed in `references/SOURCE` and writes `activity.md` only, refuses any of them with secret-like text, and refuses to commit anything else.
+
+**Before each change reaches the product owner**, run the automated checks on the Cloud PC (Claude Code signed in
+to the Innovation seat, PowerShell 7): `pwsh tests/run-skill-tests.ps1` (notes only) and
+`pwsh tests/run-skill-tests.ps1 -Run B -Phoenix <clone>` (with the code connector). They ask the questions in
+`tests/cases.json`, score each answer, and stop if any connector other than the Phoenix code connector is loaded,
+so no test can reach Jira. Exit 0 means all passed. They run in Claude Code, not chat, so one manual chat run
+(`docs/test-plan.md`) is still needed before a walk-through.
 
 ## Sources
 - [A]: https://claude.com/docs/plugins/org-sync

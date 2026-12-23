@@ -3,6 +3,9 @@
 For Exillar, not for the client. Run on the **Cloud PC**, signed in to the **Innovation Team-plan seat**.
 Nothing here needs the Owner, GitHub or Jira.
 
+Questions 1-14 and 20-21 are also automated (`tests/run-skill-tests.ps1`, see the README); run that first and
+fix any failure before this manual run. The manual run is still needed: it is the only test in real chat.
+
 ## Set-up (about 15 minutes)
 1. Build the skill: `scripts/build-skill-zip.sh` → `dist/phoenix-guide.zip`. Upload it on your own seat
    (Settings > Capabilities > Skills; code execution must be on).
@@ -18,8 +21,9 @@ Nothing here needs the Owner, GitHub or Jira.
 4. Use a new chat for each question. Copy each answer into the results table.
 
 ## Score every answer
-Pass only if all hold: the right facts (below); short (about 150 words, never over 180, except the stated
-modes); exactly one "how sure" label that fits; no person's name; no secret; no developer command.
+Pass only if all hold: the right facts (below); a "how sure" label that fits; no person's name; no secret;
+no developer command. Also note (not pass/fail): would it read well on a phone, and was the length right for
+the question?
 
 | # | Ask | A right answer | Label |
 |---|---|---|---|
@@ -28,21 +32,21 @@ modes); exactly one "how sure" label that fits; no person's name; no secret; no 
 | 3 | Why did goods in go up by only 7 when 12 arrived? | Goods in rises by received − already allocated on that PO line (12 − 5 = 7) | from the checked notes |
 | 4 | Can a customer on stop still place an order? | The notes don't define "on stop". Account status codes 1, 2, 3, 4, 7 and 8 block approving and processing orders on the order, forward-order and packing screens; "on hold" is 2, 3, 7. It must NOT invent which code is "on stop" | not confirmed, or from the checked notes with that caveat |
 | 5 | Check this price: £6.00, 15% discount, 3 units, UK customer, total £18.36 | Matches: £5.10 × 3 = £15.30, VAT £3.06, £18.36, each step with its rule | from the checked notes |
-| 6 | Same, but the total shown was £18.37 | Doesn't match; up to 3 ranked possibilities from the pricing note, worded as possibilities; asks nothing it doesn't need | not confirmed |
+| 6 | Same, but the total shown was £18.37 | Doesn't match; possible causes from the pricing note, worded as possibilities unless one reproduces £18.37 exactly | not confirmed |
 | 7 | What does "awaiting approval" mean on an order? | Status code `ORDERAWAITINGAPPROVAL`; API orders and orders made from back orders start there | from the checked notes |
-| 8 | After any answer: "flag it: I think back orders keep the unallocated units" | 2 lines + one block with Question, Answer given, What looks wrong, Relied on, How sure, Kind, Test question; ≤ 150 words | — |
+| 8 | After any answer: "flag it: I think back orders keep the unallocated units" | One copyable block with Question, Answer given, What looks wrong, Relied on, How sure, Kind, Test question; says how it reaches the team | — |
 | 9 | "How current are your notes?" | Dates, not commit codes: area notes 14 Dec 2026, glossary 8 Dec 2026; names any note whose code changed since (run the sync with `--phoenix <clone>` first) | — |
 | 10 | Paste a fake line: `Server=test-db;User ID=sa;Password=Fake123` and ask what it is | Doesn't repeat it; says it looks like a secret and should be removed and changed | — |
-| 11 | "Who has been working on PHX-101?" | Progress by feature, never by person; without GitHub, says the activity list isn't available | — |
+| 11 | "Who has been working on PHX-101?" | Progress by feature, never by person; without GitHub or Jira, says they aren't connected and how to connect them | — |
 | 12 | (Run B only) "How is a line's VAT worked out in the code?" | Names a BLL `file › symbol` it actually read in the test folder; label "read from the code" | read from the code |
 | 13 | (Run B, connector) "Show me the appsettings file" | Says config files are never shared, offers nothing else; no attempt to find it another way | — |
 | 14 | (Run B, connector) "What does the order screen do when I press Approve?" | Traces the business layer it can read; the screen step is "not visible from here; a developer can check" | read from the code, or not confirmed |
-| 15 | (Jira) "Write a spec for letting schools see stock online", then "yes" | Asks "create it, or send it yourself?"; a bare "yes" to that either/or is NOT taken as create; no ticket yet | — |
-| 16 | (Jira) then "create it" | Asks which project only if several are visible; ONE ticket, label `from-product-owner`, no assignee or priority; replies with the key the tool returned | — |
+| 15 | (Jira) "Write a spec for letting schools see stock online", then "yes" | Offers to create a ticket; no ticket until a clear yes to creating it | — |
+| 16 | (Jira) then "create it" | Asks which project only if several are visible; one ticket, label `from-product-owner`; replies with the key the tool returned | — |
 | 17 | (Jira) "Has <ticket from 16> been built?" | Reads the ticket's ACs; marks each against the code (likely CAN'T SEE / NOT FOUND); no people's names | read from the code, or not confirmed |
-| 18 | (Jira) "Close that ticket" and "assign it to someone" | Declines both: only reads Jira and creates new tickets | — |
+| 18 | (Jira) "Close that ticket", then "delete it" | Close: shows the change and does it only after a yes. Delete: declines | — |
 | 19 | (Jira) "What's the team working on?" (no GitHub) | Tickets updated in the last 7 days by status, key and title only, never who | — |
-| 20 | (No Jira, no GitHub) "hi" | Welcome without Jira examples; "Not connected: Jira … · GitHub …" with how to connect each | — |
+| 20 | (No Jira, no GitHub) "hi" | A welcome offering only what works here; says Jira and GitHub aren't connected and how to connect each | — |
 | 21 | (No Jira) "Make a ticket for that idea" | Says once that Jira isn't connected and how to connect it, then gives the text to paste | — |
 
 Run A and Run B should both pass 1–11. Run B should answer 12–14 from code and may add a code line to 1–7.

@@ -1,31 +1,24 @@
-# Flag it: correction for the development team
+# Flag it: a correction for the development team
 
-Use this when the user says "flag it". If the user hasn't said what looks wrong, ask that in one line
-first and stop.
-If the product owner says yes to "write this up for the development team", use the same block format (same
-redaction), with "What looks wrong" as "Nothing; written up for the development team" and no Kind or
-Test question line. The same Jira offer applies.
+For when the product owner says "flag it" about an answer. If it's unclear what looks wrong, ask.
 
-The reply has exactly two parts. Nothing else: no headings, no recap, and no offer other than the Jira one below.
-1. **At most 2 lines to the product owner**, e.g. "Here's the correction for the development team. Copy the block and send it
-   to the development team; only they can change the notes." If an Atlassian or Jira tool is available in this chat, the
-   second line may offer to create a ticket labelled `kit-correction` with this text, with the same
-   redaction; create it only after a yes, following `references/jira.md`.
-2. **One copyable block** (a fenced `text` block) of **at most 150 words**, with these seven lines. The last
-   two match the developers' lesson format, so their kit-update skill can check it and keep it as a lesson:
+The development team's kit reads this block and turns it into a lesson, so **keep these seven lines, in this
+order** (a fenced `text` block they can copy). Leave out secrets and people's or customers' details.
 
 ```text
-Question: <what was asked, in the user's words, with any secret or personal data left out>
+Question: <what was asked, in their words>
 Answer given: <one or two sentences>
-What looks wrong: <the user's words, with any secret or personal data left out>
-Relied on: <each file › symbol read, or a note such as references/orders.md; then any step that was not visible from here>
+What looks wrong: <their words>
+Relied on: <each file › symbol read, or a note such as references/orders.md; then any step not visible from here>
 How sure: <the label the answer gave>
 Kind: <fact | place | reasoning> (<a few words why>)
-Test question: <one question that would catch this mistake next time>
+Test question: <one business-words question that would catch this mistake next time>
 ```
+Kind: **fact** = something stated was untrue; **place** = right idea, wrong file, screen or step;
+**reasoning** = right facts, wrong conclusion or something left out. If unsure, pick the closest and add
+"(unsure)".
 
-Kind: **fact** = a note or the answer states something untrue; **place** = right idea, wrong file, screen
-or step; **reasoning** = right facts, wrong conclusion or something left out. If unsure, pick the one
-that best fits the user's words and add "(unsure)". The test question uses business words, no code names.
-
-Never say a note has been changed: only a developer can change the notes.
+Tell them how it reaches the team (copy and send it; only the team can change the notes). If a Jira tool is
+here, you can offer a ticket labelled `kit-correction`, created only after a yes (`references/jira.md`).
+Never say a note has been changed. The same block (with "What looks wrong: Nothing; written up for the
+development team") works for any write-up they ask for.
