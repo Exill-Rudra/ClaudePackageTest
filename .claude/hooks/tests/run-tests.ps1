@@ -7,7 +7,10 @@
 # Every hook is started the way settings.json starts it: through kit-run.ps1 with -ExecutionPolicy Bypass.
 # Builds a throwaway git repo in the temp folder, pipes hook JSON into each script, prints pass/fail counts,
 # deletes the repo. Exit code 0 = all pass. Cases live in cases.ps1; add one there when you change a rule.
-param([switch]$ShowAll, [ValidateSet('pwsh', 'ps51')][string]$Interp = 'pwsh')
+#   ... -Match <text>  (v0.7.6) the quick loop while changing a guard rule: only the guard cases whose input or
+#                      expected [kit] tag contains <text> (e.g. push, Designer, secret-search), plus the rule-table
+#                      check. The full suite (kit-check) still runs before any commit.
+param([switch]$ShowAll, [ValidateSet('pwsh', 'ps51')][string]$Interp = 'pwsh', [string]$Match = '')
 $ErrorActionPreference = 'Stop'
 $Hooks = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'cases.ps1')
@@ -163,6 +166,10 @@ exit $LASTEXITCODE
 
     # ---- 1. Guard cases (old, new and 16c counted separately). They only read the repo, so each branch's cases run in parallel.
     $all = @(foreach ($c in $OldCases) { ,(@('old') + $c) }) + @(foreach ($c in $NewCases) { ,(@('new') + $c) }) + @(foreach ($c in $Cases16c) { ,(@('16c') + $c) }) + @(foreach ($c in $Cases16d) { ,(@('16d') + $c) })
+    if ($Match) {   # v0.7.6: a case is [set, branch, script, tool, input, expected tag, ...]
+        $all = @($all | Where-Object { (($_[4] | ConvertTo-Json -Compress -Depth 5) + ' ' + $_[5]).IndexOf($Match, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+        if (-not $all) { throw "-Match '$Match' selects no guard case" }
+    }
     foreach ($g in ($all | Group-Object { $_[1] })) {
         Switch-TestBranch $g.Name
         $evCwd = if ($Interp -eq 'ps51') { ConvertTo-Win $Proj } else { $Proj }
@@ -190,6 +197,8 @@ exit $LASTEXITCODE
     }
     git -C $Proj checkout -q feature/x
 
+    # v0.7.6: -Match stops here (its guard cases above, script headers below): the quick loop while changing a guard rule.
+    if (-not $Match) {
     # ---- 2. (v0.2, 14 Dec) The per-command outcome check (kit-outcome.ps1) was retired: a kit change made through the
     # shell is reported by the end-of-task check (2c) instead. Its cases were removed with it.
 
@@ -739,6 +748,8 @@ exit $LASTEXITCODE
     }
     Add-Case 'settings' 'settings: guard-paths matcher includes WebFetch (K4f)' (($pm -split '\|') -ccontains 'WebFetch') $pm
     $counts['settings hooks'] = "$pass pass, $fail fail"
+
+    }   # end of: if (-not $Match)
 
     # ---- 3. Each script's header: every "rule -> line" points at its "# RULE" marker.
     $pass = 0; $fail = 0
