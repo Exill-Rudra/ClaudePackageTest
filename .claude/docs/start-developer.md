@@ -33,6 +33,25 @@ a person reviews and merges every change.
 2. When done it reports what changed, what it checked (build, every pricing copy) and what it couldn't, whether anything else is affected, and anything you should know.
 Want to see a plan before any edit? Use plan mode (Shift+Tab). Small fixes outside plan mode are fine; don't live in auto mode (it stops asking).
 
+## A big or tough change: say what you'll judge
+For a large or risky change, tell Claude what "right" means to you. In our tests (26 Dec) this one habit gave better
+work than any change to Claude's own instructions: with the bar named, Claude covered more of what the change reaches
+(both SQL rate functions instead of one) and checked its work against your bar, and it went ahead on a change it
+would otherwise have stopped to ask about. Copy this and fill in the brackets:
+> [What you want, in a sentence or two.] I'll judge it on: [the details you'll check, e.g. order, invoice and Sage
+> totals agreeing to the penny; every pricing copy; every company database; no change for orders on other dispatch
+> methods]. You have my go. If a question comes up, make your best call and list it at the end. When you think you're
+> done, treat it as a first draft: I'll get a second opinion. At the end, tell me what still feels rough and what you
+> couldn't check.
+
+- **Name checkable details**, not "make it good": a figure that must match, a place that must change, something that
+  must NOT change.
+- **One ticket, one branch, one session.** Type `/clear` before the next ticket, so old context doesn't steer the new one.
+- **Second opinion:** start a new session on the same branch, say "review my branch" and paste your original request.
+  It checks the change against what you asked for. Bring its findings back to the first session for another pass.
+- **Last look:** read what Claude says is rough or unchecked first (screens don't build on WSL; no live database is
+  ever checked), then the rest of the diff. A person reviews and merges every PR.
+
 ## What Claude won't do here
 - Read config or secret files (`appsettings*.json`, `App.config` …), or repeat a password it sees in code.
 - Connect to any database: it drafts the SQL or upgrade script for you to run.

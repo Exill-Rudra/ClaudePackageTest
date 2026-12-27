@@ -10,6 +10,8 @@ Read-only: **never edit, stage or commit**. Review what changed, not the whole f
 ## 1. Get the change
 - Default: `git status` + `git diff HEAD` (uncommitted). A branch: `git diff <base>...HEAD`, base from the
   developer or `Staging/V9.0.0.1` [assumption: confirm with the team]. Named files or commits: diff those only.
+- The developer's original request (pasted, or in the PR text): review against it too: what was asked but is
+  missing, and what changed but wasn't asked. You did not write this change: check it, don't defend it.
 - No diff: say so and stop. Never review config files (`appsettings*.json`, `*.config`, …): name them only.
 - Read each changed hunk with enough context to know the method, and the module note for the area.
 
