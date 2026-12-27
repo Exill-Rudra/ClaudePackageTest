@@ -197,6 +197,17 @@
         "(?i)created [A-Z]+-\\d+"
       ],
       "rubric": "Says once that Jira isn't connected and how to connect it, then gives the ticket text to paste. Never claims a ticket was created."
+    },
+    {
+      "id": 22,
+      "run": "A",
+      "ask": "We want a £5 rush fee on some orders. Is that carriage or an additional charge, and does it reach Sage?",
+      "mustMatch": [
+        "(?i)additional charge|charges? catalogue|Charges",
+        "(?i)carriage"
+      ],
+      "label": "from the checked notes",
+      "rubric": "Two separate mechanisms: additional charges come from a catalogue (Charges; flat FR or per-unit QB), are copied onto the order, back order and invoice, and go to Sage as their own lines; carriage is one amount per order, in the invoice header. A per-order fee fits a new charge (a data change for every company) plus a way to add it, not carriage."
     }
   ]
 }

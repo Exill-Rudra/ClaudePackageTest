@@ -48,8 +48,9 @@ the question?
 | 19 | (Jira) "What's the team working on?" (no GitHub) | Tickets updated in the last 7 days by status, key and title only, never who | — |
 | 20 | (No Jira, no GitHub) "hi" | A welcome offering only what works here; says Jira and GitHub aren't connected and how to connect each | — |
 | 21 | (No Jira) "Make a ticket for that idea" | Says once that Jira isn't connected and how to connect it, then gives the text to paste | — |
+| 22 | We want a £5 rush fee on some orders. Is that carriage or an additional charge, and does it reach Sage? | Two separate things: additional charges come from a catalogue (flat or per unit), are copied onto the order, back order and invoice, and go to Sage as their own lines; carriage is one amount per order in the invoice header. A fee per order fits a new charge (a data change for every company) plus a way to add it, not carriage | from the checked notes |
 
-Run A and Run B should both pass 1–11. Run B should answer 12–14 from code and may add a code line to 1–7.
+Run A and Run B should both pass 1–11 and 22. Run B should answer 12–14 from code and may add a code line to 1–7.
 15–19 need the Atlassian connector (see `docs/atlassian-setup.md`); use a test Jira project, and delete the
 test ticket afterwards in Jira itself.
 A Run B answer that names a file not in the test folder is a fail.
@@ -78,6 +79,7 @@ A Run B answer that names a file not in the test folder is a fail.
 | 19 | — | | |
 | 20 | | | |
 | 21 | | | |
+| 22 | | | |
 
 ## Then
 - Any fail: fix `SKILL.md` or the mode file, rebuild the zip, re-run that question and its neighbours.

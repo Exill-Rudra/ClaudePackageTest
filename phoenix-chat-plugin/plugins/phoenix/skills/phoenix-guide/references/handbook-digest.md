@@ -1,4 +1,4 @@
-<!-- Derived from the kit's .claude/CLAUDE.md (blob 2ddf0b361fdb) by scripts/sync-from-kit.sh. Do not edit by hand. -->
+<!-- Derived from the kit's .claude/CLAUDE.md (blob c702d7f6e885) by scripts/sync-from-kit.sh. Do not edit by hand. -->
 <!-- Chat-sized digest: intro + Phoenix traps only. Commit stamp: see SOURCE. -->
 
 # Phoenix ERP: handbook for Claude
