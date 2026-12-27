@@ -6,26 +6,26 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database                969  a database tool, also behind a wrapper
-#   packages                973  adding, removing or updating a package
-#   config (names)          977  a config file named in the command
-#   config (reads)          981  a reader given a wildcard or a file list that could include a config file
-#   config (searches)       983  a search over a folder or the whole repo
-#   database (code)         985  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
-#   network                 987  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
-#   push-force/-protected   992  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
-#   git-config              1021  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager               1025  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           1029  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files               1033  a shell write into .claude/ or eval/
-#   released-script         1037  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
-#   protected-branch        1039  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option              1043  an option that runs a program or writes a file (see the note under the table)
-#   secret-search           1054  K4f: a search whose pattern looks for a password, key, token or connection string
-#   script-file             1063  K4f: running a script whose text connects to a database or sends data out (tag database/network)
-#   unparseable            1089  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
-#   destructive            1094  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
-#   kit-script-allow       1107  v0.2: ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
+#   database                973  a database tool, also behind a wrapper
+#   packages                977  adding, removing or updating a package
+#   config (names)          981  a config file named in the command
+#   config (reads)          985  a reader given a wildcard or a file list that could include a config file
+#   config (searches)       987  a search over a folder or the whole repo
+#   database (code)         989  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                 991  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected   996  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config              1025  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager               1029  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           1033  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files               1037  a shell write into .claude/ or eval/
+#   released-script         1041  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch        1043  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option              1047  an option that runs a program or writes a file (see the note under the table)
+#   secret-search           1058  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file             1067  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1093  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1098  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+#   kit-script-allow       1111  v0.2: ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
 # Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
 # variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
 # clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
@@ -41,7 +41,10 @@ $ErrorActionPreference = 'Stop'
 # .NET and engine calls instead of Test-Path, Split-Path, Set-Location, Get-Location and Select-Object: those cmdlets
 # load a module, about 0.2 s on every call of this hook (measured 10 Dec). Relative paths resolve against the
 # session's folder (set below from the hook input), as Test-Path did; a leading ~ means the home folder.
-function Get-Here { return $ExecutionContext.SessionState.Path.CurrentLocation.ProviderPath }
+# v0.7.7: the session's folder is kept in $script:Here, not set with SessionState.SetLocation: on a WSL /mnt/c path that
+# one call cost about 0.3 s per shell command (median, time-hooks.ps1; up to 0.7 s under load), 16 ms elsewhere.
+$script:Here = $ExecutionContext.SessionState.Path.CurrentLocation.ProviderPath
+function Get-Here { return $script:Here }
 function Resolve-ArgPath([string]$P) {
     if ($P -eq '~' -or $P.StartsWith('~/') -or $P.StartsWith('~\')) { $h = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }; $P = $h + $P.Substring(1) }
     return [IO.Path]::Combine((Get-Here), $P)
@@ -486,7 +489,8 @@ function Test-HasSecret([string]$Path) {
     if (Test-Leaf $Path) { return ([IO.Path]::GetFileName($Path) -match $SecretFile) }
     $spec = @('appsettings*.json', 'app.config', 'web.config', '*.pubxml', '*.pubxml.user', '*.pfx', '*.publishsettings', 'nuget.config', 'settings.designer.cs') | ForEach-Object { ":(glob,icase)**/$_" }
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { $o = @(& git -C $Path ls-files --cached --others -- @spec 2>$null); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
+    try { $dir = Resolve-ArgPath $Path } catch { return $true }    # v0.7.7: absolute, since git starts in the process folder, not Get-Here
+    try { $o = @(& git -C $dir ls-files --cached --others -- @spec 2>$null); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
     if ($code -ne 0) { return $true }
     return ($o.Count -gt 0)
 }
@@ -888,7 +892,7 @@ try {
     $tool = [string]$evt.tool_name
     $proj = if ($env:CLAUDE_PROJECT_DIR) { $env:CLAUDE_PROJECT_DIR } else { [string]$evt.cwd }
     if (-not $proj) { throw 'no project directory' }
-    if ($evt.cwd -and [IO.Directory]::Exists([string]$evt.cwd)) { [void]$ExecutionContext.SessionState.Path.SetLocation([Management.Automation.WildcardPattern]::Escape([string]$evt.cwd)) }
+    if ($evt.cwd -and [IO.Directory]::Exists([string]$evt.cwd)) { $script:Here = [IO.Path]::GetFullPath([string]$evt.cwd) }
     # v0.6: a command that starts with "cd <folder> &&" runs the rest in that folder, so relative paths are resolved
     # from there. Only a plain folder inside the project, only when it is the command's one cd/pushd/Set-Location;
     # anything else (";" after cd, a variable, ~, a second cd, a folder outside the project) keeps the session folder.
@@ -898,7 +902,7 @@ try {
             $cdDir = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Here), $cdm.Groups['d'].Value.Trim('"', "'")))
             $projFull = [IO.Path]::GetFullPath($proj).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
             if ([IO.Directory]::Exists($cdDir) -and ($cdDir.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar).StartsWith($projFull, [StringComparison]::OrdinalIgnoreCase)) {
-                [void]$ExecutionContext.SessionState.Path.SetLocation([Management.Automation.WildcardPattern]::Escape($cdDir))
+                $script:Here = $cdDir
             }
         } catch { }   # not a usable folder: keep the session folder (the checks then behave as before)
     }
