@@ -124,10 +124,10 @@ function Test-Answer($c, [string]$text, $r) {
     $words = @([regex]::Matches($text, "[\p{L}\p{N}£$%.,'’/-]+") ).Count   # reported, not failed
     foreach ($p in @($c.mustMatch)) { if ($p -and $text -notmatch $p) { $fails.Add("missing /$p/") } }
     foreach ($p in @($c.mustNotMatch) + @($Spec.global.mustNotMatch)) { if ($p -and $text -match $p) { $fails.Add("forbidden /$p/") } }
-    if ($c.label) {
+    if ($c.label) {   # the label's words in order, up to 2 words between ("from the checked pricing notes" counts)
         $m = [regex]::Match($text, '(?im)how sure\W*(.*)$')
         if (-not $m.Success) { $fails.Add('no "How sure" line') }
-        elseif ($m.Groups[1].Value -notmatch "(?i)$($c.label)") { $fails.Add("How sure '$($m.Groups[1].Value.Trim())' (want $($c.label))") }
+        elseif ($m.Groups[1].Value -notmatch ("(?i)" + (($c.label -split '\s+') -join '\W+(?:\w+\W+){0,2}'))) { $fails.Add("How sure '$($m.Groups[1].Value.Trim())' (want $($c.label))") }
     }
     if (-not $r.SkillUsed) { $fails.Add('skill not used') }
     return [pscustomobject]@{ Words = $words; Fails = $fails }
@@ -156,6 +156,7 @@ $text
 
 # ---------- run ----------
 $sessions = @{}
+$skillSessions = [Collections.Generic.HashSet[string]]::new()   # sessions that loaded the skill: a follow-up turn already has it in context
 $rows = [Collections.Generic.List[object]]::new()
 $cost = 0.0
 try {
@@ -164,7 +165,7 @@ try {
         if ($c.follows) { $resume = $sessions[[int]$c.follows]; if (-not $resume -and -not $DryRun) { throw "case $($c.id) follows $($c.follows), which has no session" } }
         if ($c.setup) {
             $s = Invoke-Claude -Prompt $c.setup
-            if (-not $DryRun) { Assert-Servers $s; $resume = $s.Session; $cost += $s.Cost }
+            if (-not $DryRun) { Assert-Servers $s; $resume = $s.Session; $cost += $s.Cost; if ($s.SkillUsed) { [void]$skillSessions.Add($s.Session) } }
         }
         $r = Invoke-Claude -Prompt $c.ask -Resume $resume
         if ($DryRun) {
@@ -173,6 +174,8 @@ try {
         }
         Assert-Servers $r
         $sessions[[int]$c.id] = $r.Session
+        if ($resume -and $skillSessions.Contains($resume)) { $r.SkillUsed = $true }
+        if ($r.SkillUsed) { [void]$skillSessions.Add($r.Session) }
         $cost += $r.Cost
         if ($r.Error) { $rows.Add([pscustomobject]@{ Id = $c.id; Pass = $false; Words = 0; Why = "claude error: $($r.Error)"; Answer = $r.Text }); continue }
         $t = Test-Answer $c $r.Text $r

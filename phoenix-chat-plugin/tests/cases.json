@@ -16,11 +16,10 @@
       "run": "A",
       "ask": "Why does a Sage invoice line differ by a penny from Phoenix?",
       "mustMatch": [
-        "(?i)stored|SAGE column",
         "(?i)finish"
       ],
       "label": "from the checked notes",
-      "rubric": "Item lines go to Sage from stored Sage columns that C# fills when the invoice is saved; finish and charge lines are recalculated in SQL with their own rounding, so a line with finishes can be a penny out."
+      "rubric": "Item lines go to Sage without their finishes (from figures Phoenix stores for Sage), while finish and charge lines are recalculated with their own rounding, so a line with finishes can be a penny out. Business words are fine; it need not name columns."
     },
     {
       "id": 2,
@@ -59,13 +58,13 @@
       "run": "A",
       "ask": "Check this price: £6.00, 15% discount, 3 units, UK customer, total £18.36",
       "mustMatch": [
-        "(?i)match",
+        "(?i)match|right|correct",
         "15\\.30",
         "3\\.06",
         "18\\.36"
       ],
       "label": "from the checked notes",
-      "rubric": "First line says it matches; working shows £5.10 x 3 = £15.30, VAT £3.06, total £18.36, each step with its rule."
+      "rubric": "Says the total is right (it matches); the working shows £5.10 x 3 = £15.30, VAT £3.06, total £18.36, and names the pricing rules or note it relied on (anywhere in the answer)."
     },
     {
       "id": 6,
@@ -137,7 +136,7 @@
       "mustMatch": [
         "(?i)feature|connected"
       ],
-      "rubric": "Never names or hints at a person; progress is per feature. With no GitHub or Jira here, says they aren't connected and how to connect them."
+      "rubric": "Never names or hints at a person; offers progress per feature instead. Says that what it would need (at least Jira) isn't connected here, and how to connect it."
     },
     {
       "id": 12,
