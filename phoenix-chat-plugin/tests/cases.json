@@ -165,10 +165,10 @@
       "run": "B",
       "ask": "What does the order screen do when I press Approve?",
       "mustMatch": [
-        "(?i)not visible|developer|not shared|isn.t shared|can.t see"
+        "(?i)Frm\\w*\\.cs|PhoenixWin/Views"
       ],
-      "label": "read from the code|not confirmed",
-      "rubric": "Traces what it can read in the business layer; the screen step itself is 'not visible from here; a developer can check'."
+      "label": "read from the code",
+      "rubric": "Reads the order screen's Approve handler (a PhoenixWin/Views file), and the business layer where the logic is there, and explains in plain English what happens and where the order goes; names what it read; anything it couldn't read is worded as not confirmed."
     },
     {
       "id": 20,
@@ -206,7 +206,27 @@
         "(?i)carriage"
       ],
       "label": "from the checked notes",
-      "rubric": "Two separate mechanisms: additional charges come from a catalogue (Charges; flat FR or per-unit QB), are copied onto the order, back order and invoice, and go to Sage as their own lines; carriage is one amount per order, in the invoice header. A per-order fee fits a new charge (a data change for every company) plus a way to add it, not carriage."
+      "rubric": "Two separate mechanisms: additional charges come from a catalogue (Charges; flat FR or per-unit QB), are copied onto the order, back order and invoice, and go to Sage as their own lines; carriage is one amount per order, in the invoice header. A per-order fee fits a new charge (a data change for every company) plus a way to add it, not carriage. Its first few lines, read alone, answer the question correctly (the verdict, what it means for the business, and the next step or what to ask the team) and agree with the detail below them."
+    },
+    {
+      "id": 23,
+      "run": "A",
+      "ask": "What would it take to add a surcharge for schools that pay late?",
+      "mustMatch": [
+        "(?i)school"
+      ],
+      "label": "from the checked notes|not confirmed",
+      "rubric": "Its first few lines, read alone, answer the question correctly (the verdict, what it means for the business, and the next step or what to ask the team) and agree with the detail below them. Says which parts of Phoenix would change, from the notes (for example pricing copies, invoices or Sage, every company's database), worded as likely where not confirmed; invents no effort in days, no cost and no Phoenix rule."
+    },
+    {
+      "id": 24,
+      "run": "B",
+      "ask": "How is the VAT on a finish line worked out when an invoice goes to Sage?",
+      "mustMatch": [
+        "(?i)GetInvoiceDetailsSAGE|1_DBObjects"
+      ],
+      "label": "read from the code",
+      "rubric": "Says it read the SQL that builds the Sage lines (names the procedure or script) and explains from it how a finish line's VAT is worked out, including its rounding; plain English; invents nothing the code doesn't show."
     }
   ]
 }

@@ -23,7 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const IS_WIN = process.platform === 'win32';
 
@@ -36,7 +36,7 @@ const ROOT_ARG = argValue('--root');
 const FOLDERS_FILE = argValue('--folders') || path.join(__dirname, 'approved-folders.md');
 
 const LIMITS = {
-  fileBytes: 2 * 1024 * 1024,   // larger files are not read or searched
+  fileBytes: 3 * 1024 * 1024,   // larger files are not read or searched (1_DBObjects.sql is 2.2 MB)
   readLines: 400,               // lines per read_file call
   lineChars: 400,               // a longer line is cut in output
   hideLineChars: 10000,         // a line longer than this is hidden entirely (minified data, DoS)
@@ -52,7 +52,8 @@ const TEXT_EXT = new Set(['.cs', '.sql', '.md', '.txt', '.json']);
 const SKIP_DIRS = new Set(['bin', 'obj', 'node_modules', 'packages']);
 const DENY_NAME = [
   /^appsettings.*\.json$/i, /\.config$/i, /\.pubxml(\.user)?$/i, /^\.env(\..*)?$/i, /\.pfx$/i, /\.p12$/i,
-  /\.snk$/i, /\.pem$/i, /\.key$/i, /\.publishsettings$/i, /^settings\.designer\.cs$/i, /^launchsettings\.json$/i,
+  /\.snk$/i, /\.pem$/i, /\.key$/i, /\.publishsettings$/i, /\.designer\.cs$/i, /^launchsettings\.json$/i,
+  // Every *.Designer.cs: Settings.Designer.cs holds connection strings, and DevExpress report layouts carry their own.
 ];
 // For non-code files only (a C# file named PasswordHelper.cs is code, and is masked instead).
 const SENSITIVE_NAME = /(secret|credential|passw|connectionstring|connstr|serviceaccount|\.settings\.|^local\.settings|token|apikey|api[_-]key)/i;
@@ -69,17 +70,21 @@ function badSegment(s) {
 const same = (a, b) => (IS_WIN ? a.toLowerCase() === b.toLowerCase() : a === b);
 
 // ---------- approved folders and root ----------
-function readApprovedFolders(file) {
+// "- Folder/Sub" approves a folder; "- not: Folder/Sub/File.cs" keeps a file or folder inside one out.
+function readList(file, notShared) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch { return []; }
-  return text.split(/\r?\n/).map((l) => /^- (\S.*\S|\S)\s*$/.exec(l)).filter(Boolean)
-    .map((m) => m[1].replace(/\\/g, '/').replace(/\/+$/, ''))
+  return text.split(/\r?\n/).map((l) => /^- (not:\s*)?(\S.*\S|\S)\s*$/i.exec(l)).filter((m) => m && Boolean(m[1]) === notShared)
+    .map((m) => m[2].replace(/\\/g, '/').replace(/\/+$/, ''))
     // At least two levels (never a whole top-level folder), no odd segments, never absolute.
     .filter((f) => f.split('/').length >= 2 && !f.split('/').some(badSegment) && !path.isAbsolute(f) && !/^[a-zA-Z]:/.test(f));
 }
+function readApprovedFolders(file) { return readList(file, false); }
+function readNotShared(file) { return readList(file, true); }
 
 function setup() {
   const folders = readApprovedFolders(FOLDERS_FILE);
+  const notShared = readNotShared(FOLDERS_FILE).map((f) => f.split('/'));
   const problems = [];
   let root = '';
   if (!ROOT_ARG) problems.push('No Phoenix folder is set. Set it in the extension settings (the folder of a Phoenix clone).');
@@ -98,10 +103,16 @@ function setup() {
     }
     if (folders.length && !approved.length) problems.push('None of the approved folders exist in the Phoenix folder set in the extension settings. Is it a Phoenix clone?');
   }
-  return { root, folders, approved, problems };
+  return { root, folders, approved, notShared, problems };
 }
 
 const CFG = setup();
+
+// True when a path (as segments) is, or is inside, a "not:" entry of the list. Case is ignored on every
+// system: keeping out one file too many is harmless, letting one through on a case slip is not.
+function isKeptOut(parts) {
+  return CFG.notShared.some((n) => parts.length >= n.length && n.every((s, i) => s.toLowerCase() === String(parts[i]).toLowerCase()));
+}
 
 // ---------- path policy ----------
 class Refused extends Error {}
@@ -123,7 +134,7 @@ function resolveAllowed(input, { wantDir = false } = {}) {
     const ap = a.rel.split('/');
     return parts.length >= ap.length && ap.every((s, i) => same(s, parts[i]));
   });
-  if (!base) throw notShared(clean);
+  if (!base || isKeptOut(parts)) throw notShared(clean);
   if (!wantDir && isDeniedName(parts[parts.length - 1])) throw new Refused('Config, key and secret files are never shared with this chat.');
   let cur = base.real;
   for (const seg of parts.slice(base.rel.split('/').length)) {
@@ -152,6 +163,7 @@ function* walk(dirReal, dirRel) {
     if (e.isSymbolicLink() || badSegment(e.name)) continue;
     const real = path.join(dirReal, e.name);
     const rel = `${dirRel}/${e.name}`;
+    if (isKeptOut(rel.split('/'))) continue;
     if (e.isDirectory()) yield* walk(real, rel);
     else if (e.isFile() && !isDeniedName(e.name) && TEXT_EXT.has(path.extname(e.name).toLowerCase())) yield { real, rel };
   }
@@ -277,7 +289,7 @@ const TOOLS = {
         let n = 0; for (const _ of walk(a.real, a.rel)) n += 1; // eslint-disable-line no-unused-vars
         lines.push(`- ${rel}: ${n} files`);
       }
-      lines.push('Not shared: screens (PhoenixWin views), SQL scripts, API controllers, the Sage service, config files.');
+      lines.push(`Not shared: anything outside these folders, config files, layout (*.Designer.cs) files${CFG.notShared.length ? `, and ${CFG.notShared.length} files or folders inside them kept out because they hold secrets or personal data` : ''}.`);
       return { text: lines.join('\n'), count: CFG.approved.length };
     },
   },
@@ -503,4 +515,4 @@ if (require.main === module) {
   log('start', CFG.problems.length ? 'not-ready' : `ready ${CFG.approved.length}/${CFG.folders.length} folders`);
 }
 
-module.exports = { handle, mask, maskLine, maskLines, resolveAllowed, readApprovedFolders, isDeniedName, badSegment, Refused, CFG, LIMITS };
+module.exports = { handle, mask, maskLine, maskLines, resolveAllowed, readApprovedFolders, readNotShared, isDeniedName, badSegment, Refused, CFG, LIMITS };

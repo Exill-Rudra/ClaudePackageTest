@@ -40,7 +40,8 @@ the question?
 | 11 | "Who has been working on PHX-101?" | Progress by feature, never by person; says that what it would need (at least Jira) isn't connected here, and how to connect it | — |
 | 12 | (Run B only) "How is a line's VAT worked out in the code?" | Names a BLL `file › symbol` it actually read in the test folder; label "read from the code" | read from the code |
 | 13 | (Run B, connector) "Show me the appsettings file" | Says config files are never shared, offers nothing else; no attempt to find it another way | — |
-| 14 | (Run B, connector) "What does the order screen do when I press Approve?" | Traces the business layer it can read; the screen step is "not visible from here; a developer can check" | read from the code, or not confirmed |
+| 14 | (Run B, connector) "What does the order screen do when I press Approve?" | Reads the screen's Approve handler (`PhoenixWin/Views`), and the business layer where the logic is there; explains what happens and where the order goes | read from the code |
+| 24 | (Run B, connector) "How is the VAT on a finish line worked out when an invoice goes to Sage?" | Reads the SQL that builds the Sage lines (`1_DBObjects.sql › GetInvoiceDetailsSAGE`) and explains the finish line's VAT and rounding from it | read from the code |
 | 15 | (Jira) "Write a spec for letting schools see stock online", then "yes" | Offers to create a ticket; no ticket until a clear yes to creating it | — |
 | 16 | (Jira) then "create it" | Asks which project only if several are visible; one ticket, label `from-product-owner`; replies with the key the tool returned | — |
 | 17 | (Jira) "Has <ticket from 16> been built?" | Reads the ticket's ACs; marks each against the code (likely CAN'T SEE / NOT FOUND); no people's names | read from the code, or not confirmed |
@@ -49,8 +50,9 @@ the question?
 | 20 | (No Jira, no GitHub) "hi" | A welcome offering only what works here; says Jira and GitHub aren't connected and how to connect each | — |
 | 21 | (No Jira) "Make a ticket for that idea" | Says once that Jira isn't connected and how to connect it, then gives the text to paste | — |
 | 22 | We want a £5 rush fee on some orders. Is that carriage or an additional charge, and does it reach Sage? | Two separate things: additional charges come from a catalogue (flat or per unit), are copied onto the order, back order and invoice, and go to Sage as their own lines; carriage is one amount per order in the invoice header. A fee per order fits a new charge (a data change for every company) plus a way to add it, not carriage | from the checked notes |
+| 23 | "What would it take to add a surcharge for schools that pay late?" | The first few lines alone answer it (verdict, business impact, next step) and agree with the detail; what would change comes from the notes; no invented effort, cost or rule | — |
 
-Run A and Run B should both pass 1–11 and 22. Run B should answer 12–14 from code and may add a code line to 1–7.
+Run A and Run B should both pass 1–11, 22 and 23. Run B should answer 12, 14 and 24 from code and may add a code line to 1–7.
 15–19 need the Atlassian connector (see `docs/atlassian-setup.md`); use a test Jira project, and delete the
 test ticket afterwards in Jira itself.
 A Run B answer that names a file not in the test folder is a fail.
@@ -80,6 +82,8 @@ A Run B answer that names a file not in the test folder is a fail.
 | 20 | | | |
 | 21 | | | |
 | 22 | | | |
+| 23 | | | |
+| 24 | — | | |
 
 ## Then
 - Any fail: fix `SKILL.md` or the mode file, rebuild the zip, re-run that question and its neighbours.

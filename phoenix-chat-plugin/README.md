@@ -44,6 +44,21 @@ Hooks and sub-agents **do not run in chat** ([platform support][G]), so nothing 
 - PhoenixWin/Assets/Codes
 - Phoneix.API/Payload
 - PhoenixWin/DPD
+- PhoenixRepository/Assets/DB
+- not: PhoenixRepository/Assets/DB/3.1.DataSeed_MasterDB.sql
+- not: PhoenixRepository/Assets/DB/3.2_DataSeed.sql
+- PhoenixWin/Views
+- not: PhoenixWin/Views/Account
+- not: PhoenixWin/Views/MasterDB
+- Phoneix.API/Controllers
+- not: Phoneix.API/Controllers/AuthController.cs
+- not: Phoneix.API/Controllers/PaymentController.cs
+
+Leave out every "not:" file or folder: they hold, or may hold, hard-coded secrets, logins or personal data
+(checked 28 Dec 2026 at Staging 5b26475 by a scan that listed file names only). Leave out config files and
+`*.Designer.cs` files too where the sync lets you: the screen layout files had no hard-coded values in that
+scan, but the report layout files did, and those stay outside the list. The Phoenix code tools enforce all
+of this themselves and also mask secret-like values; a GitHub sync does neither, so tick carefully.
 
 Add nothing else without the kit owner's OK.
 

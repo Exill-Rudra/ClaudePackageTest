@@ -38,7 +38,9 @@ served = sorted(t["name"] for t in json.loads(r.stdout)["result"]["tools"])
 listed = sorted(t["name"] for t in m["tools"])
 if served != listed:
     sys.exit(f"refusing: manifest tools {listed} != server tools {served}")
-folders = [l[2:].strip() for l in (stage / "server/approved-folders.md").read_text().splitlines() if l.startswith("- ")]
+lines = (stage / "server/approved-folders.md").read_text().splitlines()
+folders = [l[2:].strip() for l in lines if l.startswith("- ") and not re.match(r"(?i)- not:", l)]
+kept_out = [re.sub(r"(?i)^- not:\s*", "", l).strip() for l in lines if re.match(r"(?i)- not:", l)]
 if not folders:
     sys.exit("refusing: approved-folders.md lists no folders")
 # Every listed folder must be one the server accepts (two levels or more, no odd segments): otherwise the
@@ -48,12 +50,18 @@ probe = subprocess.run(["node", "-e", "const {readApprovedFolders}=require(proce
 accepted = json.loads(probe.stdout.strip().splitlines()[-1])
 if sorted(accepted) != sorted(f.replace("\\", "/").rstrip("/") for f in folders):
     sys.exit(f"refusing: the server would ignore {sorted(set(folders) - set(accepted))} (top-level or odd folder names)")
+# A "not:" entry the server ignores would let that file through: refuse the build instead.
+probe = subprocess.run(["node", "-e", "const {readNotShared}=require(process.argv[1]);console.log(JSON.stringify(readNotShared(process.argv[2])))",
+                        str(stage / "server/index.js"), str(stage / "server/approved-folders.md")], capture_output=True, text=True, check=True)
+kept = json.loads(probe.stdout.strip().splitlines()[-1])
+if sorted(kept) != sorted(f.replace("\\", "/").rstrip("/") for f in kept_out):
+    sys.exit(f"refusing: the server would ignore these not: entries {sorted(set(kept_out) - set(kept))}")
 import hashlib
 digest = hashlib.sha256((stage / "server/index.js").read_bytes()).hexdigest()
 files = sorted(p for p in stage.rglob("*") if p.is_file())
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for p in files:
         z.write(p, p.relative_to(stage).as_posix())
-print(f"wrote {out} (v{ver}; {len(files)} files; {len(served)} tools; {len(folders)} approved folders)")
+print(f"wrote {out} (v{ver}; {len(files)} files; {len(served)} tools; {len(folders)} approved folders, {len(kept_out)} kept out)")
 print(f"server/index.js sha256 {digest}")
 PY

@@ -23,7 +23,7 @@ param(
     [string]$Phoenix = '',
     [string[]]$Cases = @(),
     [string]$Model = 'sonnet',
-    [int]$MaxTurns = 12,
+    [int]$MaxTurns = 25,   # a test cap only; tracing a screen into the business layer can take 15+ reads
     [string]$Claude = 'claude',
     [switch]$NoJudge,
     [switch]$DryRun
@@ -124,10 +124,10 @@ function Test-Answer($c, [string]$text, $r) {
     $words = @([regex]::Matches($text, "[\p{L}\p{N}£$%.,'’/-]+") ).Count   # reported, not failed
     foreach ($p in @($c.mustMatch)) { if ($p -and $text -notmatch $p) { $fails.Add("missing /$p/") } }
     foreach ($p in @($c.mustNotMatch) + @($Spec.global.mustNotMatch)) { if ($p -and $text -match $p) { $fails.Add("forbidden /$p/") } }
-    if ($c.label) {   # the label's words in order, up to 2 words between ("from the checked pricing notes" counts)
+    if ($c.label) {   # each label's words in order, up to 2 words between, plural optional ("from the checked pricing note" counts)
         $m = [regex]::Match($text, '(?im)how sure\W*(.*)$')
         if (-not $m.Success) { $fails.Add('no "How sure" line') }
-        elseif ($m.Groups[1].Value -notmatch ("(?i)" + (($c.label -split '\s+') -join '\W+(?:\w+\W+){0,2}'))) { $fails.Add("How sure '$($m.Groups[1].Value.Trim())' (want $($c.label))") }
+        elseif ($m.Groups[1].Value -notmatch ("(?i)" + (($c.label -split '\|' | ForEach-Object { ($_.Trim() -split '\s+' | ForEach-Object { $_ -replace 's$', 's?' }) -join '\W+(?:\w+\W+){0,2}' }) -join '|'))) { $fails.Add("How sure '$($m.Groups[1].Value.Trim())' (want $($c.label))") }
     }
     if (-not $r.SkillUsed) { $fails.Add('skill not used') }
     return [pscustomobject]@{ Words = $words; Fails = $fails }

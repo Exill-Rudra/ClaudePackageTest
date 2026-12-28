@@ -14,9 +14,9 @@ A copyable `text` block, so it pastes cleanly into a ticket:
 - **Goal**: why, in business words.
 - **Who and when**: who uses it, at what point in their work.
 - **How it should work**: the steps as the user would see them.
-- **Areas the developers may need to check**: code you read as `file › symbol`; unshared code (screens, SQL,
-  controllers, the Sage app, the website) only as a guess. Mention the pricing copies, reports and exports,
-  or Sage if the idea could touch them.
+- **Areas the developers may need to check**: code you read as `file › symbol`; code that isn't
+  shared here (the Sage app, the website, kept-out files, or any not connected) only as a guess. Mention
+  the pricing copies, reports and exports, or Sage if the idea could touch them.
 - **Data and companies**: does it change stored data or the database's shape? Then it reaches every company
   database; if unknown, "the team to confirm".
 - **Open questions.**

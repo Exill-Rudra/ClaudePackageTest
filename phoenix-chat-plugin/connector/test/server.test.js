@@ -49,8 +49,12 @@ put('PhoenixRepository/BLL/Big.cs', Array.from({ length: 1000 }, (_, i) => `// l
 put('PhoenixRepository/BLL/bin/Debug/Generated.cs', 'class Generated {}');
 put('PhoenixRepository/BLL/.hidden/Hidden.cs', 'class Hidden {}');
 fs.writeFileSync(path.join(REPO, 'PhoenixRepository/BLL/Utf16.sql'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('CREATE PROCEDURE dbo.GetInvoiceTotals AS SELECT 1', 'utf16le')]));
-fs.writeFileSync(path.join(REPO, 'PhoenixRepository/BLL/Huge.cs'), Buffer.alloc(3 * 1024 * 1024, 0x61));
+fs.writeFileSync(path.join(REPO, 'PhoenixRepository/BLL/Huge.cs'), Buffer.alloc(4 * 1024 * 1024, 0x61));
 put('PhoenixRepository/DAL/OrdersDAL.cs', 'public class OrdersDAL { }\n');
+put('PhoenixRepository/DAL/KeptOut.cs', 'public class KeptOutDAL { }\n');
+put('PhoenixRepository/DAL/Private/Seed.sql', 'CREATE PROCEDURE dbo.SeedPrivate AS SELECT 1\n');
+put('PhoenixRepository/DAL/FrmOrders.Designer.cs', 'class FrmOrdersLayout { }\n');
+put('PhoenixRepository/DAL/Properties/Settings.Designer.cs', 'class SettingsLayout { }\n');
 put('PhoenixWin/Views/FrmOrders.cs', 'class FrmOrders { }\n');
 put('Secret.cs', 'class TopLevel {}\n', OUTSIDE);
 put('PhoenixRepository/BLL/appsettings.json', '{"ConnectionStrings":{"Db":"Server=prod;Password=Hunter2;"}}');
@@ -72,7 +76,7 @@ fs.mkdirSync(path.join(REPO, '.git'));
 fs.writeFileSync(path.join(REPO, '.git', 'HEAD'), 'ref: refs/heads/Staging\n');
 fs.mkdirSync(path.join(REPO, '.git', 'refs', 'heads'), { recursive: true });
 fs.writeFileSync(path.join(REPO, '.git', 'refs', 'heads', 'Staging'), 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\n');
-fs.writeFileSync(FOLDERS, '# list\n- PhoenixRepository/BLL\n- PhoenixRepository/DAL\n- PhoenixWin/DPD\n- PhoenixRepository/Linked\n- ../outside\n- .git\n- PhoenixWin\n');
+fs.writeFileSync(FOLDERS, '# list\n- PhoenixRepository/BLL\n- PhoenixRepository/DAL\n- not: PhoenixRepository/DAL/KeptOut.cs\n- NOT:  phoenixrepository/DAL/Private/\n- not: ../outside\n- not: PhoenixRepository\n- PhoenixWin/DPD\n- PhoenixRepository/Linked\n- ../outside\n- .git\n- PhoenixWin\n');
 
 test.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
@@ -132,9 +136,11 @@ test('phoenix_info shows the commit and only the approved folders that really ar
   assert.equal(r.isError, false);
   assert.match(r.text, /Staging @ a1b2c3d4e/);
   assert.match(r.text, /PhoenixRepository\/BLL: \d+ files/);
-  assert.match(r.text, /PhoenixRepository\/DAL: 1 files/);
+  assert.match(r.text, /PhoenixRepository\/DAL: 1 files/, 'kept-out and Designer files are not counted');
+  assert.match(r.text, /and 2 files or folders inside them kept out/, 'only valid not: entries count');
+  assert.doesNotMatch(r.text, /KeptOut|Private|- not:/, 'kept-out names are not listed');
   if (linksMade) assert.match(r.text, /PhoenixWin\/DPD: not found in this clone/, 'an approved folder linking outside is not served');
-  assert.doesNotMatch(r.text, /outside|\.git:/, 'list entries with .. or a hidden folder are ignored');
+  assert.doesNotMatch(r.text, /\.\.\/outside|\.git:/, 'list entries with .. or a hidden folder are ignored');
 });
 
 test('without a Phoenix folder it explains the set-up and reads nothing', () => {
@@ -232,6 +238,33 @@ test('listing and searching skip links, hidden folders, build output, config and
   assert.equal(outside.isError, true);
 });
 
+test('"not:" entries keep a file or folder inside an approved one out of every tool', () => {
+  const { readApprovedFolders, readNotShared } = require('../server/index.js');
+  assert.ok(!readApprovedFolders(FOLDERS).some((f) => /not:/i.test(f)), 'a not: line is never an approved folder');
+  assert.deepEqual(readNotShared(FOLDERS), ['PhoenixRepository/DAL/KeptOut.cs', 'phoenixrepository/DAL/Private'], 'top-level and .. entries are ignored');
+  for (const p of ['PhoenixRepository/DAL/KeptOut.cs', 'PhoenixRepository/DAL/Private/Seed.sql']) {
+    const r = call('read_file', { path: p });
+    assert.equal(r.isError, true, p);
+    assert.match(r.text, /not shared/, p);
+  }
+  assert.equal(call('list_files', { folder: 'PhoenixRepository/DAL/Private' }).isError, true);
+  const l = call('list_files', { folder: 'PhoenixRepository/DAL' });
+  assert.match(l.text, /OrdersDAL\.cs/);
+  assert.ok(!/KeptOut|Seed\.sql|Designer/.test(l.text), l.text);
+  const s = call('search_code', { query: 'class' });
+  assert.ok(!/KeptOutDAL|FrmOrdersLayout|SettingsLayout/.test(s.text), s.text);
+  assert.ok(!/Seed\.sql/.test(call('search_code', { query: 'SeedPrivate' }).text), 'search finds nothing in a kept-out folder');
+  assert.ok(!/KeptOut\.cs/.test(call('find_symbol', { name: 'KeptOutDAL' }).text), 'find_symbol skips kept-out files');
+});
+
+test('every *.Designer.cs is refused, not only Settings.Designer.cs', () => {
+  for (const p of ['PhoenixRepository/DAL/FrmOrders.Designer.cs', 'PhoenixRepository/DAL/Properties/Settings.Designer.cs']) {
+    const r = call('read_file', { path: p });
+    assert.equal(r.isError, true, p);
+    assert.match(r.text, /never shared/, p);
+  }
+});
+
 // ---------- reading ----------
 test('read_file numbers lines, does not count the final newline, and pages at 400 lines', () => {
   const r = call('read_file', { path: 'PhoenixRepository/BLL/OrdersBLL.cs' });
@@ -246,7 +279,7 @@ test('read_file numbers lines, does not count the final newline, and pages at 40
   assert.equal(past.isError, true);
 });
 
-test('UTF-16 files are read; files over 2 MB are refused', () => {
+test('UTF-16 files are read; files over 3 MB are refused', () => {
   const r = call('read_file', { path: 'PhoenixRepository/BLL/Utf16.sql' });
   assert.match(r.text, /CREATE PROCEDURE dbo\.GetInvoiceTotals/);
   const huge = call('read_file', { path: 'PhoenixRepository/BLL/Huge.cs' });
