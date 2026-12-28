@@ -1,1 +1,3 @@
 eval/results/
+owner/inbox/*
+!owner/inbox/README.md

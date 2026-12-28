@@ -1,0 +1,12 @@
+[
+  {
+    "id": "L-ac2663",
+    "prompt": "Does the Sage export recalculate an item line's VAT in SQL?",
+    "mentions": "no, item lines read `TotalPriceSAGE`, `VATRateSAGE` and `LineTotalSAGE` from `InvoiceDetails`; only finish and additional-charge rows are rebuilt in SQL with `CAST(... AS decimal(18,2))`.",
+    "kind": "fact",
+    "lesson": "The Sage details proc reads stored *SAGE columns for item lines; only finish and charge rows are rebuilt in SQL",
+    "tags": [
+      "[inferred from code: 1_DBObjects.sql › GetInvoiceDetailsSAGE; FrmXtraFormInvoicesAddEdit.cs › CalculateInvoiceDetailsColumns, TotalPriceSAGE; frmXtraFormCommon.cs › CalculateInvoiceDetailsColumnsAsync, TotalPriceSAGE @ 5b26475]"
+    ]
+  }
+]

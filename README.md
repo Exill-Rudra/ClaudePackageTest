@@ -14,6 +14,8 @@ The kit adds new folders only. It does not change any existing Innovation file.
 | `eval/` | Evaluations A, B, C, the runner and dated results. Answer keys and hidden acceptance tests are never committed |
 | `.github/` | PR template (`pull_request_template.md`). CODEOWNERS and a CI workflow are planned, not written yet. Optional: Ketan decides |
 
+`owner/` (the kit owner's tools: the kit-correction inbox and the lessons-to-bench script, see `owner/README.md`) stays in this folder and is never exported.
+
 The one exception is `Phoenix.xUnitTest/`. The worked-example tests and the test-project fix change client code, so they are delivered only with Ketan's approval (tracker row 40).
 
 ## Layout of `.claude/`
