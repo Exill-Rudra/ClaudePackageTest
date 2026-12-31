@@ -14,7 +14,7 @@
 #             No dotnet on PATH: "build blocked: .NET SDK not found" (FAIL).
 #   tests     Windows only, when Phoenix.xUnitTest has a test file other than the template UnitTest1.cs: dotnet test.
 #   pricing   when a .cs file changed: pricing-copies.ps1 -Changed.
-#             FAIL when some pricing copies changed and others did not.
+#             FAIL when some pricing copies (or charge calculations) changed and others did not.
 #   scripts   an edited existing script in PhoenixRepository/Assets/DB/ is a FAIL (released scripts never change); a new
 #             .sql file there is a NOTE: never run by Claude, the developer runs it on a test company database first.
 #   audit     when a new script adds a column to an audited table. The EF model says which triggers the live table has:
@@ -166,8 +166,7 @@ try {
                 Out-Line 'FAIL' 'pricing' ("partial change: $("$first".Trim()). Each NOT CHANGED copy needs the change or a stated reason"); $fail++
                 $in = $false; $n = 0
                 foreach ($l in $p.Out) {
-                    if ($l -match '^NOT CHANGED') { $in = $true; continue }
-                    if ($in -and $l -match '^\S') { break }
+                    if ($l -match '^\S') { $in = $l -match '^(CHARGES )?NOT CHANGED'; continue }
                     if ($in -and $l.Trim() -and $n -lt 20) { Write-Output "        not changed: $(($l.Trim() -split '\s{2,}')[1..9] -join '  ')"; $n++ }
                 }
             }

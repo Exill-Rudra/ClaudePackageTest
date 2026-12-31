@@ -27,7 +27,7 @@ Every fact gets evidence you read this session: `file › symbol  path:line`. If
 - For an export, report or integration, trace **every** proc it calls (the SAGE export uses `GetInvoicesSAGE`
   **and** `GetInvoiceDetailsSAGE`).
 
-## 3. Pricing copies (a price, rate, discount, school band, VAT, line total, or anything pricing.md names)
+## 3. Pricing copies (a price, rate, discount, school band, VAT, line total, extra charge, or anything pricing.md names)
 Run `pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1` and mark each copy and SQL row **affected / not
 affected / unsure** with a one-line reason. CALLER ONLY rows are affected only if the copy they call is. A FOUND, NOT
 LISTED or LISTED, NOT FOUND row is a note drift: say so in one line at the end (CLAUDE.md).

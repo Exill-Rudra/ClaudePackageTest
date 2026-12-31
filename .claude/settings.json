@@ -164,6 +164,8 @@
       "Bash(iconv *)",
       "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1)",
       "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check)",
+      "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Changed)",
+      "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show *)",
       "Bash(pwsh -NoProfile -File .claude/scripts/verify.ps1)",
       "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name *)",
       "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition *)",
@@ -173,6 +175,8 @@
       "PowerShell(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition *)",
       "PowerShell(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1)",
       "PowerShell(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check)",
+      "PowerShell(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Changed)",
+      "PowerShell(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show *)",
       "PowerShell(pwsh -NoProfile -File .claude/scripts/verify.ps1)",
       "WebFetch(domain:learn.microsoft.com)",
       "WebFetch(domain:docs.devexpress.com)"

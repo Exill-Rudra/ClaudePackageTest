@@ -1,6 +1,7 @@
 #requires -Version 7.0
-# Pricing copies: lists every line-price copy in Phoenix (C# and SQL) and compares it with the tagged list in
-# .claude/docs/modules/pricing.md, section "Every line-price copy".
+# Pricing copies: lists every line-price copy in Phoenix (C# and SQL) and every additional-charge calculation (C#), and
+# compares them with the tagged lists in .claude/docs/modules/pricing.md, sections "Every line-price copy" and "Every
+# charge calculation".
 #   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 [-Check]        (run from the repo root)
 #   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show <Term>    (v0.4: each C# copy's lines containing Term)
 #   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Changed        (v0.5: which copies the uncommitted change touches)
@@ -15,10 +16,17 @@
 # Output is kind, file › symbol and path:line only; it never prints the text of a source line, except with -Show:
 #   for each C# copy (listed or found), the lines of that method containing <Term> (case ignored: VAT finds vatStatus), with one
 #   line either side, numbered (comment lines never count as a hit); a line that may name a secret is replaced by "(text hidden)". One call instead of a
-#   file read per copy, so a change can be made the same way in every copy and checked side by side.
+#   file read per copy, so a change can be made the same way in every copy and checked side by side. Charge calculations are
+#   shown when the term is one only they use (additionalChargesQB); for a term both use, one line says how many name it.
 # -Changed: runs git diff (working tree and index against HEAD, *.cs only, no text printed) and lists each C# copy as
 #   CHANGED or NOT CHANGED, so "change every copy" can be checked after editing. Exit 1 when some copies changed and
 #   others did not (a partial change: each NOT CHANGED copy needs the change or a reason); 0 otherwise.
+#   Line prices and charge calculations are judged apart: a charge change doesn't ask for a line-price change.
+#
+# Charge calculations: the loop over a document's additional charges that branches on CalculationMethod ("FR", "QB") and
+#   multiplies SellingPrice. The unit is the calculation, not the method: one method can hold two (the invoice and
+#   back-order edit screens: the charges dialog, then a refresh), and each has its own row, lines and CHANGED state.
+#   The charge dialogs only test the method to colour or lock a cell, so they are not listed.
 #
 # C# hits (a heuristic, not a parser):
 #   name   a method named Calculate*Columns*;
@@ -34,7 +42,7 @@
 # line counts it in listed+found ("callers n").
 # SQL: while pricing.md has no .sql tags, SQL hits are listed in their own group and do not count toward -Check
 # (C# drift only). Once it has .sql tags, SQL is compared and counted like C#.
-# Exit: 0; with -Check, 1 if FOUND, NOT LISTED or LISTED, NOT FOUND is not empty; 2 if the script could not run.
+# Exit: 0; with -Check, 1 if FOUND, NOT LISTED or LISTED, NOT FOUND is not empty (charges too); 2 if the script could not run.
 param([switch]$Check, [string]$Show = '', [switch]$Changed)
 
 $ErrorActionPreference = 'Stop'
@@ -42,12 +50,12 @@ $Note = '.claude/docs/modules/pricing.md'
 $DbDir = 'PhoenixRepository/Assets/DB/'
 $Ord = [StringComparer]::Ordinal
 
-# Tags from the "Every line-price copy" section: "file › A, B(Async); file2 › C". M(Async) means M and MAsync.
-function Get-Tags {
+# Tags from one section of the note: "file › A, B(Async); file2 › C". M(Async) means M and MAsync.
+function Get-Tags([string]$Section = 'Every line-price copy') {
     $lines = [IO.File]::ReadAllLines((Join-Path $PWD $Note))
     $in = $false; $tags = @()
     for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ($lines[$i] -match '^## ') { $in = $lines[$i] -match '^## Every line-price copy'; continue }
+        if ($lines[$i] -match '^## ') { $in = $lines[$i].StartsWith("## $Section", [StringComparison]::Ordinal); continue }
         if (-not $in) { continue }
         foreach ($m in [regex]::Matches($lines[$i], '\[[^\]:]*:([^\]]*)\]')) {
             foreach ($part in ($m.Groups[1].Value -replace '\s@\s*\w+\s*$', '') -split ';') {
@@ -107,6 +115,40 @@ function Get-CsMethods($Tags) {
         $c | Add-Member Kind $kind
     }
     return $all.ToArray()
+}
+
+# A class member (an access modifier, so not a local function); the return type may be a tuple: Task<(decimal a, decimal b)>.
+$Member   = [regex]'^\s*(?:public|private|protected|internal)\s+[^=;]*?(\w+)\s*(?:<[^=;()]+>)?\s*\('
+$Method   = [regex]'\bCalculationMethod\s*==\s*"(\w+)"'
+$Multiply = [regex]'\bSellingPrice\b[^,;]*\*|\*[^,;]*\bSellingPrice\b'
+
+# Charge calculations: from the loop over the charges to the next calculation or the end of the method.
+function Get-Charges {
+    $out = & git grep -l -z -E -e 'CalculationMethod *== *"' -- '*.cs' 2>$null
+    if ($LASTEXITCODE -gt 1) { throw 'git grep failed' }
+    $all = [Collections.Generic.List[object]]::new()
+    foreach ($p in @((@($out) -join "`n") -split "`0" | Where-Object { $_ })) {
+        if ($p -match '(?i)\.designer\.cs$|^(\.claude|eval)/' -or -not (Test-Openable $p)) { continue }
+        $lines = [IO.File]::ReadAllLines((Join-Path $PWD $p))
+        $name = ''; $loop = -1; $cur = $null
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $t = $lines[$i]
+            if ($t -match '^\s*(//|/\*|\*)') { continue }
+            $m = $Member.Match($t)
+            if ($m.Success) { if ($cur) { $cur.End = $i; $cur = $null }; $name = $m.Groups[1].Value; $loop = -1; continue }
+            if ($t -match '^\s*(for|foreach)\s*\(') { $loop = $i; continue }
+            $b = $Method.Match($t)
+            if ($b.Success -and (-not $cur -or $cur.Codes -ccontains $b.Groups[1].Value)) {
+                $s = if ($loop -ge 0) { $loop } else { $i }
+                if ($cur) { $cur.End = $s }
+                $cur = [pscustomobject]@{ Kind = 'charge'; Path = $p; File = [IO.Path]::GetFileName($p); Symbol = $name; Line = $s + 1; End = $lines.Count; Codes = @(); Price = $false }
+                $all.Add($cur)
+            }
+            if ($b.Success) { $cur.Codes += $b.Groups[1].Value }
+            if ($cur -and -not $cur.Price -and $Multiply.IsMatch($t)) { $cur.Price = $true }
+        }
+    }
+    return @($all | Where-Object Price)
 }
 
 $SqlObj   = [regex]'(?i)^\s*(?:CREATE|ALTER)\s+(?:OR\s+ALTER\s+)?(PROC|PROCEDURE|FUNCTION|TRIGGER|VIEW)\s+([^\s(]+)'
@@ -186,28 +228,39 @@ try {
     $sqlTags = @($tags | Where-Object { $_.File -match '(?i)\.sql$' })
     $methods = @(Get-CsMethods $csTags)
     $cs = Compare-Tags @($methods | Where-Object Kind) $methods $csTags
+    $charges = @(Get-Charges)
+    $ch = Compare-Tags $charges @() @(Get-Tags 'Every charge calculation')
     if ($Show) {
         $secret = [regex]'(?i)pass(?:word|wd)|\bpwd\b|secret|connection\s*string|connstr|api[_-]?key|access[_-]?key|private[_-]?key|bearer|\btoken|credential|user\s*id\s*=|data\s+source\s*='
         $term = [regex]('(?i)' + [regex]::Escape($Show))
         $copies = @(Sort-Rows (@($cs.Listed) + @($cs.Unlisted)))
-        $out = @("pricing-copies -Show $Show @ ${commit}: $($copies.Count) C# copies (lines with an identifier containing $Show, case ignored, one line either side)")
-        $hit = 0
-        foreach ($c in $copies) {
-            $m = $methods | Where-Object { $_.Path -ceq $c.Path -and $_.Line -eq $c.Line } | Select-Object -First 1
-            $state = if (@($cs.Listed) -contains $c) { 'listed' } else { 'NOT LISTED in pricing.md' }
-            $out += "## $($c.File) › $($c.Symbol)  $($c.Path):$($c.Line)  ($state)"
+        $calcs = @(Sort-Rows $charges)
+        $head = @("pricing-copies -Show $Show @ ${commit}: $($copies.Count) C# copies and $($calcs.Count) charge calculations (lines with an identifier containing $Show, case ignored, one line either side)")
+        $n = @{ copy = 0; charge = 0 }; $rows = @{ copy = @(); charge = @() }
+        foreach ($c in $copies + $calcs) {
+            $g = if ($c.Kind -ceq 'charge') { 'charge' } else { 'copy' }
+            $m = if ($g -ceq 'charge') { $c } else { $methods | Where-Object { $_.Path -ceq $c.Path -and $_.Line -eq $c.Line } | Select-Object -First 1 }
+            $state = if (@($cs.Listed) -contains $c -or @($ch.Listed) -contains $c) { 'listed' } else { 'NOT LISTED in pricing.md' }
+            if ($g -ceq 'charge') { $state = "charge calculation, $state" }
+            $out = @("## $($c.File) › $($c.Symbol)  $($c.Path):$($c.Line)  ($state)")
             $lines = [IO.File]::ReadAllLines((Join-Path $PWD $c.Path))
             $want = [Collections.Generic.SortedSet[int]]::new()
             for ($i = $c.Line - 1; $i -lt $m.End; $i++) { if ($lines[$i] -notmatch '^\s*(//|/\*|\*)' -and $term.IsMatch($lines[$i])) { foreach ($k in ($i - 1)..($i + 1)) { if ($k -ge $c.Line - 1 -and $k -lt $m.End) { [void]$want.Add($k) } } } }
-            if ($want.Count -eq 0) { $out += "  (no line in this method names $Show)"; continue }
-            $hit++; $prev = -2
+            if ($want.Count -eq 0) { $rows[$g] += $out + "  (no line in this $(if ($g -ceq 'charge') { 'calculation' } else { 'method' }) names $Show)"; continue }
+            $n[$g]++; $prev = -2
             foreach ($k in $want) {
                 if ($prev -ge 0 -and $k -gt $prev + 1) { $out += '  ...' }
                 $t = if ($secret.IsMatch($lines[$k])) { '(text hidden: it may name a secret)' } else { $lines[$k].TrimEnd() }
                 $out += ('  {0,6}  {1}' -f ($k + 1), $t); $prev = $k
             }
+            $rows[$g] += $out
         }
-        $out += "$hit of $($copies.Count) copies name $Show. Differences between copies: intended ones are described in pricing.md; anything else is drift to report."
+        # A group that never names the term is one line, not a page of "no line" rows. A term both groups use (VAT, Units)
+        # prints the line-price copies and one line for the charges: together they would be over 70,000 characters.
+        $out = @($head)
+        $out += if ($n.copy -or -not $n.charge) { $rows.copy } else { "(none of the $($copies.Count) line-price copies names $Show)" }
+        if ($calcs.Count) { $out += if ($n.charge -and $n.copy) { "($($n.charge) of the $($calcs.Count) charge calculations name $Show too: to see them, -Show a name only they use, e.g. additionalChargeVAT or additionalChargesQB)" } elseif ($n.charge) { $rows.charge } else { "(none of the $($calcs.Count) charge calculations names $Show)" } }
+        $out += "$($n.copy) of $($copies.Count) copies and $($n.charge) of $($calcs.Count) charge calculations name $Show. Differences between copies: intended ones are described in pricing.md; anything else is drift to report."
         $out | ForEach-Object { [Console]::Out.WriteLine($_) }
         exit 0
     }
@@ -221,25 +274,34 @@ try {
         }
         if ($LASTEXITCODE -ne 0) { throw 'git diff failed' }
         $copies = @(Sort-Rows (@($cs.Listed) + @($cs.Unlisted)))
-        $yes = @(); $no = @()
+        $yes = @(); $no = @(); $chYes = @(); $chNo = @()
+        foreach ($c in @(Sort-Rows $charges)) {
+            if ($touched.ContainsKey($c.Path) -and @($touched[$c.Path] | Where-Object { $_[0] -le $c.End -and $_[1] -ge $c.Line }).Count) { $chYes += $c } else { $chNo += $c }
+        }
         foreach ($c in $copies) {
             $m = $methods | Where-Object { $_.Path -ceq $c.Path -and $_.Line -eq $c.Line } | Select-Object -First 1
             $hit = $touched.ContainsKey($c.Path) -and @($touched[$c.Path] | Where-Object { $_[0] -le $m.End -and $_[1] -ge $c.Line }).Count -gt 0
             if ($hit) { $yes += $c } else { $no += $c }
         }
-        $out = @("pricing-copies -Changed @ ${commit}: $($yes.Count) of $($copies.Count) C# copies touched by the uncommitted change (git diff HEAD)")
-        $out += "CHANGED ($($yes.Count))"; $out += @($yes | ForEach-Object { Format-Row $_ })
-        $out += "NOT CHANGED ($($no.Count)): each needs the same change, or a reason it is different (pricing.md groups)"; $out += @($no | ForEach-Object { Format-Row $_ })
-        if ($yes.Count -eq 0) { $out += 'No copy is changed yet.' }
+        $out = @("pricing-copies -Changed @ ${commit}: $($yes.Count) of $($copies.Count) C# copies and $($chYes.Count) of $($charges.Count) charge calculations touched by the uncommitted change (git diff HEAD)")
+        if ($yes.Count -or -not $chYes.Count) {
+            $out += "CHANGED ($($yes.Count))"; $out += @($yes | ForEach-Object { Format-Row $_ })
+            $out += "NOT CHANGED ($($no.Count)): each needs the same change, or a reason it is different (pricing.md groups)"; $out += @($no | ForEach-Object { Format-Row $_ })
+        }
+        if ($chYes.Count) {
+            $out += "CHARGES CHANGED ($($chYes.Count))"; $out += @($chYes | ForEach-Object { Format-Row $_ })
+            $out += "CHARGES NOT CHANGED ($($chNo.Count)): each needs the same change, or a reason (it already does it: say which line)"; $out += @($chNo | ForEach-Object { Format-Row $_ })
+        }
+        if ($yes.Count + $chYes.Count -eq 0) { $out += 'No copy is changed yet.' }
         $out | ForEach-Object { [Console]::Out.WriteLine($_) }
-        exit $(if ($yes.Count -gt 0 -and $no.Count -gt 0) { 1 } else { 0 })
+        exit $(if (($yes.Count -and $no.Count) -or ($chYes.Count -and $chNo.Count)) { 1 } else { 0 })
     }
     $sqlHits = @(Get-SqlHits)
     $sql = if ($sqlTags.Count) { Compare-Tags $sqlHits $sqlHits $sqlTags } else { $null }
 
     $listed = @($cs.Listed); $callers = @($cs.Callers); $unlisted = @($cs.Unlisted); $missing = @($cs.Missing)
     if ($sql) { $listed += $sql.Listed; $callers += $sql.Callers; $unlisted += $sql.Unlisted; $missing += $sql.Missing }
-    $drift = $unlisted.Count + $missing.Count
+    $drift = $unlisted.Count + $missing.Count + $ch.Unlisted.Count + $ch.Missing.Count
     $sqlNote = if ($sql) { "SQL compared ($($sqlHits.Count) objects)" } else { "SQL $($sqlHits.Count) not yet tagged" }
     $out = @("pricing-copies @ $commit  listed+found $($listed.Count + $callers.Count) (callers $($callers.Count)), found-not-listed $($unlisted.Count), listed-not-found $($missing.Count); $sqlNote")
     $out += "LISTED and FOUND ($($listed.Count))"
@@ -254,6 +316,10 @@ try {
         $out += "SQL (not yet tagged in pricing.md) ($($sqlHits.Count)): not counted by -Check"
         $out += @(Sort-Rows $sqlHits | ForEach-Object { Format-Row $_ })
     }
+    $out += "CHARGE CALCULATIONS ($($charges.Count)): additional charges, worked out apart from the line price; a method listed twice holds two"
+    $out += @($ch.Listed | ForEach-Object { Format-Row $_ })
+    if ($ch.Unlisted.Count) { $out += "CHARGES FOUND, NOT LISTED ($($ch.Unlisted.Count)): read it; if it works out a charge, propose /kit-update"; $out += @($ch.Unlisted | ForEach-Object { Format-Row $_ }) }
+    if ($ch.Missing.Count) { $out += "CHARGES LISTED, NOT FOUND ($($ch.Missing.Count)): renamed or removed; the note is stale"; $out += @($ch.Missing | ForEach-Object { Format-Row $_ }) }
     $out | ForEach-Object { [Console]::Out.WriteLine($_) }
     exit $(if ($Check -and $drift) { 1 } else { 0 })
 }

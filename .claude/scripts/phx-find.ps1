@@ -23,7 +23,8 @@
 # for one (password, secret, token, ...) are refused: use git grep, which the guard checks.
 # Read-only: writes nothing; runs git only for rev-parse, ls-files and grep. Exit 0 (also when nothing is found), 2 on a
 # bad term (then nothing is searched) or if it could not run. At most -Max rows per layer (default 25 for one name, fewer
-# for several); the rest are counted. In each C# layer the lines that SET the name (X = ..., not ==) come first.
+# for several); the rest are counted. Over 28,000 characters it prints fewer rows per layer and says so on the second line:
+# Claude Code saves a result over 30,000 to a file, which costs another step to read. In each C# layer the lines that SET the name (X = ..., not ==) come first.
 # -In <folder or file prefix> narrows the code search to that path; an -In that matches no tracked file is reported and
 # the whole repo is searched instead, and a narrowed search with no hits never says "not found in the repo".
 [CmdletBinding(PositionalBinding = $false)]
@@ -31,6 +32,7 @@ param([Parameter(Position = 0, ValueFromRemainingArguments)][string[]]$Term = @(
 
 $ErrorActionPreference = 'Stop'
 $MaxNames = 5
+$MaxChars = 28000
 $NotesInFull = 3; $NotesListed = 5; $NoteLength = 600
 $Secret = [regex]'(?i)pass(?:word|wd)|\bpwd\b|secret|connection\s*string|connstr|api[_-]?key|access[_-]?key|private[_-]?key|bearer|\btoken|credential|user\s*id\s*=|data\s+source\s*='
 $SecretTerm = '(?i)^(?:.*\b)?(?:pass(?:word|wd)?|pwd|secret|connection\s*string|connstr|api\s*key|key|token|credential|bearer)s?(?:\b.*)?$'
@@ -230,7 +232,6 @@ try {
     if ($In) { $sqlFiles = @($sqlFiles | Where-Object { $_.StartsWith($In, [StringComparison]::OrdinalIgnoreCase) -or $DbDir.StartsWith($In, [StringComparison]::OrdinalIgnoreCase) }) }
     $scripts = @($sqlFiles | Where-Object { Test-Openable $_ } | ForEach-Object { Read-SqlScript $_ })
 
-    $out = [Collections.Generic.List[string]]::new()
     $joined = if (@($names | Where-Object { $_.Words.Count -gt 1 }).Count) { '; words may be joined by space, _ . : -' } else { '' }
     $results = foreach ($n in $names) {
         $layers = New-Layers
@@ -239,10 +240,15 @@ try {
         $total = 0; foreach ($l in $layers.Values) { $total += $l.Rows.Count + $l.Hidden }
         [pscustomobject]@{ Name = $n; Layers = $layers; Total = $total; Head = "`"$($n.Term)`" @ ${commit}: $(Format-Count $total 'hit') in $(Format-Count $layers.Count 'layer') (case ignored, whole word$joined)" }
     }
-    $out.Add($(if ($names.Count -eq 1) { "phx-find $($results.Head)" } else { "phx-find: $($names.Count) names @ $commit" }))
-    if ($inNote) { $out.Add($inNote) }
-    Write-Notes $out @(Find-Notes $names)
+    $notes = @(Find-Notes $names)
     $lessons = @(Get-Lessons $names)
+    $asked = $Max
+    while ($true) {
+    $out = [Collections.Generic.List[string]]::new()
+    $out.Add($(if ($names.Count -eq 1) { "phx-find $($results.Head)" } else { "phx-find: $($names.Count) names @ $commit" }))
+    if ($Max -lt $asked) { $out.Add("cut short: at most $Max rows per layer instead of $asked, to keep this in one result. For more, search fewer names, or narrow it with -In.") }
+    if ($inNote) { $out.Add($inNote) }
+    Write-Notes $out $notes
     if ($lessons.Count) {
         $out.Add("## past lessons  ($($lessons.Count)): earlier mistakes about this name; read them, then check the code")
         foreach ($l in Get-First $lessons $Max) { $out.Add($l) }
@@ -257,6 +263,10 @@ try {
     if ($names.Count -gt 1) { $out.Add('') }
     $scope = if ($In) { " under $In" } else { '' }
     $out.Add("searched$scope`: $csCount tracked .cs files (designer files: binding lines printed; Settings.Designer.cs never), $($sqlFiles.Count) SQL scripts (objects, log DB, seeds). Not searched: config files, .resx, .datasource, other repos, live data.")
+    $size = 0; foreach ($l in $out) { $size += $l.Length + 1 }
+    if ($size -le $MaxChars -or $Max -le 3) { break }
+    $Max = [Math]::Max(3, [Math]::Floor($Max * 0.7))
+    }
     $out | ForEach-Object { [Console]::Out.WriteLine($_) }
     exit 0
 }

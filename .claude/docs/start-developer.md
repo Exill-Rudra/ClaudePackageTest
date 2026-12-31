@@ -13,6 +13,12 @@ a person reviews and merges every change.
 3. Start `claude` in the clone and accept the trust prompt once (until then the kit's allow list is ignored).
 4. Your kit version is the one line in `.claude/VERSION`, for example `kit 1a2b3c4 2026-12-10`.
 
+## Keep it quick and cheap
+Claude re-reads the whole session at every step, so a long session makes every question slower and uses up your limit faster.
+- **New question, new session:** type `/clear` first. In one trace (31 Dec) the earlier chat and instructions were about 43% of the cost.
+- **Turn off connectors you don't need** (`/mcp`): their tool descriptions can be sent with every step.
+- **One area at a time:** "trace the stock when an order is partly shipped", then charges, then the invoice and Sage.
+
 ## Ask in plain words: the right skill starts by itself
 | You type | Skill |
 |---|---|

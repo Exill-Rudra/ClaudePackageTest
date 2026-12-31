@@ -51,6 +51,8 @@ $Note = @'
 # Pricing (FAKE)
 ## Every line-price copy (the one tagged list)
 - **Full price.** [inferred from code: OrdersBLL.cs › CalculateOrderDetailsColumnsAsync, PostOrderAsync; Common.cs › CalculateBackOrderDetailsColumns(Async); Inv.cs › CalculateInvoiceColumns(Async); Old.cs › CalculateLegacyColumns @ abc1234]
+## Every charge calculation (the one tagged list)
+- [inferred from code: Charges.cs › GetCharge, SumTupleAsync, GoneCharge @ abc1234]
 ## Rules [inferred from code: Rules.cs › CalculateRulesColumns @ abc1234]
 '@
 
@@ -115,6 +117,44 @@ public class NotACopy {
 }
 '@
     Write-Fixture 'Win/Rules.cs' "public class Rules {`n    internal void CalculateRulesColumns() { }`n}`n"
+    # Charge calculations: two in one method, a tuple return type, an unlisted one; not a dialog that only tests the method,
+    # and not a commented-out one. The needle sits on hit lines.
+    Write-Fixture 'Win/Charges.cs' @"
+public class Charges {
+    private Hashtable GetCharge(List<C> cs, bool isRefresh) {
+        decimal sumQB = 0;
+        for (int i = 0; i < cs.Count(); i++) {
+            if (cs[i].CalculationMethod == "FR") { sum += cs[i].SellingPrice * cs[i].Units; } // $Needle
+            else if (cs[i].CalculationMethod == "QB") {
+                sumQB = 0;
+                for (int j = 0; j < 2; j++) { sumQB += cs[i].SellingPrice * j; }
+            }
+        }
+        if (isRefresh) {
+            for (int i = 0; i < cs.Count(); i++) {
+                if (cs[i].CalculationMethod == "FR") { sum += cs[i].SellingPrice * cs[i].Units; }
+                else if (cs[i].CalculationMethod == "QB") {
+                    for (int j = 0; j < 2; j++) { sumQB += cs[i].SellingPrice * j; }
+                }
+            }
+        }
+    }
+    private VATStatus GetVatStatus() { return null; }
+    private async Task<(decimal a, decimal b)> SumTupleAsync(List<C> cs
+        , int units) {
+        foreach (var c in cs) {
+            if (c.CalculationMethod == "QB") { sumQB += units * c.SellingPrice; }
+        }
+    }
+    public void NewCharge(C c) {
+        if (c.CalculationMethod == "PC") { x = c.SellingPrice * 2; }
+    }
+    private void Cell_Style(C c) {
+        if (c.CalculationMethod == "QB") { e.ReadOnly = true; }
+        // if (c.CalculationMethod == "FR") { x = c.SellingPrice * 2; }
+    }
+}
+"@
     # Files the script must never open.
     Write-Fixture 'Win/Form1.Designer.cs' "partial class Form1 { private void CalculateDesignerColumns() { TotalPrice = GetSchoolRate(1); } } // $Needle"
     Write-Fixture '_guardtest/appsettings.json' "{ `"TotalPrice`": `"GetSchoolRate`", `"Pwd`": `"$Needle`" }"
@@ -184,8 +224,14 @@ GO
     Add-Row 'SQL: same object listed once per file' ((@(Get-Group $r $SQ) -match ' › Dup  ').Count -eq 2 -and (Test-Line $r $SQ '2_DBObjects\.Log\.SQL › Dup  PhoenixRepository/Assets/DB/2_DBObjects\.Log\.SQL:1$')) ($r.Text)
     Add-Row 'SQL: seed proc found' (Test-Line $r $SQ '^  proc price +3\.2_DataSeed\.sql › SeedPrice  PhoenixRepository/Assets/DB/3\.2_DataSeed\.sql:1$') ($r.Text)
     Add-Row 'SQL: no hit, a table, a subfolder: not listed' ($r.Text -notmatch 'Unrelated|› T |Nested') ($r.Text)
+    $CC = 'CHARGE CALCULATIONS'
+    Add-Row 'charges: two calculations in one method, two rows' ((Test-Line $r "$CC (4)" '^  charge +Charges\.cs › GetCharge  Win/Charges\.cs:4$') -and (Test-Line $r "$CC (4)" '^  charge +Charges\.cs › GetCharge  Win/Charges\.cs:12$')) ($r.Text)
+    Add-Row 'charges: tuple return type, named by its own method' (Test-Line $r $CC '^  charge +Charges\.cs › SumTupleAsync  Win/Charges\.cs:23$') ($r.Text)
+    Add-Row 'charges: a new method (PC), not listed' (Test-Line $r 'CHARGES FOUND, NOT LISTED (1)' '› NewCharge ') ($r.Text)
+    Add-Row 'charges: listed, not found' (Test-Line $r 'CHARGES LISTED, NOT FOUND (1)' '^  tag +Charges\.cs › GoneCharge  ') ($r.Text)
+    Add-Row 'charges: a cell style and a comment are not calculations' ($r.Text -notmatch 'Cell_Style') ($r.Text)
     Add-Row 'never prints a needle (C#, SQL seed, config, Designer)' ($r.Text + $r.Err -notmatch [regex]::Escape($Needle)) 'needle printed'
-    $bad = @($r.Out | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^(LISTED and FOUND|LISTED, CALLER ONLY|FOUND, NOT LISTED|LISTED, NOT FOUND|SQL \(not yet tagged in pricing\.md\)) \(\d+\)' -and $_ -notmatch '^  \S[^›]* +\S+ › \w+  [^ ]+:\d+$' })
+    $bad = @($r.Out | Select-Object -Skip 1 | Where-Object { $_ -notmatch '^(LISTED and FOUND|LISTED, CALLER ONLY|FOUND, NOT LISTED|LISTED, NOT FOUND|SQL \(not yet tagged in pricing\.md\)|CHARGE CALCULATIONS|CHARGES FOUND, NOT LISTED|CHARGES LISTED, NOT FOUND) \(\d+\)' -and $_ -notmatch '^  \S[^›]* +\S+ › \w+  [^ ]+:\d+$' })
     Add-Row 'every line is a header or kind, file › symbol, path:line' ($bad.Count -eq 0) ($bad -join ' | ')
     Add-Row 'sorted: ordinal by file name' ((@(Get-Group $r $SQ) | ForEach-Object { ($_ -split ' › ')[0].Trim().Split(' ')[-1] }) -join ',' -ceq '1_DBObjects.sql,1_DBObjects.sql,1_DBObjects.sql,2_DBObjects.Log.SQL,3.2_DataSeed.sql') ''
     $r2 = Invoke-Script
@@ -201,6 +247,11 @@ GO
     Remove-Item (Join-Path $Proj 'Win/Hidden.cs'), (Join-Path $Proj 'Win/Rules.cs')
     Write-Fixture 'Win/Old.cs' "public class Old {`n    private void CalculateLegacyColumns(Row r) { }`n}`n"
     Write-Fixture 'Win/Inv.cs' "public class Inv {`n    private void CalculateInvoiceColumns(Row r) { }`n    private async Task CalculateInvoiceColumnsAsync(Row r) { }`n}`n"
+    Save-Fixture 'charge drift only'
+    $c = Invoke-Script @('-Check')
+    Add-Row '-Check with charge drift only: exit 1' ($c.Code -eq 1 -and $c.Out[0] -match 'found-not-listed 0, listed-not-found 0;') "exit$($c.Code) $($c.Out[0])"
+    $Note = $Note -replace 'SumTupleAsync, GoneCharge', 'SumTupleAsync, NewCharge'
+    Write-Fixture '.claude/docs/modules/pricing.md' $Note
     Save-Fixture 'no drift'
     $c = Invoke-Script @('-Check')
     Add-Row '-Check, no C# drift, SQL hits present: exit 0' ($c.Code -eq 0 -and $c.Out[0] -match 'found-not-listed 0, listed-not-found 0; SQL 5 not yet tagged') "exit$($c.Code) $($c.Out[0])"
@@ -231,6 +282,10 @@ public class Sec {
     Add-Row '-Show: unlisted copy marked NOT LISTED' ($w.Text -match '(?m)^## Sec\.cs › CalculateSecColumns  Win/Sec\.cs:2  \(NOT LISTED in pricing\.md\)') ($w.Text)
     Add-Row '-Show: a line that may name a secret is hidden' ($w.Text -match '(?m)^\s+4  \(text hidden' -and $w.Text -notmatch 'password') ($w.Text)
     Add-Row '-Show: a commented-out line alone is not a hit' ($w.Text -match '(?ms)^## Sec\.cs › CalculateCommentOnlyColumns[^\n]*\n  \(no line in this method names') ($w.Text)
+    $w = Invoke-Script @('-Show', 'sumqb')
+    Add-Row '-Show, a charge name: each calculation apart, the missing reset visible' (([regex]::Matches($w.Text, 'sumQB = 0;')).Count -eq 1 -and $w.Text -match '(?m)^## Charges\.cs › GetCharge  Win/Charges\.cs:12  \(charge calculation, listed\)' -and $w.Text -match '(?m)^\(none of the \d+ line-price copies names sumqb\)$' -and $w.Text -match '(?m)^0 of \d+ copies and 3 of 4 charge') ($w.Text)
+    $w = Invoke-Script @('-Show', 'SellingPrice')
+    Add-Row '-Show, a name both use: one line for the charges' ($w.Text -match '(?m)^\(4 of the 4 charge calculations name SellingPrice too' -and $w.Text -notmatch '(?m)^## Charges\.cs') ($w.Text)
     $w = Invoke-Script @('-Show', 'a;b')
     Add-Row '-Show: a term that is not one identifier exits 2' ($w.Code -eq 2 -and -not $w.Out) "exit$($w.Code)"
 
@@ -243,6 +298,18 @@ public class Sec {
     $c1 = Invoke-Script @('-Changed')
     Add-Row '-Changed, one copy edited: listed CHANGED, others NOT CHANGED, exit 1' ($c1.Code -eq 1 -and (Test-Line $c1 'CHANGED (1)' 'OrdersBLL\.cs › CalculateOrderDetailsColumnsAsync') -and (Test-Line $c1 'NOT CHANGED' 'Sec\.cs › CalculateSecColumns') -and -not (Test-Line $c1 'NOT CHANGED' 'OrdersBLL\.cs › CalculateOrderDetailsColumnsAsync')) ($c1.Text)
     Add-Row '-Changed never prints source text' ($c1.Text -notmatch 'SellingPrice \* 3') ($c1.Text)
+    [IO.File]::WriteAllText($f, $orig)
+
+    # ---- -Changed and charges: judged apart from line prices; two calculations in one method are two.
+    $f = Join-Path $Proj 'Win/Charges.cs'
+    $orig = [IO.File]::ReadAllText($f)
+    [IO.File]::WriteAllText($f, $orig.Replace("sumQB = 0;`n                for", "sumQB = 0; sumVat = 0;`n                for"))
+    $c2 = Invoke-Script @('-Changed')
+    Add-Row '-Changed, one of two calculations in a method: the other NOT CHANGED, exit 1' ($c2.Code -eq 1 -and (Test-Line $c2 'CHARGES CHANGED (1)' 'GetCharge  Win/Charges\.cs:4$') -and (Test-Line $c2 'CHARGES NOT CHANGED (3)' 'GetCharge  Win/Charges\.cs:12$')) ($c2.Text)
+    Add-Row '-Changed, only a charge: line prices are not asked for' ($c2.Out[0] -match ' 0 of \d+ C# copies and 1 of 4 charge' -and $c2.Text -notmatch '(?m)^(NOT )?CHANGED|OrdersBLL') ($c2.Text)
+    [IO.File]::WriteAllText($f, $orig.Replace('SellingPrice', 'SellingPrice * 1m').Replace('.CalculationMethod', '.CalculationMethod '))
+    $c3 = Invoke-Script @('-Changed')
+    Add-Row '-Changed, every charge calculation edited: exit 0' ($c3.Code -eq 0 -and $c3.Text -match '(?m)^CHARGES CHANGED \(4\)') "exit$($c3.Code) $($c3.Text)"
     [IO.File]::WriteAllText($f, $orig)
 
     # ---- Could not run: exit 2 with a short message, no output.

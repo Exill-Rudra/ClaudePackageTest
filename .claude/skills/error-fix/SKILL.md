@@ -28,8 +28,11 @@ Fix the cause, not the symptom. **Reproduce first; never guess a fix.**
 ## 2. Root cause
 - One sentence: the input, the `file:line`, and why it fails there (e.g. divides by a value that can be 0).
 - **Same pattern elsewhere**: search for the same expression or call (`git grep -n -F '<expr>' -- '*.cs'`); check
-  the twin screen (order vs forward order vs back order, desktop vs API) and, near prices, every copy in
-  `pricing.md`. Say which already handle it: an existing guard is the model for the fix.
+  the twin screen (order vs forward order vs back order, desktop vs API) and, near prices or charges, every copy
+  (`pricing-copies.ps1 -Show <variable>` prints them side by side). When the fault is something **missing** (a reset, a
+  guard, a rounding), search for the code that should have it and check every hit: one method can hold two. Do this
+  before you say how many files it is in, and give both numbers ("6 of 14 calculations, in 5 files").
+  Say which already handle it: an existing guard is the model for the fix.
 
 ## 3. Fix
 - The smallest change that removes the cause, copied from the existing guard when one exists. No refactor, no

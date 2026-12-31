@@ -19,7 +19,7 @@ Never open config or secret files (CLAUDE.md › Never). Every line you cite com
 ## What to check (the mistakes are usually OUTSIDE the diff)
 1. **The diff matches the plan.** Each planned change is there; nothing unplanned changed. Re-read each hunk in its
    method: wrong variable, wrong copy-paste, a `??`/`+` precedence slip, a null case, an `int` over a decimal.
-2. **Pricing copies** (any price, rate, discount, VAT or line total): `pricing-copies.ps1 -Changed`. Every NOT CHANGED
+2. **Pricing copies** (any price, rate, discount, VAT, line total or extra charge): `pricing-copies.ps1 -Changed`. Every NOT CHANGED
    copy needs the same change or a reason the plan gives (pricing.md groups); `-Show <Term>` to compare them side by side.
 3. **Twins and entry points:** the same logic in the twin screen (order / forward order / back order / credit
    return / invoice) and through `Phoneix.API` (`OrdersBLL`); phx-find the changed method's name and the words a user sees.

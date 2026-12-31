@@ -113,6 +113,17 @@ try {
     Add-Row 'several names: one footer, last' (@($r.Out -match '^searched').Count -eq 1 -and $r.Out[-1] -match '^searched') $r.Text
     $r = Invoke-Script @('FlatFake', 'GetFake', '-In', 'PhoenixRepository/BLL', '-Max', '1')
     Add-Row 'several names with -In and -Max' ($r.Code -eq 0 -and $r.Text -match '1 more rows not shown' -and $r.Text -match 'No hits under PhoenixRepository/BLL only' -and $r.Out[-1] -match '^searched under PhoenixRepository/BLL') $r.Text
+    # Over 28,000 characters: fewer rows per layer, said on line 2, and still a complete report.
+    $big = 'PhoenixWin/Views/Big1.cs', 'PhoenixRepository/BLL/Big2.cs', 'Phoneix.API/Big3.cs', 'Phoenix.EFCore/Big4.cs'
+    $long = (1..60 | ForEach-Object { "        var a$_ = BigFakeName; // $('x' * 180)" }) -join "`n"
+    foreach ($d in $big) { Write-Fixture $d "class Big {`n$long`n}" }
+    git -C $Proj add -A
+    $r = Invoke-Script @('BigFakeName', '-Max', '60')
+    Add-Row 'long result: cut to under 28,000 characters and says so' ($r.Code -eq 0 -and $r.Text.Length -lt 28500 -and $r.Text -match '(?m)^cut short: at most \d+ rows per layer instead of 60' -and $r.Text -match 'more rows not shown' -and $r.Text -match '(?m)^searched') "exit$($r.Code) $($r.Text.Length)"
+    $r = Invoke-Script @('BigFakeName', '-Max', '5')
+    Add-Row 'short result: not cut' ($r.Code -eq 0 -and $r.Text -notmatch 'cut short') "$($r.Text.Length)"
+    foreach ($d in $big) { Remove-Item (Join-Path $Proj $d) }
+    git -C $Proj add -A
     $r = Invoke-Script @('FlatFake', 'password')
     Add-Row 'several names: one secret term refuses the whole call' ($r.Code -eq 2 -and $r.Err -match 'secret names' -and -not $r.Text) "$($r.Code) $($r.Text)"
     $r = Invoke-Script @('a1', 'a2', 'a3', 'a4', 'a5', 'a6')

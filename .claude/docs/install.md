@@ -83,7 +83,7 @@ Each shell command starts one PowerShell guard, each file tool one, and the end-
 |---|---|
 | `phx-find.ps1 <name or "phrase"> … [-In <folder>] [-Max <n>]` | Up to 5 names in one call. What the kit notes and rules say about them (best 3 entries, then where the rest are), then one search over every layer: EF, BLL/DAL, screens, API, Sage, tests, designer bindings (flags hidden controls), UTF-16 SQL, log DB, seed rows; lines that SET a value first; lists past lessons that mention the name; ends with what it searched |
 | `sql-refs.ps1 -Name <x> …` / `-Definition <x> …` | Up to 5 names in one call. Where a SQL name is defined, altered and used; or an object's full definition with its types |
-| `pricing-copies.ps1 [-Check]` | Every line-price copy in C# and SQL versus the tagged list in `pricing.md` (drift groups; `-Check` exits 1 on C# drift) |
+| `pricing-copies.ps1 [-Check]` | Every line-price copy in C# and SQL, and every additional-charge calculation, versus the tagged lists in `pricing.md` (drift groups; `-Check` exits 1 on C# drift) |
 | `pricing-copies.ps1 -Show <name>` / `-Changed` | Each copy's lines touching a value, side by side / which copies the uncommitted change touched or missed |
 | `notes-check.ps1 [-Check]` | Every `[inferred from code: file › symbol @ sha]` tag in the notes, rules and lessons: file and symbol still exist; notes whose files changed since |
 
@@ -101,8 +101,16 @@ Lessons are advice for next time, never rules: they don't replace reading the co
 ## Changelog
 
 Newest first; details in the commit messages.
-- **v0.8.0-test4 (for colleagues to try, not released):** asks first, searches less often, and the notes arrive with the search.
+- **v0.8.0-test6 (for colleagues to try, not released):** asks first, searches less often, and the notes arrive with the search.
   - **PowerShell 7 only:** the hooks start with `pwsh`; support for Windows PowerShell 5.1 is gone, with the install offer (`ps7-offer.ps1`), the fallbacks and the 5.1 test mode. No guard rule changed.
+  - test6 (from a VM test: "trace a partly shipped order", 8.4M tokens): a question over several areas is answered area by area, and the end only ranks; at most 5 risks, bugs apart from possible ones. The handbook's skills list is shorter (Claude Code loads the descriptions itself).
+  - test6: helpers (`sql-tracer` or any other) get the exact objects and what is already read, and report in under 400 words. `phx-find` keeps its result under 28,000 characters and says when it was cut short. `start-developer.md` starts with new question = new session, connectors off, one area at a time.
+  - test6 measured once on Sonnet 5.6 high, in a new session without connectors or the new notes: 4.9M tokens, $1.49, 6 min, no helper (VM: 8.4M, about $2.50, 5 min). It missed some risks the VM run found (carriage on merged shipments, carriage VAT code, cancelling).
+  - test6: 12 stock, back-order, invoice and carriage findings added to the notes, each checked in the code (`stock.md`, `orders.md`, `invoices.md`).
+  - test5 (from a VM test: "back order with a charge, order total too low"): `pricing-copies.ps1` also covers the 14 additional-charge calculations, one row per calculation (two methods hold two); `-Changed` and `verify.ps1` judge them apart from line prices.
+  - test5: `pricing-copies.ps1 -Show` and `-Changed` run without a prompt inside a longer command too (`… | head`), like the other read-only scripts. In a bench run that prompt stopped Claude comparing the copies.
+  - test5: `error-fix` looks for a missing reset, guard or rounding in all the code that should have it, before it says how many files. Findings come after the first search, then whenever one shapes the answer; the answer isn't repeated before the question.
+  - test5: three bugs added to the notes, one rule corrected: a converted back order leaves its charges out of the totals; two per-unit charges add up twice in 6 of the 14 calculations; refresh doesn't round charge VAT (`orders.md`, `pricing.md`).
   - test4: Claude may question the notes, traps and checks (never the hard rules), compares sources that can disagree, and puts a doubt that affects the work at the top.
   - test4: says that the repo's SQL (March 2026) is older than live: 35 procedures and functions and 18 non-audit triggers in the EF model aren't in it. Audit dates and names corrected (`TRG_<Table>_Log_Audit` on six tables); companies can differ.
   - test3: audit triggers corrected. Most tables use `TRG_<Table>_Audit` since 28 Oct (EF model; SQL not in the repo). The kit no longer asks for the old `_Log` pair, and `verify.ps1` fails a script that brings it back.

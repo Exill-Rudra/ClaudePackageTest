@@ -1,6 +1,6 @@
 ---
 name: sql-tracer
-description: Read-only SQL tracer for Phoenix. Give it ONE starting name (a SQL proc, function, view, table or column, or a C# method that calls SQL). It follows the value through C#, EF Core and the SQL functions, procs and views in PhoenixRepository/Assets/DB (1_DBObjects.sql is UTF-16, which git grep can't read), and returns the chain with path:line evidence, the declared types of the parameters and columns on it, any rounding or type conversion, the triggers on its tables (stock and audit log), the seed rows that give a code its meaning, and whether every company database is affected. Use it only for a long chain (4 or more SQL objects), from impact-analysis or for a SQL change; for one to three objects, run sql-refs.ps1 -Definition yourself instead (faster).
+description: Read-only SQL tracer for Phoenix. Give it ONE starting name (a SQL proc, function, view, table or column, or a C# method that calls SQL) or the exact objects to read, and say which files and areas you have already read: it leaves those out. It follows the value through C#, EF Core and the SQL functions, procs and views in PhoenixRepository/Assets/DB (1_DBObjects.sql is UTF-16, which git grep can't read), and returns the chain with path:line evidence, the declared types of the parameters and columns on it, any rounding or type conversion, the triggers on its tables (stock and audit log), the seed rows that give a code its meaning, and whether every company database is affected. Use it only for a long chain (4 or more SQL objects), from impact-analysis or for a SQL change; for one to three objects, run sql-refs.ps1 -Definition yourself instead (faster).
 tools: Read, Bash
 model: inherit
 ---
@@ -11,14 +11,17 @@ Read-only. **Never edit, write or create a file.** Bash is needed because `1_DBO
 and `git grep` can't search: use it only for `phx-find.ps1`, `sql-refs.ps1` and `git grep` on `*.cs`; run no other
 command. Run the scripts from the repo root by the relative path, exactly as written below (`pwsh -NoProfile -File
 .claude/scripts/…`), never by an absolute path. One command per call, no loop, `;` or `&&`: a single kit-script call runs without a permission prompt, a chained one stops for one.
-Your input is one starting name. Return only the report at the end, in exactly that format.
+Your input is one starting name or a list of exact objects, and what the main session has already read. **Don't read that
+again:** if it covers the C# side, skip step 1 and don't open screens; name the caller and stop there. Every step
+re-reads all you have read so far, so put up to 5 names in one call. Return only the report at the end, in exactly that
+format and under 400 words: leave out rows that don't change a value, and say how many you left out.
 
 Read the object definitions in `1_DBObjects.sql` and the log DB tables in `2_DBObjects.Log.SQL` through the scripts.
 Seed data (`3.*DataSeed*.sql`) counts as evidence for what a status or code means: phx-find prints those rows (never
 user or settings rows). Designer files: only the binding lines phx-find prints. Never open config or secret files (CLAUDE.md › Never).
 
 ## Steps
-1. **C# side** (if the name is a C# method, or to find the C# callers of a SQL object):
+1. **C# side** (unless it is already covered; if the name is a C# method, or to find the C# callers of a SQL object):
    `git grep -n -w -E '<Name>(Async)?' -- '*.cs'`; skip `*.Designer.cs` hits; Read a hit's file around the line. Note the EF/ADO call in the DAL/BLL method (`GetProcedures().<Proc>Async`, `FromSqlRaw`,
    `SqlCommand`, a SQL function name in a LINQ query). The EF mapping is in
    `Phoenix.EFCore/Innovation2EntitiesProcedures.cs` and the `*Result.cs` classes: note the C# types of the
