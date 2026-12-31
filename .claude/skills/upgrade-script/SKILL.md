@@ -21,11 +21,11 @@ never edit a committed script in `PhoenixRepository/Assets/DB/`.**
 - **Dependants**: `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Table> <Column>` lists the procs,
   views, functions, triggers and indexes that use it, the log DB table, and the C# (the table name misses the
   column's indexes, so give both); name any list proc that should return a new column.
-- **Audit log**: the EF model says which triggers the live table has (phx-find `TRG_<Table>_Audit`).
-  - `TRG_<Table>_Audit`: its SQL isn't in the repo, so ask the developer to run this on one company database, then
-    write only what it needs: `SELECT name, is_disabled, OBJECT_DEFINITION(object_id) FROM sys.triggers WHERE parent_id
-    = OBJECT_ID(N'dbo.<Table>');`. Without it, write the rest and say auditing is still open. Never bring back the
-    old `TRG_<Table>_Log` pair from `1_DBObjects.sql`.
+- **Audit log**: the EF model says which triggers the live table has (phx-find `TRG_<Table>_Audit TRG_<Table>_Log_Audit`).
+  - Either of those: its SQL isn't in the repo, so ask the developer to run this on every company database (they
+    can differ), then write only what it needs: `SELECT name, is_disabled, OBJECT_DEFINITION(object_id) FROM sys.triggers WHERE parent_id
+    = OBJECT_ID(N'dbo.<Table>');`. Without it, write the rest and say auditing is still open. Never copy the old
+    `TRG_<Table>_Log` pair from `1_DBObjects.sql`; if a company still has it live, work from its live version.
   - Only the `TRG_<Table>_Log` / `_Log_Delete` pair in the model: they copy a LISTED set of columns, so the column goes
     into `<Table>_Log` (LOG database, first) and both triggers (`CREATE OR ALTER TRIGGER`).
 - **Indexes**: A column in an index (key or INCLUDE) or a constraint

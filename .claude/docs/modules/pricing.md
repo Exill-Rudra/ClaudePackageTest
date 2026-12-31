@@ -2,6 +2,7 @@
 
 verified-at: 5b26475 (14 Dec 2026, re-audited line by line). Scope: line price, VAT and line total on orders, back orders, returns, invoices; additional charges.
 A map, not the proof: read the code before stating a fact. If they differ, trust the code and say so in one line.
+The SQL below was read from `1_DBObjects.sql` (18 March 2026), which is older than the live databases: before changing a trigger, procedure or function, ask for its live definition.
 
 ## Where it lives
 | Step | C# | SQL |

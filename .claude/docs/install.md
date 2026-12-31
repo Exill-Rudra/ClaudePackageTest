@@ -101,8 +101,10 @@ Lessons are advice for next time, never rules: they don't replace reading the co
 ## Changelog
 
 Newest first; details in the commit messages.
-- **v0.8.0-test3 (for colleagues to try, not released):** asks first, searches less often, and the notes arrive with the search.
+- **v0.8.0-test4 (for colleagues to try, not released):** asks first, searches less often, and the notes arrive with the search.
   - **PowerShell 7 only:** the hooks start with `pwsh`; support for Windows PowerShell 5.1 is gone, with the install offer (`ps7-offer.ps1`), the fallbacks and the 5.1 test mode. No guard rule changed.
+  - test4: Claude may question the notes, traps and checks (never the hard rules), compares sources that can disagree, and puts a doubt that affects the work at the top.
+  - test4: says that the repo's SQL (March 2026) is older than live: 35 procedures and functions and 18 non-audit triggers in the EF model aren't in it. Audit dates and names corrected (`TRG_<Table>_Log_Audit` on six tables); companies can differ.
   - test3: audit triggers corrected. Most tables use `TRG_<Table>_Audit` since 28 Oct (EF model; SQL not in the repo). The kit no longer asks for the old `_Log` pair, and `verify.ps1` fails a script that brings it back.
   - test2: Claude shares findings while it looks, and doesn't sum a plan up again before its question.
   - Clearer instructions: contradictions between the handbook, rules and skills removed; `impact-analysis` prints only what changes the work; `explain-logic` limits are targets. A new column goes into the year tables a list reads. phx-find shows which notes the team hasn't confirmed.

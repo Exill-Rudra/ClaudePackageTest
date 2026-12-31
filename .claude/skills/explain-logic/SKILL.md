@@ -14,7 +14,7 @@ wrong fact is worse than a missing one.
   `glossary.md` for the business terms.
 - Then confirm in the code each step you will state, in the file that IS that step (phx-find `<Name>` for every layer,
   including seed rows for what a code means and designer bindings; SQL with `sql-refs.ps1 -Definition <name>`). Follow every branch: new line vs existing line, UK vs non-UK, etc.
-- Code and note differ: trust the code, and tell the developer in one line at the end (CLAUDE.md).
+- Code and note differ: trust the code and tell the developer; at the top if it changes the answer (CLAUDE.md).
 - "Why is it like this?" only when asked: `git log -S`, `git log -L`, `git blame` on `*.cs`; cite the commit.
 
 ## 2. Answer shape (aim for 250 words before the developer line; about 400 when asked for detail)

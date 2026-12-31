@@ -91,6 +91,12 @@ try {
     Write-Fixture $ef 'tb.HasTrigger("TRG_Customers_Audit"); tb.HasTrigger("TRG_Customers_log"); tb.HasTrigger("TRG_Customers_Log_Delete");'
     Write-Fixture $new $add
     Test-Case 'audit: a table with both kinds needs both' (Invoke-Verify) 1 @('FAIL  audit     Customers\.Courier is not in TRG_Customers_log', 'NOTE  audit .*TRG_Customers_Audit')
+    Write-Fixture $ef 'tb.HasTrigger("TRG_Customers_Log_Audit");'
+    Test-Case 'audit: a live _Log_Audit trigger counts too' (Invoke-Verify) 0 @('NOTE  audit .*audited by TRG_Customers_Log_Audit, whose') @('FAIL')
+    Write-Fixture $ef 'entity.ToTable("Customers");'
+    Test-Case 'audit: silent when the model lists no audit trigger' (Invoke-Verify) 0 @('is new: not run') @('audit')
+    Write-Fixture $new ($add + $log + $upd)
+    Test-Case 'audit: and the old one still may not come back' (Invoke-Verify) 1 @('FAIL  audit     Customers\.Courier: the script brings back TRG_Customers_log, which')
     Reset-Repo
     Write-Fixture $new "ALTER TABLE dbo.Couriers ADD Code int NULL, [Name] varchar(9);`nALTER TABLE dbo.Customers ADD CONSTRAINT DF_C DEFAULT (0) FOR ID;`nGO`n"
     Test-Case 'audit: silent for a table without log triggers, and for a constraint' (Invoke-Verify) 0 @('is new: not run') @('audit')
