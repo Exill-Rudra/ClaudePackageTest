@@ -101,8 +101,9 @@ Lessons are advice for next time, never rules: they don't replace reading the co
 ## Changelog
 
 Newest first; details in the commit messages.
-- **v0.8.0-test6 (for colleagues to try, not released):** asks first, searches less often, and the notes arrive with the search.
+- **v0.8.0-test7 (for colleagues to try, not released):** asks first, searches less often, and the notes arrive with the search.
   - **PowerShell 7 only:** the hooks start with `pwsh`; support for Windows PowerShell 5.1 is gone, with the install offer (`ps7-offer.ps1`), the fallbacks and the 5.1 test mode. No guard rule changed.
+  - test7: `pricing-copies.ps1 -Changed` and `verify.ps1` no longer FAIL a charge fix for the calculations that already have the added lines; they are listed as "CHARGES ALREADY LIKE THIS". Line-price copies are judged as before.
   - test6 (from a VM test: "trace a partly shipped order", 8.4M tokens): a question over several areas is answered area by area, and the end only ranks; at most 5 risks, bugs apart from possible ones. The handbook's skills list is shorter (Claude Code loads the descriptions itself).
   - test6: helpers (`sql-tracer` or any other) get the exact objects and what is already read, and report in under 400 words. `phx-find` keeps its result under 28,000 characters and says when it was cut short. `start-developer.md` starts with new question = new session, connectors off, one area at a time.
   - test6 measured once on Sonnet 5.6 high, in a new session without connectors or the new notes: 4.9M tokens, $1.49, 6 min, no helper (VM: 8.4M, about $2.50, 5 min). It missed some risks the VM run found (carriage on merged shipments, carriage VAT code, cancelling).

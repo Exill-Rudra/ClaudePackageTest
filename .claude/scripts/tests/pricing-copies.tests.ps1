@@ -312,6 +312,33 @@ public class Sec {
     Add-Row '-Changed, every charge calculation edited: exit 0' ($c3.Code -eq 0 -and $c3.Text -match '(?m)^CHARGES CHANGED \(4\)') "exit$($c3.Code) $($c3.Text)"
     [IO.File]::WriteAllText($f, $orig)
 
+    # ---- -Changed: a charge calculation that already has the added lines is not a missed one (bench 31 Dec: 8 of 14 were).
+    $loop = "for (int i = 0; i < cs.Count(); i++) {`n if (cs[i].CalculationMethod == `"FR`") { sum += cs[i].SellingPrice * cs[i].Units; }`n else if (cs[i].CalculationMethod == `"QB`") {`nBEFORE`n  for (int j = 0; j < 2; j++) {`nINSIDE`n   sumQB += cs[i].SellingPrice * j;`n  }`nAFTER`n }`n}`n"
+    function New-Calc([string]$Name, [string]$Before = '', [string]$Inside = '', [string]$After = '') { "    private void $Name(List<C> cs) {`n" + $loop.Replace('BEFORE', $Before).Replace('INSIDE', $Inside).Replace('AFTER', $After) + "    }`n" }
+    function Set-Calcs([string[]]$Calcs) { [IO.File]::WriteAllText($f, "public class Charges {`n" + ($Calcs -join '') + "}`n") }
+    $reset = '  sumQB = 0;'; $good = New-Calc 'Good' "    sumQB  =  0;   // per charge"
+    Set-Calcs @((New-Calc 'BadA'), (New-Calc 'BadB'), $good, (New-Calc 'Inside' '' $reset), (New-Calc 'After' '' '' $reset), (New-Calc 'Comment' '  // sumQB = 0;'))
+    Save-Fixture 'resets'
+    Set-Calcs @((New-Calc 'BadA' $reset), (New-Calc 'BadB'), $good, (New-Calc 'Inside' '' $reset), (New-Calc 'After' '' '' $reset), (New-Calc 'Comment' '  // sumQB = 0;'))
+    $s1 = Invoke-Script @('-Changed')
+    Add-Row '-Changed, reset added in one: the one that has it is ALREADY LIKE THIS' ((Test-Line $s1 'CHARGES ALREADY LIKE THIS (1)' '› Good ') -and $s1.Out[0] -match '; 1 more already have the same lines$') ($s1.Text)
+    Add-Row '-Changed: missing, in the wrong place or commented out stays NOT CHANGED, exit 1' ($s1.Code -eq 1 -and (@(Get-Group $s1 'CHARGES NOT CHANGED (4)') -match '› (BadB|Inside|After|Comment) ').Count -eq 4) ($s1.Text)
+    Add-Row '-Changed, already like this: no source text printed' ($s1.Text -notmatch 'sumQB') ($s1.Text)
+    Set-Calcs @((New-Calc 'BadA' $reset), (New-Calc 'BadB' $reset), $good, (New-Calc 'Inside' $reset), (New-Calc 'After' $reset), (New-Calc 'Comment' $reset))
+    $s2 = Invoke-Script @('-Changed')
+    Add-Row '-Changed, every faulty one fixed: exit 0' ($s2.Code -eq 0 -and (Test-Line $s2 'CHARGES ALREADY LIKE THIS (1)' '› Good ') -and $s2.Text -match '(?m)^CHARGES NOT CHANGED \(0\)') "exit$($s2.Code) $($s2.Text)"
+    Set-Calcs @((New-Calc 'BadA' "$reset`n  sumVat = 0;"), (New-Calc 'BadB' $reset), $good, (New-Calc 'Inside' '' $reset), (New-Calc 'After' '' '' $reset), (New-Calc 'Comment' '  // sumQB = 0;'))
+    $s3 = Invoke-Script @('-Changed')
+    Add-Row '-Changed: having only part of what the change adds is NOT CHANGED, exit 1' ($s3.Code -eq 1 -and (Test-Line $s3 'CHARGES NOT CHANGED (4)' '› Good ') -and $s3.Text -notmatch 'ALREADY LIKE THIS') ($s3.Text)
+    $old = '  x = rate * 2;'; $new = '  x = rate * 3;'
+    Set-Calcs @((New-Calc 'One' $old), (New-Calc 'Two' $old), (New-Calc 'Both' "$old`n$new"), (New-Calc 'Done' $new)); Save-Fixture 'replace'
+    Set-Calcs @((New-Calc 'One' $new), (New-Calc 'Two' $old), (New-Calc 'Both' "$old`n$new"), (New-Calc 'Done' $new))
+    $s4 = Invoke-Script @('-Changed')
+    Add-Row '-Changed, a line replaced: a copy that still has the old line is NOT CHANGED' ($s4.Code -eq 1 -and (@(Get-Group $s4 'CHARGES NOT CHANGED (2)') -match '› (Two|Both) ').Count -eq 2 -and (Test-Line $s4 'CHARGES ALREADY LIKE THIS (1)' '› Done ')) ($s4.Text)
+    Set-Calcs @((New-Calc 'One'), (New-Calc 'Two' $old), (New-Calc 'Both' "$old`n$new"), (New-Calc 'Done' $new))
+    $s5 = Invoke-Script @('-Changed')
+    Add-Row '-Changed, only a deletion: nothing is assumed, exit 1' ($s5.Code -eq 1 -and $s5.Text -notmatch 'ALREADY LIKE THIS') ($s5.Text)
+
     # ---- Could not run: exit 2 with a short message, no output.
     $s = Invoke-Script @() (Join-Path $Proj 'Win')
     Add-Row 'not the repo root: exit 2' ($s.Code -eq 2 -and $s.Err -match '^pricing-copies: could not run' -and -not $s.Out) "exit$($s.Code)"

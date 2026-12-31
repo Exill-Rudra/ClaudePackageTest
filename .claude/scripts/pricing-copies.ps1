@@ -22,6 +22,9 @@
 #   CHANGED or NOT CHANGED, so "change every copy" can be checked after editing. Exit 1 when some copies changed and
 #   others did not (a partial change: each NOT CHANGED copy needs the change or a reason); 0 otherwise.
 #   Line prices and charge calculations are judged apart: a charge change doesn't ask for a line-price change.
+#   A charge calculation that isn't changed but already has every line the change adds (same CalculationMethod branch, same
+#   loop depth) and none of the lines it takes out is listed as CHARGES ALREADY LIKE THIS and is not a partial change: fixing the ones
+#   that miss a reset doesn't ask for an edit in the ones that have it. Any doubt (other names, only deletions) stays NOT CHANGED.
 #
 # Charge calculations: the loop over a document's additional charges that branches on CalculationMethod ("FR", "QB") and
 #   multiplies SellingPrice. The unit is the calculation, not the method: one method can hold two (the invoice and
@@ -151,6 +154,26 @@ function Get-Charges {
     return @($all | Where-Object Price)
 }
 
+# The code lines of one charge calculation, without spaces and comments: its text, and a key with the branch and loop depth
+# it sits in, so a reset after the loop or inside it is not taken for one before it.
+function Get-ChargeLines($Calc) {
+    $lines = [IO.File]::ReadAllLines((Join-Path $PWD $Calc.Path))
+    $branch = ''; $loops = 0
+    for ($i = $Calc.Line - 1; $i -lt $Calc.End; $i++) {
+        $b = $Method.Match($lines[$i])
+        if ($b.Success -and $lines[$i] -notmatch '^\s*(//|/\*|\*)') { $branch = $b.Groups[1].Value; $loops = 0 }
+        $text = Get-CodeText $lines[$i]
+        if ($text) { [pscustomobject]@{ Line = $i + 1; Text = $text; Key = "$branch|$loops|$text" } }
+        if ($text -match '^(for|foreach|while)\(') { $loops++ }
+    }
+}
+function Get-CodeText([string]$Line) {                               # '' for a comment, a blank line or only brackets
+    if ($Line -match '^\s*(//|/\*|\*)') { return '' }
+    $t = ($Line -replace '//.*$', '') -replace '\s', ''
+    if ($t -match '^[{}();]*$') { return '' }
+    return $t
+}
+
 $SqlObj   = [regex]'(?i)^\s*(?:CREATE|ALTER)\s+(?:OR\s+ALTER\s+)?(PROC|PROCEDURE|FUNCTION|TRIGGER|VIEW)\s+([^\s(]+)'
 $SqlRate  = [regex]'(?i)\b(GetSchoolRate|GetDiscountRate)\w*'        # GetSchoolRate_2024 too
 $SqlPrice = [regex]'(?i)\bSellingPrice\b[^,;]*\*|\*[^,;]*\bSellingPrice\b|\bTotalPrice\b\s*=(?!=)'
@@ -266,11 +289,17 @@ try {
     }
     if ($Changed) {
         $touched = @{}
-        $cur = $null
+        $cur = $null; $gone = @(); $oldLeft = 0; $newLeft = 0; $at = 0
         foreach ($l in @(& git -c core.quotepath=off diff -U0 --no-color --no-ext-diff --no-textconv HEAD -- '*.cs')) {
+            if ($oldLeft -gt 0 -and $l.StartsWith('-')) { $oldLeft--; if ($cur) { $gone += [pscustomobject]@{ Path = $cur; Line = $at; Text = (Get-CodeText $l.Substring(1)) } }; continue }
+            if ($newLeft -gt 0 -and $l.StartsWith('+')) { $newLeft--; continue }
             if ($l -match '^\+\+\+ b/(.+)$') { $cur = $Matches[1]; if (-not $touched.ContainsKey($cur)) { $touched[$cur] = [Collections.Generic.List[int[]]]::new() }; continue }
             if ($l -match '^\+\+\+ ') { $cur = $null; continue }
-            if ($cur -and $l -match '^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@') { $s = [int]$Matches[1]; $n = if ($Matches[2]) { [int]$Matches[2] } else { 1 }; $touched[$cur].Add(@($s, [Math]::Max($s, $s + $n - 1))) }
+            if ($l -match '^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@') {
+                $s = [int]$Matches[2]; $n = if ($Matches[3]) { [int]$Matches[3] } else { 1 }
+                $oldLeft = if ($Matches[1]) { [int]$Matches[1] } else { 1 }; $newLeft = $n; $at = $s
+                if ($cur) { $touched[$cur].Add(@($s, [Math]::Max($s, $s + $n - 1), $n)) }
+            }
         }
         if ($LASTEXITCODE -ne 0) { throw 'git diff failed' }
         $copies = @(Sort-Rows (@($cs.Listed) + @($cs.Unlisted)))
@@ -278,19 +307,36 @@ try {
         foreach ($c in @(Sort-Rows $charges)) {
             if ($touched.ContainsKey($c.Path) -and @($touched[$c.Path] | Where-Object { $_[0] -le $c.End -and $_[1] -ge $c.Line }).Count) { $chYes += $c } else { $chNo += $c }
         }
+        # What the change adds to and takes out of the changed calculations; an unchanged one that already matches needs no edit.
+        $chSame = @()
+        if ($chYes.Count -and $chNo.Count) {
+            $added = @(); $removed = @()
+            foreach ($c in $chYes) {
+                $added += @(Get-ChargeLines $c | Where-Object { $k = $_.Line; @($touched[$c.Path] | Where-Object { $_[2] -gt 0 -and $_[0] -le $k -and $_[1] -ge $k }).Count })
+                $removed += @($gone | Where-Object { $_.Path -ceq $c.Path -and $_.Line -ge $c.Line -and $_.Line -le $c.End -and $_.Text } | ForEach-Object Text)
+            }
+            $removed = @($removed | Where-Object { @($added | ForEach-Object Text) -cnotcontains $_ })
+            if ($added.Count) {
+                $chSame = @($chNo | Where-Object {
+                    $own = @(Get-ChargeLines $_); $keys = @($own | ForEach-Object Key); $texts = @($own | ForEach-Object Text)
+                    -not @($added | Where-Object { $keys -cnotcontains $_.Key }).Count -and -not @($removed | Where-Object { $texts -ccontains $_ }).Count })
+                $chNo = @($chNo | Where-Object { $chSame -notcontains $_ })
+            }
+        }
         foreach ($c in $copies) {
             $m = $methods | Where-Object { $_.Path -ceq $c.Path -and $_.Line -eq $c.Line } | Select-Object -First 1
             $hit = $touched.ContainsKey($c.Path) -and @($touched[$c.Path] | Where-Object { $_[0] -le $m.End -and $_[1] -ge $c.Line }).Count -gt 0
             if ($hit) { $yes += $c } else { $no += $c }
         }
-        $out = @("pricing-copies -Changed @ ${commit}: $($yes.Count) of $($copies.Count) C# copies and $($chYes.Count) of $($charges.Count) charge calculations touched by the uncommitted change (git diff HEAD)")
+        $out = @("pricing-copies -Changed @ ${commit}: $($yes.Count) of $($copies.Count) C# copies and $($chYes.Count) of $($charges.Count) charge calculations touched by the uncommitted change (git diff HEAD)$(if ($chSame.Count) { "; $($chSame.Count) more already have the same lines" })")
         if ($yes.Count -or -not $chYes.Count) {
             $out += "CHANGED ($($yes.Count))"; $out += @($yes | ForEach-Object { Format-Row $_ })
             $out += "NOT CHANGED ($($no.Count)): each needs the same change, or a reason it is different (pricing.md groups)"; $out += @($no | ForEach-Object { Format-Row $_ })
         }
         if ($chYes.Count) {
             $out += "CHARGES CHANGED ($($chYes.Count))"; $out += @($chYes | ForEach-Object { Format-Row $_ })
-            $out += "CHARGES NOT CHANGED ($($chNo.Count)): each needs the same change, or a reason (it already does it: say which line)"; $out += @($chNo | ForEach-Object { Format-Row $_ })
+            if ($chSame.Count) { $out += "CHARGES ALREADY LIKE THIS ($($chSame.Count)): not changed, and they already have every line the change adds, in the same place"; $out += @($chSame | ForEach-Object { Format-Row $_ }) }
+            $out += "CHARGES NOT CHANGED ($($chNo.Count)): each needs the same change, or a reason (it already does it another way: say which line)"; $out += @($chNo | ForEach-Object { Format-Row $_ })
         }
         if ($yes.Count + $chYes.Count -eq 0) { $out += 'No copy is changed yet.' }
         $out | ForEach-Object { [Console]::Out.WriteLine($_) }
