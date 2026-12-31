@@ -1,13 +1,13 @@
 # Source of each reference file. Written by scripts/sync-from-kit.sh; do not edit.
-# kit-commit: ba5b27a2c203295ea41118c1146dbbcb84151c4e
+# kit-commit: a7cf8fe6e8ef6fa57e638ebfe944844667d5fe6f
 # code-checked-against: Staging/V9.0.0.1 @ 5b26475ee
 # columns: file  kit-path  verified-at  sha256  how  code-changed
-pricing.md  .claude/docs/modules/pricing.md  14-Dec-2026  013cf8d181ddc357cecea4d99ed79786f9c8938eddd94d5972c6566faa9dd8e7  byte-for-byte  none
-stock.md  .claude/docs/modules/stock.md  14-Dec-2026  4f05683d4f9064ce664e389e3847244bd0186a1839cf393ee6ffd51e1c2524b7  byte-for-byte  none
+pricing.md  .claude/docs/modules/pricing.md  14-Dec-2026  2781acee989312cca7b885c27f4a9adb6c3b38aa69a1534fc2b36c7a849bf570  byte-for-byte  none
+stock.md  .claude/docs/modules/stock.md  14-Dec-2026  389863f63ac16e1459a087f2c5b9840a19c08ac9ec14f1caa872f0dcdaf9543a  byte-for-byte  none
 orders.md  .claude/docs/modules/orders.md  14-Dec-2026  e0965100c0c3fb42bde00e964697354c721f9a0f4a5f32b8a912d5e380dbd0c4  byte-for-byte  none
 invoices.md  .claude/docs/modules/invoices.md  14-Dec-2026  9250105995bafe9262fc6385cd10e001947194156e2013aa986650b783876bea  byte-for-byte  none
 customers.md  .claude/docs/modules/customers.md  14-Dec-2026  8f0706eac43ecc0d7fa4bf1c281d293a41e0033c4b03f3d14ddfdfa6887f35b2  byte-for-byte  none
 purchasing.md  .claude/docs/modules/purchasing.md  14-Dec-2026  9d2c30ffffe9c6a0fc3408a1539849fe760f284b9bb1803a1a35bf45dd3d6a99  byte-for-byte  none
 glossary.md  .claude/docs/glossary.md  8-Dec-2026  14a2850ce29f9b69d0e613be9e9f36fb2739ce8434e9487a1cc800f04c506104  byte-for-byte  none
 lessons.md  .claude/docs/lessons.md  n/a  94f2cb3e11de345d6f5bf8e03ec018af38850cf5a7f08eb2f02c27fb9463d328  byte-for-byte  none
-handbook-digest.md  .claude/CLAUDE.md  n/a  9aad836f951880316f348d0d4cc9b8a0cade5182de2d5ce90c93d84abee3b718  derived:intro+traps  n/a
+handbook-digest.md  .claude/CLAUDE.md  n/a  0cf60d0d7b959a33f4bc4886b226aeb7ac64b7b585ee30118859d957992d6495  derived:intro+traps  n/a
