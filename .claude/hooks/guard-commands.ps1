@@ -6,26 +6,26 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   kit-script-allow       930   ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
-#   database               1006  a database tool, also behind a wrapper
-#   packages               1010  adding, removing or updating a package
-#   config (names)         1014  a config file named in the command
-#   config (reads)         1018  a reader given a wildcard or a file list that could include a config file
-#   config (searches)      1020  a search over a folder or the whole repo
-#   database (code)        1022  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
-#   network                1024  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
-#   push-force/-protected  1029  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
-#   git-config             1058  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager              1062  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           1066  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files              1070  a shell write into .claude/ or eval/
-#   released-script        1074  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
-#   protected-branch       1076  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option             1080  an option that runs a program or writes a file (see the note under the table)
-#   secret-search          1091  K4f: a search whose pattern looks for a password, key, token or connection string
-#   script-file            1100  K4f: running a script whose text connects to a database or sends data out (tag database/network)
-#   unparseable            1126  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
-#   destructive            1131  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+#   kit-script-allow       922   ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
+#   database               998   a database tool, also behind a wrapper
+#   packages               1002  adding, removing or updating a package
+#   config (names)         1006  a config file named in the command
+#   config (reads)         1010  a reader given a wildcard or a file list that could include a config file
+#   config (searches)      1012  a search over a folder or the whole repo
+#   database (code)        1014  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                1016  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected  1021  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config             1050  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager              1054  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           1058  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files              1062  a shell write into .claude/ or eval/
+#   released-script        1066  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch       1068  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option             1072  an option that runs a program or writes a file (see the note under the table)
+#   secret-search          1083  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file            1092  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1118  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1123  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
 # Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
 # variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
 # clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
@@ -809,7 +809,7 @@ function Get-Unwrapped([string]$Leaf, [bool]$Bash) {
                 }
                 if ($o -match '^[-/]c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$') { $res.Body = & $rest ($x + 1); $res.Bash = $false; return $res }
                 if ($o -match '^[-/]f(?:i(?:l(?:e)?)?)?$') { break }                       # -File: a script file
-                if (-not $o.StartsWith('-') -and -not $o.StartsWith('/')) { $res.Body = & $rest $x; $res.Bash = $false; return $res }   # 5.1: the default is -Command
+                if (-not $o.StartsWith('-') -and -not $o.StartsWith('/')) { $res.Body = & $rest $x; $res.Bash = $false; return $res }   # typed "powershell <text>" runs it: -Command is its default
             }
             break
         }
@@ -849,27 +849,19 @@ function Get-CommandParts([string]$s, [bool]$Bash) {
     return $all
 }
 
-# Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
-# non-ASCII name such as a cafe-with-accent .sql would not match). On PowerShell 7 it is parsed with System.Text.Json (about 150 ms faster than
-# ConvertFrom-Json); on 5.1 with ConvertFrom-Json. Only string fields are read.
+# Hook input, read as UTF-8 and parsed with System.Text.Json (about 150 ms faster than ConvertFrom-Json). Only string
+# fields are read.
 function Read-HookInput {
     $raw = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false)).ReadToEnd()
     $in = [ordered]@{}
-    if ($PSVersionTable.PSVersion.Major -ge 7) {
-        $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
-        function Get-Text($El, [string[]]$Path) {
-            foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
-            if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
-        }
-        foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
-        return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
-                                  tool_use_id = (Get-Text $r 'tool_use_id'); permission_mode = (Get-Text $r 'permission_mode'); tool_input = [pscustomobject]$in }
+    $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
+    function Get-Text($El, [string[]]$Path) {
+        foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
+        if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
     }
-    $r = $raw | ConvertFrom-Json
-    function Get-Str($v) { if ($v -is [string]) { return $v }; return $null }
-    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
-    return [pscustomobject]@{ tool_name = (Get-Str $r.tool_name); cwd = (Get-Str $r.cwd); session_id = (Get-Str $r.session_id)
-                              tool_use_id = (Get-Str $r.tool_use_id); permission_mode = (Get-Str $r.permission_mode); tool_input = [pscustomobject]$in }
+    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob')) { $in[$k] = Get-Text $r @('tool_input', $k) }
+    return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
+                              tool_use_id = (Get-Text $r 'tool_use_id'); permission_mode = (Get-Text $r 'permission_mode'); tool_input = [pscustomobject]$in }
 }
 
 # True when the whole command runs one of the kit's read-only scripts in THIS repo's .claude/scripts/ (relative or
@@ -943,7 +935,7 @@ try {
     $script:branchState = $null
     function Test-ProtectedBranch {
         if ($null -eq $script:branchState) {
-            $ErrorActionPreference = 'Continue'          # 5.1: git's stderr would otherwise stop the script (local to this function)
+            $ErrorActionPreference = 'Continue'          # before 7.2, git's stderr would otherwise stop the script (local to this function)
             $b = & git -C $proj symbolic-ref --short -q HEAD 2>$null
             $code = $LASTEXITCODE
             $ErrorActionPreference = 'Stop'

@@ -5,14 +5,13 @@ approach, and lists every place a change reaches (pricing copies, SQL, every com
 a person reviews and merges every change.
 
 ## Install or update
-1. Copy the kit's `.claude/` folder into the root of your Phoenix clone (on an update, replace the old one).
+1. **Install PowerShell 7 first:** `winget install --id Microsoft.PowerShell -e --source winget`. Check it in a new
+   terminal: `pwsh -v` must show 7 or later. Then restart Claude Code. **Without it, the kit blocks every edit and
+   command,** because its safety checks can't run.
+2. Copy the kit's `.claude/` folder into the root of your Phoenix clone (on an update, replace the old one).
    The kit owner gives you the copy until `.claude/` is committed to the repo.
-2. Start `claude` in the clone and accept the trust prompt once (until then the kit's allow list is ignored).
-3. Your kit version is the one line in `.claude/VERSION`, for example `kit 1a2b3c4 2026-12-10`.
-4. **Windows: install PowerShell 7** (`winget install --id Microsoft.PowerShell -e --source winget`; Claude offers
-   it at your first start). The safety checks run on the built-in PowerShell, but Claude's Phoenix search tools
-   (phx-find, sql-refs, pricing-copies) need PowerShell 7. Without it Claude falls back to plain searches, which
-   can't see everything, and tells you which checks it skipped. Details: `.claude/docs/install.md`.
+3. Start `claude` in the clone and accept the trust prompt once (until then the kit's allow list is ignored).
+4. Your kit version is the one line in `.claude/VERSION`, for example `kit 1a2b3c4 2026-12-10`.
 
 ## Ask in plain words: the right skill starts by itself
 | You type | Skill |

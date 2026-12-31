@@ -1,10 +1,9 @@
+#requires -Version 7.0
 # verify: after editing and BEFORE committing, build what this machine can build and check the change against the
 # Phoenix traps the code can check. One PASS / FAIL / SKIP / NOTE line per check, then a total.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/verify.ps1     (Windows PowerShell 5.1)
-#   pwsh -NoProfile -File .claude/scripts/verify.ps1                                   (PowerShell 7, Windows or WSL)
+#   pwsh -NoProfile -File .claude/scripts/verify.ps1
 #   -Plan   print what would run and run nothing but git (used by the tests).
-# Run from the repo root. Works on Windows PowerShell 5.1 and PowerShell 7 (no 7-only syntax), so a developer who
-# declined the PowerShell 7 install still gets a build check.
+# Run from the repo root.
 #
 # What it runs
 #   changes   git diff HEAD --name-only plus untracked files (the uncommitted change; nothing else is read).
@@ -14,7 +13,7 @@
 #             (PhoenixWin, Phoenix.SAGEService, Phoenix.xUnitTest) is a NOTE "not built here" with the Windows command.
 #             No dotnet on PATH: "build blocked: .NET SDK not found" (FAIL).
 #   tests     Windows only, when Phoenix.xUnitTest has a test file other than the template UnitTest1.cs: dotnet test.
-#   pricing   when a .cs file changed: pricing-copies.ps1 -Changed (needs PowerShell 7; without pwsh: SKIP with why).
+#   pricing   when a .cs file changed: pricing-copies.ps1 -Changed.
 #             FAIL when some pricing copies changed and others did not.
 #   scripts   an edited existing script in PhoenixRepository/Assets/DB/ is a FAIL (released scripts never change); a new
 #             .sql file there is a NOTE: never run by Claude, the developer runs it on a test company database first.
@@ -143,14 +142,12 @@ try {
         if ($t.Code -eq 0) { Out-Line 'PASS' 'tests' ("$sum".Trim()); $pass++ } else { Out-Line 'FAIL' 'tests' ("$sum".Trim()); $fail++ }
     }
 
-    # ---- pricing copies (PowerShell 7 script)
+    # ---- pricing copies
     if ($cs.Count -eq 0) { Out-Line 'SKIP' 'pricing' 'no C# file changed' }
     else {
-        $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
         if ($Plan) { Out-Line 'PLAN' 'pricing' 'pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Changed' }
-        elseif (-not $pwsh) { Out-Line 'SKIP' 'pricing' 'pricing-copies needs PowerShell 7 (pwsh), which is not installed: check every pricing copy by hand (pricing.md)' }
         else {
-            $p = Invoke-Tool $pwsh.Source @('-NoProfile', '-NonInteractive', '-File', '.claude/scripts/pricing-copies.ps1', '-Changed')
+            $p = Invoke-Tool 'pwsh' @('-NoProfile', '-NonInteractive', '-File', '.claude/scripts/pricing-copies.ps1', '-Changed')
             $first = @($p.Out | Where-Object { $_ -match '^pricing-copies -Changed' } | Select-Object -First 1)
             if ($p.Code -eq 0) { Out-Line 'PASS' 'pricing' ("$first".Trim()); $pass++ }
             elseif ($p.Code -eq 1) {

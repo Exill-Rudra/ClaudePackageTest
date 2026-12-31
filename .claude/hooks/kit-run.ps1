@@ -1,11 +1,7 @@
 # kit-run.ps1 <hook> [args...]: starts one of the kit's hooks (.claude/hooks/<hook>.ps1). Decision 40.
-# settings.json runs it as: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { & <this file>
-# <hook> [args]; exit $LASTEXITCODE } catch { ...; exit 2 }". Not -File: Windows PowerShell 5.1 exits 0 when the -File
-# script is missing, which Claude Code would read as "no objection" (fail open). The catch blocks instead.
-# "powershell" is the built-in Windows PowerShell 5.1 on Windows, and a link to pwsh 7 on Linux and WSL
-# (see .claude/docs/install.md). The hook runs in this same process, on whichever version started it: no second
-# start (the VM probe measured a 5.1 -> pwsh handover at 0.6-1.0 s more per call), and no loop when "powershell"
-# is pwsh. The hooks run the same on 5.1 and 7.
+# settings.json runs it as: pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { & <this file>
+# <hook> [args]; exit $LASTEXITCODE } catch { ...; exit 2 }". Not -File: with -Command the catch blocks with our own
+# message when this file is missing. The hook runs in this same process: no second PowerShell start.
 # Fail closed: if the hook can't be found or fails outside its own checks, this exits 2 with a [kit] line, so the
 # call is blocked. The hook's own exit code (0 = no objection, 2 = blocked) is passed through unchanged.
 # Exceptions: session-start must never block or print an error, so its failures exit 0 silently; stop-check is a

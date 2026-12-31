@@ -1,4 +1,4 @@
-# Shared by session-start.ps1 (Windows PowerShell 5.1 or 7) and scripts/notes-check.ps1 (dot-sourced). Read-only.
+# Shared by session-start.ps1 and scripts/notes-check.ps1 (dot-sourced). Read-only.
 # .NET calls only (no module-loading cmdlets: they cost 0.1-0.4 s at session start).
 # Tag format in the notes: [inferred from code: File.cs › Sym1, Sym2; Other.sql › Obj; Path/File.cs:120, :140 @ <sha>]
 #   one group per ';'; files before '›' (comma-separated, optional :line), symbols after it.

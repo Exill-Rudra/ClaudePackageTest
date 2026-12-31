@@ -165,7 +165,6 @@
       "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1)",
       "Bash(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check)",
       "Bash(pwsh -NoProfile -File .claude/scripts/verify.ps1)",
-      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/verify.ps1)",
       "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name *)",
       "Bash(pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition *)",
       "Bash(pwsh -NoProfile -File .claude/scripts/phx-find.ps1 *)",
@@ -176,7 +175,6 @@
       "PowerShell(pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Check)",
       "PowerShell(pwsh -NoProfile -File .claude/scripts/verify.ps1)",
       "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/verify.ps1)",
-      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/ps7-offer.ps1 -Decline)",
       "WebFetch(domain:learn.microsoft.com)",
       "WebFetch(domain:docs.devexpress.com)"
     ]
@@ -187,7 +185,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell",
+            "command": "pwsh",
             "args": [
               "-NoProfile",
               "-NonInteractive",
@@ -208,7 +206,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell",
+            "command": "pwsh",
             "args": [
               "-NoProfile",
               "-NonInteractive",
@@ -227,7 +225,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell",
+            "command": "pwsh",
             "args": [
               "-NoProfile",
               "-NonInteractive",
@@ -247,7 +245,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell",
+            "command": "pwsh",
             "args": [
               "-NoProfile",
               "-NonInteractive",

@@ -8,9 +8,7 @@
 #   ... -Mode auto        permission mode the hook sees (default | acceptEdits | plan | auto | bypassPermissions | dontAsk);
 #                         outside default, acceptEdits and plan every ASK becomes a BLOCK, as in a real session
 #   ... -Headless         as in claude -p (an SDK entry point): asks become blocks too
-#   ... -Exe powershell   start the hook on this program (default: powershell on Windows, as settings.json does; pwsh
-#                         elsewhere)
-# Run from the repo root. Works on Windows PowerShell 5.1 and PowerShell 7. Writes nothing; the guards only read.
+# Run from the repo root. Writes nothing; the guards only read.
 # Output: the context line, then one verdict: BLOCK / ASK / ALLOW / NO OBJECTION, with the [kit] rule tag and message.
 # The rule's "# RULE" line is in the table at the top of the guard script. settings.json allow / ask / deny rules are
 # NOT evaluated here: NO OBJECTION means only that the hook passes the call on to them.
@@ -19,8 +17,7 @@ param(
     [string]$Tool = 'Bash',
     [string]$Command = '', [string]$Path = '', [string]$Pattern = '', [string]$Glob = '', [string]$Url = '',
     [ValidateSet('default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions', 'dontAsk')][string]$Mode = 'default',
-    [switch]$Headless,
-    [string]$Exe = ''
+    [switch]$Headless
 )
 $ErrorActionPreference = 'Stop'
 function Fail([string]$Text) { [Console]::Error.WriteLine("try-guard: $Text"); exit 2 }
@@ -55,20 +52,19 @@ switch ($Tool) {
 }
 $json = @{ session_id = 'try-guard'; hook_event_name = 'PreToolUse'; cwd = $root; permission_mode = $Mode; tool_name = $Tool; tool_input = $in } | ConvertTo-Json -Compress -Depth 5
 
-if (-not $Exe) { $Exe = if ($env:OS -eq 'Windows_NT') { 'powershell' } else { 'pwsh' } }
 $branch = (& git rev-parse --abbrev-ref HEAD 2>$null)
 if ($LASTEXITCODE -ne 0) { $branch = 'unknown (git failed)' } elseif ($branch -eq 'HEAD') { $branch = 'detached HEAD' }
-"context       $hook on $Exe; branch $branch; mode $Mode$(if ($Headless) { '; headless' })"
+"context       $hook; branch $branch; mode $Mode$(if ($Headless) { '; headless' })"
 
 # Start the hook exactly as settings.json does (kit-run.ps1 through -Command), JSON on stdin as UTF-8.
 $psi = New-Object Diagnostics.ProcessStartInfo
-$psi.FileName = $Exe
+$psi.FileName = 'pwsh'
 $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { & ''' + ($kitRun -replace "'", "''") + "' $hook; exit `$LASTEXITCODE } catch { exit 2 }" + '"'
 $psi.UseShellExecute = $false
 $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
 $psi.EnvironmentVariables['CLAUDE_PROJECT_DIR'] = $root
 $psi.EnvironmentVariables['CLAUDE_CODE_ENTRYPOINT'] = $(if ($Headless) { 'sdk-cli' } else { 'cli' })
-try { $p = [Diagnostics.Process]::Start($psi) } catch { Fail "could not start $Exe ($($_.Exception.Message))" }
+try { $p = [Diagnostics.Process]::Start($psi) } catch { Fail "could not start pwsh ($($_.Exception.Message))" }
 $errRead = $p.StandardError.ReadToEndAsync()
 $bytes = (New-Object Text.UTF8Encoding($false)).GetBytes($json)
 $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $p.StandardInput.Close()

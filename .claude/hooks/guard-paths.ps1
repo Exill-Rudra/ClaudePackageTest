@@ -4,19 +4,19 @@
 # Fail closed: any unexpected error exits 2. Never prints file contents, values or full paths.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   network                75    K4g: WebFetch: other sites ASK; blocked if the URL could carry data, or nobody can be asked
-#   secret-search          94    K4f: a Grep whose pattern looks for a password, key, token or connection string
-#   config                 116   a config or secret file, by name or by a Grep glob or Glob pattern
-#   eval-answers           190   evaluation answer keys and hidden tests
-#   folder-search          194   a Grep or Glob over a folder (not a file) that holds a config or secret file
+#   network                67    K4g: WebFetch: other sites ASK; blocked if the URL could carry data, or nobody can be asked
+#   secret-search          86    K4f: a Grep whose pattern looks for a password, key, token or connection string
+#   config                 108   a config or secret file, by name or by a Grep glob or Glob pattern
+#   eval-answers           182   evaluation answer keys and hidden tests
+#   folder-search          186   a Grep or Glob over a folder (not a file) that holds a config or secret file
 #                                (tracked, untracked or ignored) and has no code-only filter (tag: config); any Grep
 #                                or Glob into eval/ (tag: eval-answers)
-#   kit-files              204   an edit inside .claude/ or eval/
-#   git-dir                208   an edit inside .git/ (config and hooks make git run programs)
-#   released-script        212   an edit to a committed script in PhoenixRepository/Assets/DB/. v0.8: an uncommitted one ASKS, unless
+#   kit-files              196   an edit inside .claude/ or eval/
+#   git-dir                200   an edit inside .git/ (config and hooks make git run programs)
+#   released-script        204   an edit to a committed script in PhoenixRepository/Assets/DB/. v0.8: an uncommitted one ASKS, unless
 #                                Claude created it in this session (then it is allowed); blocked when nobody can be asked
-#   ef-generated           220   CompiledModel/: blocked; another generated EF Core file ASKS (v0.5, pending the team), blocked when nobody can be asked
-#   protected-branch       234   any edit while on a protected branch or a detached HEAD (v0.6: except Write of a NEW docs/team/lessons/*.md)
+#   ef-generated           212   CompiledModel/: blocked; another generated EF Core file ASKS (v0.5, pending the team), blocked when nobody can be asked
+#   protected-branch       226   any edit while on a protected branch or a detached HEAD (v0.6: except Write of a NEW docs/team/lessons/*.md)
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -40,27 +40,19 @@ $AskModes        = @('default', 'acceptEdits', 'plan')
 $SecretValue     = '(?i)pass(?:word|wd)?(?:\\\w|[^\w=:]){0,10}[=:]|pwd(?:\\\w|[^\w=:]){0,10}[=:]|connection\s*string|connstr|api[_-]?key(?:\\\w|[^\w=:]){0,10}[=:]|private[_ -]?key|access[_-]?(?:key|token)|auth[_-]?token|client[_-]?secret|secret(?:\\\w|[^\w=:]){0,10}[=:]|bearer|networkcredential|sharedaccess|accountkey|begin.{0,20}private|user\s*id\s*=|(?<![a-z])uid\s*=|(?<![a-z])server\s*=|data\s+source\s*='
 $SecretWord      = '(?i)passw|(?<![a-z])pwd(?![a-z])|secret|credential|api[_-]?key'
 
-# Hook input, read as UTF-8 on every version (Windows PowerShell 5.1 would decode it with the console code page, so a
-# non-ASCII name such as a cafe-with-accent .sql would not match). On PowerShell 7 it is parsed with System.Text.Json (about 150 ms faster than
-# ConvertFrom-Json); on 5.1 with ConvertFrom-Json. Only string fields are read.
+# Hook input, read as UTF-8 and parsed with System.Text.Json (about 150 ms faster than ConvertFrom-Json). Only string
+# fields are read.
 function Read-HookInput {
     $raw = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false)).ReadToEnd()
     $in = [ordered]@{}
-    if ($PSVersionTable.PSVersion.Major -ge 7) {
-        $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
-        function Get-Text($El, [string[]]$Path) {
-            foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
-            if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
-        }
-        foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob', 'type', 'pattern', 'url')) { $in[$k] = Get-Text $r @('tool_input', $k) }
-        return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
-                                  tool_use_id = (Get-Text $r 'tool_use_id'); permission_mode = (Get-Text $r 'permission_mode'); tool_input = [pscustomobject]$in }
+    $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
+    function Get-Text($El, [string[]]$Path) {
+        foreach ($p in $Path) { $v = [System.Text.Json.JsonElement]::new(); if ($El.ValueKind -ne 'Object' -or -not $El.TryGetProperty($p, [ref]$v)) { return $null }; $El = $v }
+        if ($El.ValueKind -eq 'String') { return $El.GetString() }; return $null
     }
-    $r = $raw | ConvertFrom-Json
-    function Get-Str($v) { if ($v -is [string]) { return $v }; return $null }
-    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob', 'type', 'pattern', 'url')) { $v = $null; if ($r.tool_input) { $v = $r.tool_input.$k }; $in[$k] = Get-Str $v }
-    return [pscustomobject]@{ tool_name = (Get-Str $r.tool_name); cwd = (Get-Str $r.cwd); session_id = (Get-Str $r.session_id)
-                              tool_use_id = (Get-Str $r.tool_use_id); permission_mode = (Get-Str $r.permission_mode); tool_input = [pscustomobject]$in }
+    foreach ($k in @('command', 'file_path', 'notebook_path', 'path', 'glob', 'type', 'pattern', 'url')) { $in[$k] = Get-Text $r @('tool_input', $k) }
+    return [pscustomobject]@{ tool_name = (Get-Text $r 'tool_name'); cwd = (Get-Text $r 'cwd'); session_id = (Get-Text $r 'session_id')
+                              tool_use_id = (Get-Text $r 'tool_use_id'); permission_mode = (Get-Text $r 'permission_mode'); tool_input = [pscustomobject]$in }
 }
 
 try {
@@ -142,7 +134,7 @@ try {
     # --exclude-standard lists ignored files too). Not a git folder, or git fails: treated as yes (fail closed).
     function Test-HasSecret([string]$Dir) {
         $spec = @('appsettings*.json', 'app.config', '*.pubxml', '*.pubxml.user', '*.pfx', '*.publishsettings', 'nuget.config') | ForEach-Object { ":(glob,icase)**/$_" }
-        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # 5.1: git's stderr would otherwise stop the script
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # before 7.2, git's stderr would otherwise stop the script
         try { $o = @(& git -C $Dir ls-files --cached --others -- @spec 2>$null); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
         if ($code -ne 0) { return $true }
         return ($o.Count -gt 0)
@@ -151,7 +143,7 @@ try {
     # v0.8: database scripts. True only when git clearly says the file was never committed (untracked, or newly added);
     # a committed file, two answers for one path, or a git error all count as committed (fail closed).
     function Test-Uncommitted([string]$RelPath) {
-        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # 5.1: git's stderr would otherwise stop the script
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # before 7.2, git's stderr would otherwise stop the script
         try { $o = @(& git -C $projFull status --porcelain=v1 --ignored --untracked-files=all --no-renames -- ":(top,literal,icase)$RelPath" 2>$null); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
         return ($code -eq 0 -and $o.Count -eq 1 -and [string]$o[0] -cmatch '^(\?\?|!!|A[ M]) ')
     }
@@ -233,7 +225,7 @@ try {
 
         # RULE protected-branch
         if (-not $branchChecked) {
-            $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # 5.1: git's stderr would otherwise stop the script
+            $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # before 7.2, git's stderr would otherwise stop the script
             try { $branch = & git -C $projFull symbolic-ref --short -q HEAD 2>$null; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
             if ($code -eq 1) { $branch = '' }              # detached HEAD: treated as protected
             elseif ($code -ne 0) { throw 'git failed' }

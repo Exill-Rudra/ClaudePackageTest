@@ -1,11 +1,8 @@
 # time-hooks: how long one kit hook call takes on this machine, started exactly as settings.json starts it
-# (a new "powershell" process running kit-run.ps1 with the hook JSON on stdin). Prints the median and the slowest
-# of N calls per hook, in milliseconds. FAKE inputs only; reads nothing outside the kit; writes nothing.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/time-hooks.ps1        (Windows PowerShell 5.1)
-#   powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/time-hooks.ps1 -Exe pwsh   (try PowerShell 7)
-# Run from the repo root. Works on Windows PowerShell 5.1 and PowerShell 7. Use: decide whether a hook's matcher
-# should be narrowed (install.md, Maintaining). Each call also prints nothing; only the timings are shown.
-param([int]$N = 10, [string]$Exe = 'powershell')
+# (a new pwsh process running kit-run.ps1 with the hook JSON on stdin). Prints the median and the slowest of N calls
+# per hook, in milliseconds. FAKE inputs only; reads nothing outside the kit; writes nothing. Run from the repo root:
+#   pwsh -NoProfile -File .claude/hooks/tests/time-hooks.ps1
+param([int]$N = 10)
 $ErrorActionPreference = 'Stop'
 $kitRun = [IO.Path]::Combine((Get-Location).ProviderPath, '.claude', 'hooks', 'kit-run.ps1')
 if (-not [IO.File]::Exists($kitRun)) { [Console]::Error.WriteLine('time-hooks: run it from the repo root'); exit 2 }
@@ -16,13 +13,13 @@ $cases = @(
     @{ Hook = 'guard-commands'; Name = 'Bash git status';      Json = @{ tool_name = 'Bash'; tool_input = @{ command = 'git status --short' } } },
     @{ Hook = 'guard-commands'; Name = 'Bash sed -n of a file'; Json = @{ tool_name = 'Bash'; tool_input = @{ command = 'f=PhoenixWin/Program.cs; sed -n 1,20p $f' } } }
 )
-"time-hooks: $N calls per hook with '$Exe' in $cwd"
+"time-hooks: $N calls per hook in $cwd"
 foreach ($c in $cases) {
     $c.Json.cwd = $cwd; $c.Json.permission_mode = 'default'; $c.Json.session_id = 'time-hooks'
     $json = ConvertTo-Json $c.Json -Compress -Depth 5
     $ms = @(); $codes = @()
     for ($i = 0; $i -lt $N; $i++) {
-        $psi = New-Object Diagnostics.ProcessStartInfo $Exe
+        $psi = New-Object Diagnostics.ProcessStartInfo 'pwsh'
         $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `"try { & '$kitRun' $($c.Hook); exit `$LASTEXITCODE } catch { exit 2 }`""
         $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
         $psi.WorkingDirectory = $cwd

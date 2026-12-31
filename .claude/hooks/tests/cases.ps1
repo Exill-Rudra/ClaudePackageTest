@@ -424,7 +424,7 @@ $NewCases = @(
   @('feature/x',$P,'Read',@{file_path='.git/HEAD'},''),
   @('feature/x',$P,'Edit',@{file_path='.gitattributes'},''),
   @('feature/x',$P,'Write',@{file_path='.github/workflows/x.yml'},''),
-  # ---- 16b port: a non-ASCII released script name (5.1 decoded stdin with the console code page and let it through)
+  # ---- 16b port: a non-ASCII released script name (stdin must be read as UTF-8, or it gets through)
   @('feature/x',$P,'Edit',@{file_path='PhoenixRepository/Assets/DB/1_Café.sql'},'released-script')
 )
 

@@ -13,24 +13,17 @@ $CodeGlobs = @(':(top)*.cs', ':(top)*.csproj', ':(top)*.sln', ':(top)*.props', '
 # .NET calls only, no cmdlets from other modules (Join-Path, Sort-Object, ...): loading one costs ~100-250 ms per hook start.
 function Get-Sorted([string[]]$Items) { if ($null -eq $Items) { return ,([string[]]@()) }; $a = [string[]]$Items.Clone(); [Array]::Sort($a, [StringComparer]::Ordinal); return ,$a }
 
-# Hook input, read as UTF-8 on every version: session_id, cwd and stop_hook_active. Bad JSON gives empty fields.
+# Hook input, read as UTF-8: session_id, cwd and stop_hook_active. Bad JSON gives empty fields.
 function Read-HookInput {
     $raw = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false)).ReadToEnd()
     $s = ''; $c = ''; $a = $false
     try {
-        if ($PSVersionTable.PSVersion.Major -ge 7) {
-            $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
-            if ($r.ValueKind -eq 'Object') {
-                $v = [System.Text.Json.JsonElement]::new()
-                if ($r.TryGetProperty('session_id', [ref]$v) -and $v.ValueKind -eq 'String') { $s = $v.GetString() }
-                if ($r.TryGetProperty('cwd', [ref]$v) -and $v.ValueKind -eq 'String') { $c = $v.GetString() }
-                if ($r.TryGetProperty('stop_hook_active', [ref]$v) -and $v.ValueKind -eq 'True') { $a = $true }
-            }
-        } else {
-            $r = $raw | ConvertFrom-Json
-            if ($r.session_id -is [string]) { $s = $r.session_id }
-            if ($r.cwd -is [string]) { $c = $r.cwd }
-            $a = ($r.stop_hook_active -is [bool] -and $r.stop_hook_active)
+        $r = [System.Text.Json.JsonDocument]::Parse($raw).RootElement
+        if ($r.ValueKind -eq 'Object') {
+            $v = [System.Text.Json.JsonElement]::new()
+            if ($r.TryGetProperty('session_id', [ref]$v) -and $v.ValueKind -eq 'String') { $s = $v.GetString() }
+            if ($r.TryGetProperty('cwd', [ref]$v) -and $v.ValueKind -eq 'String') { $c = $v.GetString() }
+            if ($r.TryGetProperty('stop_hook_active', [ref]$v) -and $v.ValueKind -eq 'True') { $a = $true }
         }
     } catch { }
     return [pscustomobject]@{ session_id = ($s -replace '[^\w-]', ''); cwd = $c; active = $a }
@@ -78,7 +71,7 @@ function Get-FileHashText([string]$Path) {
 function Get-StatusMap([string]$Top, [bool]$WithCode) {
     $spec = @(':(literal).claude', ':(literal)eval')
     if ($WithCode) { $spec += $CodeGlobs }
-    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # 5.1: git's stderr would otherwise stop the script
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # before 7.2, git's stderr would otherwise stop the script
     try { $out = & git -C $Top status --porcelain=v1 -z --untracked-files=all --no-renames -- @spec 2>$null; $code = $LASTEXITCODE }
     finally { $ErrorActionPreference = $eap }
     if ($code -ne 0) { throw 'git failed' }
