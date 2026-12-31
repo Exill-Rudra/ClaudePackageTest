@@ -93,6 +93,9 @@ function New-TestRepo([string]$Dir) {
         Set-Content -Path '_ignoredtest/Code.cs' -Value 'class C { }'
         Set-Content -Path '_ignoredtest/bin/appsettings.json' -Value '{ "Pwd": "GuardNeedle-FAKE-VALUE" }'
         Add-Content -Path '.git/info/exclude' -Value '_ignoredtest/bin/'
+        # v0.8: a folder whose name looks like a C# file.
+        New-Item -ItemType Directory -Force -Path '_codedir.cs' | Out-Null
+        Set-Content -Path '_codedir.cs/appsettings.json' -Value '{ "Pwd": "GuardNeedle-FAKE-VALUE" }'
     } finally { Pop-Location }
 }
 # Branches are made when a case needs them. Git can't hold both Staging and Staging/x, so a clashing one is removed first.
@@ -256,6 +259,20 @@ exit $LASTEXITCODE
         @{ T = 'Bash'; C = 'pwsh -NoProfile -File PhoenixWin/../.claude/scripts/phx-find.ps1 X'; W = '' }
         @{ T = 'Bash'; C = 'powershell -NoProfile -ExecutionPolicy Bypass -File .claude/scripts/phx-find.ps1 X'; W = 'allow' }
         @{ T = 'Bash'; C = "pwsh -NoProfile -File `"$abs/phx-find.ps1`" X"; W = 'allow' }
+        # v0.8: several names in one call
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 GetSchoolRate DispatchID "next day"'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 A B C D E -Max 10 -In PhoenixWin'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 A B C D E F'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 A B $(whoami)'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 A B; whoami'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 A -Fix B'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition GetSchoolRate GetDiscountRate'; W = 'allow' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name A B -Definition C'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Name A B > out.txt'; W = '' }
+        # the quick path is not taken when an argument names something another rule looks for: that rule still decides
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 appsettings.json'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 X sqlcmd'; W = '' }
+        @{ T = 'Bash'; C = 'pwsh -NoProfile -File .claude/scripts/phx-find.ps1 "git push origin main"'; W = '' }
     )
     foreach ($c in $allowCases) {
         $r = Invoke-Hook 'guard-commands.ps1' @{ session_id = 'test-session'; tool_use_id = 'toolu_allow'; cwd = $Proj; tool_name = $c.T; permission_mode = 'default'; tool_input = @{ command = $c.C } }
@@ -263,6 +280,46 @@ exit $LASTEXITCODE
         if ($ok) { $pass++ } else { $fail++; $rows.Add([pscustomobject]@{ ok = 'FAIL'; set = 'kit-script-allow'; branch = ''; tool = $c.T; input = $c.C; expected = $(if ($c.W) { $c.W } else { 'no allow' }); actual = "$($r.Got) $($r.Msg)" }) }
     }
     $counts['kit-script-allow'] = "$pass pass, $fail fail"
+
+    # ---- 2b. v0.8: database scripts. A committed script is never edited. One that Claude created in this session can be;
+    # any other uncommitted script asks first, and is blocked when nobody can be asked.
+    $dbDir = 'PhoenixRepository/Assets/DB'
+    function Test-ScriptEdit([string]$Name, [string]$Tool, [string]$File, [string]$Want, [string]$Sid = 'mine', [string]$Mode = 'default') {
+        $r = Invoke-Hook 'guard-paths.ps1' @{ session_id = $Sid; cwd = $Proj; tool_name = $Tool; permission_mode = $Mode; tool_input = @{ file_path = "$dbDir/$File" } }
+        if ($r.Got -eq $Want) { $script:sPass++ } else { $script:sFail++; $rows.Add([pscustomobject]@{ ok = 'FAIL'; set = 'database scripts'; branch = ''; tool = $Tool; input = "$Name ($File)"; expected = $(if ($Want) { $Want } else { 'allow' }); actual = "$($r.Got) $($r.Msg)" }) }
+    }
+    $script:sPass = 0; $script:sFail = 0
+    $savedEntry = $env:CLAUDE_CODE_ENTRYPOINT; $env:CLAUDE_CODE_ENTRYPOINT = 'cli'
+    Set-Content "$Proj/$dbDir/7_Theirs.sql" 'FAKE'
+    Test-ScriptEdit 'uncommitted, not from this session: asks' 'Edit' '7_Theirs.sql' 'ask'
+    Test-ScriptEdit 'the same when nobody can be asked: blocked' 'Edit' '7_Theirs.sql' 'released-script' 'mine' 'auto'
+    Test-ScriptEdit 'overwriting it with Write: asks too' 'Write' '7_Theirs.sql' 'ask'
+    Test-ScriptEdit 'a new script' 'Write' '6_Mine.sql' ''
+    Set-Content "$Proj/$dbDir/6_Mine.sql" 'FAKE'
+    Test-ScriptEdit 'edit it again in the same session' 'Edit' '6_Mine.sql' ''
+    Test-ScriptEdit 'the same with nobody to ask' 'Edit' '6_Mine.sql' '' 'mine' 'auto'
+    Test-ScriptEdit 'another session: asks' 'Edit' '6_Mine.sql' 'ask' 'other'
+    git -C $Proj add "$dbDir/6_Mine.sql"
+    Test-ScriptEdit 'staged, not committed' 'Edit' '6_Mine.sql' ''
+    git -C $Proj -c user.name=t -c user.email=t@t.invalid commit -qm script
+    Test-ScriptEdit 'committed: blocked, also in the session that wrote it' 'Edit' '6_Mine.sql' 'released-script'
+    Add-Content "$Proj/$dbDir/6_Mine.sql" 'x'
+    Test-ScriptEdit 'committed, then changed on disk: still blocked' 'Edit' '6_Mine.sql' 'released-script'
+    git -C $Proj rm -q --cached "$dbDir/6_Mine.sql"
+    Test-ScriptEdit 'committed, then untracked: still blocked' 'Edit' '6_Mine.sql' 'released-script'
+    git -C $Proj reset -q --hard HEAD~1
+    if ($Interp -eq 'ps51') { Test-ScriptEdit 'a released script by another spelling (Windows ignores case)' 'Edit' '1_dbobjects.SQL' 'released-script' }
+    git -C $Proj branch -q -f Development; git -C $Proj checkout -q Development
+    Test-ScriptEdit 'a new script on a protected branch: blocked ...' 'Write' '8_Blocked.sql' 'protected-branch'
+    git -C $Proj checkout -q feature/x; Set-Content "$Proj/$dbDir/8_Blocked.sql" 'FAKE'
+    Test-ScriptEdit '... and not remembered as created' 'Edit' '8_Blocked.sql' 'ask'
+    Test-ScriptEdit 'an Edit of a script that is not there creates nothing ...' 'Edit' '9_Missing.sql' ''
+    Set-Content "$Proj/$dbDir/9_Missing.sql" 'FAKE'
+    Test-ScriptEdit '... so it is not remembered either' 'Edit' '9_Missing.sql' 'ask'
+    Remove-Item "$Proj/$dbDir/7_Theirs.sql", "$Proj/$dbDir/8_Blocked.sql", "$Proj/$dbDir/9_Missing.sql"
+    Remove-Item "$Proj/$dbDir/6_Mine.sql" -ErrorAction SilentlyContinue
+    $env:CLAUDE_CODE_ENTRYPOINT = $savedEntry
+    $counts['database scripts'] = "$script:sPass pass, $script:sFail fail"
 
     # ---- 2c. Stop check (stop-check.ps1): kit folders against HEAD when Claude finishes. Blocks once, names each file
     # with its undo, never changes a file, and running the printed undo (pwsh, and bash when present) restores HEAD.

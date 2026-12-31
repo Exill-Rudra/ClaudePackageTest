@@ -17,6 +17,7 @@ a person reviews and merges every change.
 ## Ask in plain words: the right skill starts by itself
 | You type | Skill |
 |---|---|
+| "I want to add QR codes to Phoenix, help me" (still open) | `scope-change`: up to 3 questions, then a short plan |
 | "What breaks if school-band rates allow 7.5%?" | `impact-analysis` |
 | "Explain how back-order numbers are made, so I can tell Samuel" | `explain-logic` |
 | "Saving a credit return throws a NullReferenceException: <stack trace>" | `error-fix` |

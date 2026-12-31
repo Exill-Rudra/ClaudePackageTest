@@ -126,6 +126,19 @@ $((@('CREATE', 'ALTER', 'ALTER') | ForEach-Object { "$_ PROCEDURE [dbo].[BigProc
     Add-Row 'definition, bad name: exit 2, no output' ($d.Code -eq 2 -and -not $d.Out) "exit$($d.Code)"
     Add-Row 'definition writes nothing' ((Get-Snapshot) -eq $before) 'files changed'
 
+    # Several names in one call: the same output as one call each, one after another.
+    foreach ($mode in '-Name', '-Definition') {
+        $each = @(foreach ($id in 'Invoices', 'GetSage', 'NoSuchThing') { (Invoke-Script @($mode, $id)).Out })
+        $m = Invoke-Script @($mode, 'Invoices', 'GetSage', 'NoSuchThing')
+        Add-Row "$mode, several names: the same as one call each" ($m.Code -eq 0 -and $m.Text -ceq ($each -join "`n")) $m.Text
+    }
+    $m = Invoke-Script @('-Definition', 'BigProc', 'GetSage')
+    Add-Row 'definition, several names: the 600-line limit is for the whole call' (@($m.Out | Where-Object { $_ -match '^ +\d+  ' }).Count -eq 600 -and $m.Out[-1] -match 'more lines of GetSage not shown') $m.Out[-1]
+    $m = Invoke-Script @('-Name', 'Invoices', 'a;b')
+    Add-Row 'several names, one bad: exit 2, no output' ($m.Code -eq 2 -and -not $m.Out) "exit$($m.Code)"
+    $m = Invoke-Script @('-Name', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6')
+    Add-Row 'more than 5 names: exit 2' ($m.Code -eq 2 -and $m.Err -match 'at most 5 names') "exit$($m.Code)"
+
     foreach ($bn in @('a;b', 'x y', 'a--b', 'dbo.Invoices', '1abc', "Inv`nx", "Invoices`n", ('a' * 129))) {
         $b = Invoke-Script @('-Name', $bn)
         Add-Row "bad name '$($bn.Substring(0, [Math]::Min(12, $bn.Length)) -replace "`n", '\n')': exit 2, no output" ($b.Code -eq 2 -and -not $b.Out -and $b.Err -match '^sql-refs: could not run') "exit$($b.Code)"

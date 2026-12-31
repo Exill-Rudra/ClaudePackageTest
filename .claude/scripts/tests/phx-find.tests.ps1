@@ -67,6 +67,7 @@ try {
     Add-Row 'UTF-16 table column with type' ($r.Text -match 'table +Bands › PhoenixRepository/Assets/DB/1_DBObjects\.sql:3 .*\[FlatFake\] BIT NOT NULL') $r.Text
     Add-Row 'UTF-16 function reference' ($r.Text -match 'function GetFake › .*1_DBObjects\.sql:9') $r.Text
     Add-Row 'log DB layer' ($r.Text -match '(?m)^## SQL log DB' -and $r.Text -match 'Bands_Log › .*2_DBObjects\.Log\.SQL:2') $r.Text
+    Add-Row 'only .cs files are counted and searched (30 Dec: *.cs was split into letters and matched every file)' ($r.Out[-1] -match '^searched: 7 tracked \.cs files') $r.Out[-1]
     Add-Row 'footer says what was searched' ($r.Out[-1] -match '^searched: \d+ tracked \.cs files.*Not searched: config files') $r.Out[-1]
 
     $r = Invoke-Script @('next day')
@@ -101,6 +102,43 @@ try {
     $r = Invoke-Script @('ZzNothing')
     Add-Row 'lessons: none listed when nothing matches' ($r.Text -notmatch 'past lessons') $r.Text
     Remove-Item -Recurse -Force (Join-Path $Proj 'docs'), (Join-Path $Proj '.claude/docs/lessons.md')
+
+    # Several names in one call: each gets its own section, with the same rows as a call of its own.
+    $one = Invoke-Script @('FlatFake'); $two = Invoke-Script @('next day')
+    $r = Invoke-Script @('FlatFake', 'next day', 'ZzNothing')
+    Add-Row 'several names: header and one section each' ($r.Out[0] -match '^phx-find: 3 names @ \w+$' -and @($r.Out -match '^=== "').Count -eq 3) $r.Text
+    $own = { param($x) @($x.Out | Where-Object { $_ -match '^  ' }) }
+    Add-Row 'several names: the same rows as one call each' (((& $own $r) -join "`n") -ceq ((@(& $own $one) + @(& $own $two)) -join "`n")) $r.Text
+    Add-Row 'several names: not found is said for the one that is missing' (@($r.Out -match 'not found in the repo at').Count -eq 1 -and $r.Text.IndexOf('=== "ZzNothing"') -lt $r.Text.IndexOf('not found in the repo at')) $r.Text
+    Add-Row 'several names: one footer, last' (@($r.Out -match '^searched').Count -eq 1 -and $r.Out[-1] -match '^searched') $r.Text
+    $r = Invoke-Script @('FlatFake', 'GetFake', '-In', 'PhoenixRepository/BLL', '-Max', '1')
+    Add-Row 'several names with -In and -Max' ($r.Code -eq 0 -and $r.Text -match '1 more rows not shown' -and $r.Text -match 'No hits under PhoenixRepository/BLL only' -and $r.Out[-1] -match '^searched under PhoenixRepository/BLL') $r.Text
+    $r = Invoke-Script @('FlatFake', 'password')
+    Add-Row 'several names: one secret term refuses the whole call' ($r.Code -eq 2 -and $r.Err -match 'secret names' -and -not $r.Text) "$($r.Code) $($r.Text)"
+    $r = Invoke-Script @('a1', 'a2', 'a3', 'a4', 'a5', 'a6')
+    Add-Row 'more than 5 names refused' ($r.Code -eq 2 -and $r.Err -match 'at most 5 names') "$($r.Code) $($r.Err)"
+
+    # Kit notes: what the area notes and rules say about the names comes with the search.
+    Write-Fixture '.claude/docs/modules/pricing.md' "# Pricing`n## Rules`n1. A band sets the rate.`n   GetFake returns it. [inferred from code: X.cs › Tagged @ 1]`n| Step | Where |`n|---|---|`n| Rate | ``GetFake`` |`n`nPlain paragraph about GetFakeLonger.`n## Known quirks`n- **Whole numbers** (bug). GetFake rounds 7.5 to 8, which is a longer entry than the others.`n## Examples`n- GetFake 1.`n## Surcharges go here`nNothing names it.`n`nLongLine $('x' * 200).`nNextLine is about FakeOwn.`n- Tag only, short. [inferred from code: X.cs › FakeOwn @ 1]`n"
+    Write-Fixture '.claude/rules/db.md' "---`npaths:`n  - ""GetFake/**""`n---`n# DB`n- **Audit log:** find ``TRG_<Table>_Log``.`n"
+    $r = Invoke-Script @('GetFake')
+    $notes = @($r.Out | Where-Object { $_ -match '^  (docs|rules)/' })
+    Add-Row 'notes: listed before the code' ($r.Text.IndexOf('## kit notes  (5') -gt 0 -and $r.Text.IndexOf('## kit notes') -lt $r.Text.IndexOf('## SQL objects')) $r.Text
+    Add-Row 'notes: best 3 in full, the known quirk first' ($notes.Count -eq 3 -and $notes[0] -match '^  docs/modules/pricing\.md:11 \(Known quirks\)  .*rounds 7\.5 to 8') $r.Text
+    Add-Row 'notes: the rest as places only' (($r.Out -match '^  also: ') -match 'pricing\.md:9 \(Rules\)' -and $r.Text -notmatch 'Plain paragraph') $r.Text
+    Add-Row 'notes: an item over two lines is one entry, evidence tag removed' ($r.Text -match 'A band sets the rate\. GetFake returns it\.' -and $r.Text -notmatch 'inferred from code') $r.Text
+    Add-Row 'notes: front matter is not an entry' ($r.Text -notmatch 'rules/db\.md') $r.Text
+    $r = Invoke-Script @('TRG_Bands_Log')
+    Add-Row 'notes: a placeholder in a note matches the real name' ($r.Text -match 'rules/db\.md:6 \(DB\)  - \*\*Audit log') $r.Text
+    $r = Invoke-Script @('Surcharges')
+    Add-Row 'notes: a heading that names it brings its entries' ($r.Text -match 'pricing\.md:15 \(Surcharges go here\)') $r.Text
+    $r = Invoke-Script @('FakeOwn')
+    Add-Row 'notes: the line after an unwrapped line is its own entry, and beats one that names it only in a tag' ($r.Text -match '\(2, files under' -and @($r.Out -match '^  docs/')[0] -match 'pricing\.md:18 .*  NextLine is about FakeOwn\.$') $r.Text
+    $r = Invoke-Script @('ake')
+    Add-Row 'notes: a short name must match whole' ($r.Text -notmatch 'kit notes') $r.Text
+    $r = Invoke-Script @('FlatFake')
+    Add-Row 'notes: no section when nothing matches' ($r.Text -notmatch 'kit notes') $r.Text
+    Remove-Item -Recurse -Force (Join-Path $Proj '.claude')
 
     $r = Invoke-Script @('ZzNothing')
     Add-Row 'zero hits: exit 0 and a not-found line' ($r.Code -eq 0 -and $r.Text -match 'not found in the repo at') $r.Text

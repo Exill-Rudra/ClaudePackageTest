@@ -60,6 +60,29 @@ try {
     Test-Case 'edited released script fails' (Invoke-Verify) 1 @('FAIL  scripts   PhoenixRepository/Assets/DB/1_DBObjects\.sql is a released script', 'verify: FAIL')
     Reset-Repo
 
+    # audit: a new column on a table with log triggers must reach both triggers and the log table
+    Write-Fixture 'PhoenixRepository/Assets/DB/1_DBObjects.sql' "CREATE Trigger [dbo].[TRG_Customers_log]`nON [dbo].[Customers]`nAS select 1`nGO`nCREATE TRIGGER [dbo].[TRG_Customers_Log_Delete]`nON [dbo].[Customers]`nAS select 1`nGO`n"
+    git -C $Proj -c user.email=t@t -c user.name=t commit -qam triggers; if ($LASTEXITCODE) { throw 'commit failed' }
+    $new = 'PhoenixRepository/Assets/DB/Upgrade_X.sql'
+    $add = "IF COL_LENGTH('dbo.Customers','Courier') IS NULL`n  ALTER TABLE [dbo].[Customers] ADD [Courier] NVARCHAR(50) NULL;`nGO`n"
+    $log = "ALTER TABLE dbo.Customers_Log ADD Courier nvarchar(50) NULL;`nGO`n"
+    $upd = "CREATE OR ALTER TRIGGER [dbo].[TRG_Customers_log] ON dbo.Customers AFTER UPDATE AS`n INSERT Customers_Log(ID, Courier) SELECT ID, Courier FROM deleted`nGO`n"
+    $del = "CREATE OR ALTER TRIGGER dbo.TRG_Customers_Log_Delete ON dbo.Customers AFTER DELETE AS`n INSERT Customers_Log(ID, Courier) SELECT ID, Courier FROM deleted`nGO`n"
+    Write-Fixture $new ($add + $log + $upd + $del)
+    Test-Case 'audit: triggers and log table covered' (Invoke-Verify) 0 @('PASS  audit     Customers\.Courier: the script covers TRG_Customers_log, TRG_Customers_Log_Delete, Customers_Log \(not run\)') @('FAIL')
+    Write-Fixture $new $add
+    Test-Case 'audit: all three missing' (Invoke-Verify) 1 @('FAIL  audit     Customers\.Courier is not in TRG_Customers_log, TRG_Customers_Log_Delete, Customers_Log')
+    Write-Fixture $new ($add + $log + $upd + ($del -replace 'Courier', 'Name'))
+    Test-Case 'audit: one trigger without the column' (Invoke-Verify) 1 @('Customers\.Courier is not in TRG_Customers_Log_Delete: add')
+    Write-Fixture $new ($add + $log + $upd + ($del -replace ' INSERT', ' -- INSERT'))
+    Test-Case 'audit: a commented-out line does not count' (Invoke-Verify) 1 @('is not in TRG_Customers_Log_Delete: add')
+    Write-Fixture $new $add; Write-Fixture 'PhoenixRepository/Assets/DB/Upgrade_X_Log.sql' $log; Write-Fixture 'PhoenixRepository/Assets/DB/Upgrade_X_Trg.sql' ($upd + $del)
+    Test-Case 'audit: spread over several new scripts' (Invoke-Verify) 0 @('PASS  audit') @('FAIL')
+    Reset-Repo
+    Write-Fixture $new "ALTER TABLE dbo.Couriers ADD Code int NULL, [Name] varchar(9);`nALTER TABLE dbo.Customers ADD CONSTRAINT DF_C DEFAULT (0) FOR ID;`nGO`n"
+    Test-Case 'audit: silent for a table without log triggers, and for a constraint' (Invoke-Verify) 0 @('is new: not run') @('audit')
+    Reset-Repo
+
     Write-Fixture 'PhoenixRepository/Assets/DB/Upgrade_X.sql' 'PRINT 1'
     Test-Case 'new upgrade script is a NOTE, not a fail' (Invoke-Verify) 0 @('NOTE  scripts   PhoenixRepository/Assets/DB/Upgrade_X\.sql is new: not run by Claude') @('FAIL')
     Reset-Repo

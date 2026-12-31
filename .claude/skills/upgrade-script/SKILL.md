@@ -16,9 +16,9 @@ never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
 - **Archive copies**: `Customers`, `Items` and `PriceBands` have `_2024` and `_2025` tables. Say whether the
   change belongs there too; default no [assumption: confirm with the team].
 - **Which databases**: every company database (company tables), or master only (`Phoenix.EFCore.Master` tables).
-- **Dependants**: `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Table>` and `<Column>` list the procs,
+- **Dependants**: `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Table> <Column>` lists the procs,
   views, functions, triggers and indexes that use it, the log DB table, and the C# (the table name misses the
-  column's indexes, so run both); name any list proc that should return a new column.
+  column's indexes, so give both); name any list proc that should return a new column.
 - **Audit log**: if the table has `TRG_<Table>_Log` / `TRG_<Table>_Log_Delete`, they copy a LISTED set of columns
   into `<Table>_Log` in the log database (`2_DBObjects.Log.SQL`). A new column needs: `ALTER TABLE <Table>_Log ADD`
   (run on the LOG database) and both triggers re-created with the column (`CREATE OR ALTER TRIGGER`, read the live

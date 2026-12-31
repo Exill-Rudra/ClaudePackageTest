@@ -806,4 +806,19 @@ $Cases16d = @(
   ,@('feature/x',$P,'Grep',@{pattern='Password';glob='*.cs'},'ask')
   ,@('feature/x',$P,'Grep',@{pattern='Password';glob='*.cs'},'secret-search','auto')
   ,@('feature/x',$P,'Grep',@{pattern='connectionString';glob='*.cs'},'secret-search')
+  # -- v0.8: a search of named .cs files runs even when a guessed name doesn't exist (it just finds nothing) ...
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Foo -- PhoenixWin/NotThere.cs'},'')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n -E "bool IsEmpty|IsOpen\b.*[;{]|void Safe" -- PhoenixWin/A.cs PhoenixWin/NotThere.cs'},'')
+  ,@('feature/x',$C,'Bash',@{command="git grep -n Discount -- 'PhoenixWin/*Band*.cs' 'PhoenixWin/NotThere.cs'"},'')
+  ,@('feature/x',$C,'Bash',@{command='grep -n -E "Id|Name" PhoenixWin/NotThere.cs; sed -n 1,5p PhoenixWin/A.cs'},'')
+  ,@('feature/x',$C,'Bash',@{command='rg -n Foo PhoenixWin/NotThere.cs'},'')
+  # ... and its look-alikes stay blocked: another type, no type, a folder beside it or called x.cs, the settings designer file
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Foo -- PhoenixWin/NotThere.json'},'config')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Foo -- PhoenixWin/NotThere'},'config')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Foo -- PhoenixWin/NotThere.cs PhoenixWin'},'config')
+  ,@('feature/x',$C,'Bash',@{command='grep -rn Foo _codedir.cs'},'config')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Foo -- _codedir.cs'},'config')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Foo -- PhoenixWin/Properties/Settings.Designer.cs'},'config')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Foo -- $f.cs'},'config')
+  ,@('feature/x',$C,'Bash',@{command='git grep -n Foo NotThere.cs'},'config')                   # no --: git may read it as a revision
 )

@@ -1,6 +1,6 @@
 ---
 name: impact-analysis
-description: Read-only impact check for Phoenix, run BEFORE planning or editing any change to existing behaviour. Use it before changing shared logic, pricing, discounts, rates, VAT, stock, orders, invoices, permissions, exports or integrations (SAGE), SQL functions, procedures, views or tables, or anything called from more than one place; also for a request to add a charge, field or value to a screen, report, invoice or export ("customers want to see X on…", "add a surcharge for…"). It finds every C# caller, screen, API endpoint, SQL object, trigger, table, pricing copy and company database the change reaches, with file:line evidence, and answers with the recommended design on stated defaults, the impact list, and at most 2 questions.
+description: Read-only impact check for Phoenix, run BEFORE planning or editing any change to existing behaviour. Use it before changing shared logic, pricing, discounts, rates, VAT, stock, orders, invoices, permissions, exports or integrations (SAGE), SQL functions, procedures, views or tables, or anything called from more than one place; also for a request to add a charge, field or value to a screen, report, invoice or export ("customers want to see X on…", "add a surcharge for…"). It finds every C# caller, screen, API endpoint, SQL object, trigger, table, pricing copy and company database the change reaches, with file:line evidence, and answers with the recommended design on stated defaults, what is affected, and at most 2 questions. A request whose purpose or result is missing goes to scope-change first.
 ---
 
 # impact-analysis
@@ -13,7 +13,7 @@ Every fact gets evidence you read this session: `file › symbol  path:line`. If
 ## 1. Understand the request
 - Restate it in one line. Name the starting symbols AND the words a user would use ("next day", "school band",
   "delivery date").
-- Run `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <name or "phrase">` on each. Read the area's note and its
+- Run `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <name> "<phrase>" …` on them in one call. Read the area's note and its
   `code-map.md` row as a map, then read the code the hits point to.
 - A word in the request that names data (a dispatch method, status, charge, band, VAT code) is a ROW: phx-find on its
   words shows the seed rows in `3.2_DataSeed.sql` with their codes. Use the codes in the design.
@@ -38,8 +38,8 @@ have no finishes) or **drift** (no reason found: say so, don't silently copy it)
 stated reason; then `-Show` again so the developer sees every copy changed alike.
 
 ## 4. SQL, tables, triggers, screens
-- For each proc or function on the path, run `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <name>`
-  yourself (several in one turn). Use the `sql-tracer` agent only for a long chain (4+ objects); it is slower. Report declared types and any
+- For each proc or function on the path, run `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <name> <name> …`
+  yourself (up to 5 in one call). Use the `sql-tracer` agent only for a long chain (4+ objects); it is slower. Report declared types and any
   narrowing (CLAUDE.md trap 2). Never print SQL text: `object › path:line`.
 - Tables touched: their triggers. Stock is kept by triggers (`stock.md`). Logged tables: trap 5.
 - Screens: how the screen loads and saves the value. Check the save method AND the designer binding
@@ -58,8 +58,8 @@ stated reason; then `-Show` again so the developer sees every copy changed alike
 flag a past commit that changed one copy but not the others (`git show --stat <sha> -- '*.cs'`).
 
 ## 7. Answer
-Follow `output-template.md`: the answer and the **full recommended design on stated defaults** first, then the
-impact list, anything else noticed, what was not checked, confidence, at most 2 questions (each with the default the
+Follow `output-template.md` (aim for about 400 words): the answer and the **recommended design on stated defaults** first, then
+what is affected, anything else noticed, what was not checked, confidence, at most 2 questions (each with the default the
 design already uses), and one offered next step as the last line.
 - Hold the design back only when two readings of the request lead to different designs: then give each in two lines
   and ask which.

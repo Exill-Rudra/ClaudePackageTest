@@ -6,26 +6,26 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   database                973  a database tool, also behind a wrapper
-#   packages                977  adding, removing or updating a package
-#   config (names)          981  a config file named in the command
-#   config (reads)          985  a reader given a wildcard or a file list that could include a config file
-#   config (searches)       987  a search over a folder or the whole repo
-#   database (code)         989  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
-#   network                 991  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
-#   push-force/-protected   996  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
-#   git-config              1025  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager               1029  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           1033  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files               1037  a shell write into .claude/ or eval/
-#   released-script         1041  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
-#   protected-branch        1043  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option              1047  an option that runs a program or writes a file (see the note under the table)
-#   secret-search           1058  K4f: a search whose pattern looks for a password, key, token or connection string
-#   script-file             1067  K4f: running a script whose text connects to a database or sends data out (tag database/network)
-#   unparseable            1093  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
-#   destructive            1098  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
-#   kit-script-allow       1111  v0.2: ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
+#   kit-script-allow       930   ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
+#   database               1006  a database tool, also behind a wrapper
+#   packages               1010  adding, removing or updating a package
+#   config (names)         1014  a config file named in the command
+#   config (reads)         1018  a reader given a wildcard or a file list that could include a config file
+#   config (searches)      1020  a search over a folder or the whole repo
+#   database (code)        1022  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                1024  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected  1029  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config             1058  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager              1062  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           1066  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files              1070  a shell write into .claude/ or eval/
+#   released-script        1074  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch       1076  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option             1080  an option that runs a program or writes a file (see the note under the table)
+#   secret-search          1091  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file            1100  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1126  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1131  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
 # Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
 # variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
 # clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
@@ -242,6 +242,15 @@ function Expand-Braces([string]$g) {   # one level: *.{json,config} -> *.json, *
     if ($g -match '^(.*)\{([^{}]*)\}(.*)$') { return @($Matches[2] -split ',' | ForEach-Object { "$($Matches[1])$_$($Matches[3])" }) }
     return @($g)
 }
+# v0.8: a C# file named in full can't be a config file, even when the name was guessed and there is no such file: the
+# search then finds nothing. Not Settings.Designer.cs, not a folder that happens to be called x.cs, and not after a cd
+# this guard could not follow: the name then points somewhere it can't look.
+$script:LostDir = $false
+function Test-NamedCode([string]$p) {
+    if ($script:LostDir) { return $false }
+    if ($p -notmatch '(?i)^[\w./\\ -]+\.cs$' -or $p -match '(?i)settings\.designer\.cs$') { return $false }
+    try { return -not [IO.Directory]::Exists((Resolve-ArgPath $p)) } catch { return $false }
+}
 function Test-GlobHitsConfig([string]$g) {
     foreach ($e in (Expand-Braces (Get-Leaf $g))) { foreach ($s in $ConfigSamples) { if ($s -like $e) { return $true } } }
     return $false
@@ -258,7 +267,7 @@ function Test-SearchSafe([string[]]$Excl, [string[]]$Incl, [bool]$InclStrict) {
     # ... or the search is limited to files that can't be config files.
     if ($Incl.Count -eq 0) { return $false }
     foreach ($i in $Incl) {
-        if ($InclStrict -and $i -notmatch '[\*\?\[]' -and -not (Test-Leaf $i)) { return $false }  # git pathspec: a folder
+        if ($InclStrict -and $i -notmatch '[\*\?\[]' -and -not (Test-Leaf $i) -and -not (Test-NamedCode $i)) { return $false }  # git pathspec: a folder
         if (Test-GlobHitsConfig $i) { return $false }
     }
     return $true
@@ -567,7 +576,7 @@ function Test-UnsafeSearch([string]$s, [int]$Depth = 0) {
 
             $tree = $recursive -or $external -or ($tool -in @('rg', 'git-grep'))
             if ($tool -eq 'rg' -and $pos.Count -eq 0 -and $seg.Piped) { $tree = $false }            # rg reading a pipe
-            if ($tree -and -not $external -and $pos.Count -gt 0 -and -not ($pos | Where-Object { $_ -match '[\*\?\[]' -or -not (Test-Leaf $_) })) {
+            if ($tree -and -not $external -and $pos.Count -gt 0 -and -not ($pos | Where-Object { $_ -match '[\*\?\[]' -or -not ((Test-Leaf $_) -or (Test-NamedCode $_)) })) {
                 $tree = $false                                                                       # only named files
             }
             $wild = [bool]($pos | Where-Object { $_ -match '[\*\?\[]' -and (Test-GlobHitsConfig $_) })
@@ -879,10 +888,18 @@ function Test-KitScript([string]$Cmd, [string]$Proj) {
     if (-not [string]::Equals($full, $want, [StringComparison]::OrdinalIgnoreCase)) { return $false }
     $a = $m.Groups['a'].Value.Trim()
     switch ($name) {
-        'sql-refs' { return $a -cmatch '^-(Name|Definition)\s+[A-Za-z_][A-Za-z0-9_]{0,127}$' }
+        'sql-refs' { return $a -cmatch '^-(Name|Definition)(?:\s+[A-Za-z_][A-Za-z0-9_]{0,127}){1,5}$' }                              # v0.8: up to 5 names
         'pricing-copies' { return $a -ceq '' -or $a -ceq '-Check' -or $a -ceq '-Changed' -or $a -cmatch '^-Show\s+[A-Za-z_][A-Za-z0-9_]{0,63}$' }   # v0.4: -Show; v0.5: -Changed
-        default { return $a -match '^(?:"[A-Za-z0-9_ .:-]+"|''[A-Za-z0-9_ .:-]+''|[A-Za-z0-9_.:-]+)(?:\s+-(?:Max\s+\d{1,3}|In\s+(?:"[A-Za-z0-9_./ -]+"|[A-Za-z0-9_./-]+)))*$' }
+        default {                                                                                                                  # v0.8: up to 5 names, then the options
+            $t = '(?:"[A-Za-z0-9_ .:-]+"|''[A-Za-z0-9_ .:-]+''|(?!-)[A-Za-z0-9_.:-]+)'
+            return $a -match "^$t(?:\s+$t){0,4}(?:\s+-(?:Max\s+\d{1,3}|In\s+(?:`"[A-Za-z0-9_./ -]+`"|[A-Za-z0-9_./-]+)))*`$"
+        }
     }
+}
+
+function Approve-KitScript {
+    [Console]::Out.Write('{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"[kit] read-only kit search script"}}')
+    exit 0
 }
 
 try {
@@ -897,14 +914,30 @@ try {
     # from there. Only a plain folder inside the project, only when it is the command's one cd/pushd/Set-Location;
     # anything else (";" after cd, a variable, ~, a second cd, a folder outside the project) keeps the session folder.
     $cdm = [regex]::Match($cmd, '^\s*cd\s+(?<d>"[^"$`~]+"|''[^''~]+''|[^\s;&|$`"''<>()~]+)\s*&&')
-    if ($cdm.Success -and [regex]::Matches($cmd, '(?i)(?<![\w.-])(?:cd|pushd|popd|chdir|set-location|sl)(?![\w.-])').Count -eq 1) {
+    $cds = [regex]::Matches($cmd, '(?i)(?<![\w.-])(?:cd|pushd|popd|chdir|set-location|sl)(?![\w.-])').Count
+    $script:LostDir = $cds -gt 0
+    if ($cdm.Success -and $cds -eq 1) {
         try {
             $cdDir = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Here), $cdm.Groups['d'].Value.Trim('"', "'")))
             $projFull = [IO.Path]::GetFullPath($proj).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
             if ([IO.Directory]::Exists($cdDir) -and ($cdDir.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar).StartsWith($projFull, [StringComparison]::OrdinalIgnoreCase)) {
                 $script:Here = $cdDir
+                $script:LostDir = $false
             }
         } catch { }   # not a usable folder: keep the session folder (the checks then behave as before)
+    }
+
+    # RULE kit-script-allow
+    # The kit's three read-only search scripts run without a permission prompt, by the relative OR the absolute in-repo
+    # path, from Bash or PowerShell. Permission rules match command text only, so an absolute path or the PowerShell tool
+    # used to prompt, and "Always allow" then wrote .claude/settings.local.json (VM test 14 Dec, Q1).
+    # v0.8: decided first, because it is the most common command: Test-KitScript accepts only plain arguments, so nothing
+    # else can run, and the other checks (about 0.4 s) are skipped. When an argument names something those checks look
+    # for (a config file, git, a database, network or write command) they all run and decide, as before.
+    if (Test-KitScript $cmd $proj) {
+        $named = $false
+        foreach ($rx in @($SecretFile, $GitWord, $DbTool, $DbCode, $NetTool, $NetCode, $Package, $WriteVerb)) { if ($cmd -match $rx) { $named = $true; break } }
+        if (-not $named) { Approve-KitScript }
     }
 
     $script:branchState = $null
@@ -1108,13 +1141,7 @@ try {
         [Console]::Error.WriteLine("$reason In this mode the kit can't ask the developer first, so it is blocked. Tell the developer what would be lost; they can run it themselves, or approve it in a session in default mode.")
         exit 2
     }
-    # RULE kit-script-allow
-    # v0.2: the kit's three read-only search scripts run without a permission prompt, by the relative OR the absolute
-    # in-repo path, from Bash or PowerShell. Permission rules match command text only, so an absolute path or the
-    # PowerShell tool used to prompt, and "Always allow" then wrote .claude/settings.local.json (VM test 14 Dec, Q1).
-    if (Test-KitScript $cmd $proj) {
-        [Console]::Out.Write('{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"[kit] read-only kit search script"}}')
-    }
+    if (Test-KitScript $cmd $proj) { Approve-KitScript }       # its arguments named something above, and no rule objected
     exit 0
 }
 catch {

@@ -8,7 +8,8 @@
 
 $KitDirs = @('.claude', 'eval')
 $KitSkip = '.claude/settings.local.json'     # personal settings; not git-ignored in every repo
-$CodeGlobs = @('*.cs', '*.csproj', '*.sln', '*.props', '*.targets')
+# :(top) stops PowerShell on Linux from expanding *.cs itself when a name in the repo root matches.
+$CodeGlobs = @(':(top)*.cs', ':(top)*.csproj', ':(top)*.sln', ':(top)*.props', ':(top)*.targets')
 # .NET calls only, no cmdlets from other modules (Join-Path, Sort-Object, ...): loading one costs ~100-250 ms per hook start.
 function Get-Sorted([string[]]$Items) { if ($null -eq $Items) { return ,([string[]]@()) }; $a = [string[]]$Items.Clone(); [Array]::Sort($a, [StringComparer]::Ordinal); return ,$a }
 

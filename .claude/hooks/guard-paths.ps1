@@ -4,18 +4,19 @@
 # Fail closed: any unexpected error exits 2. Never prints file contents, values or full paths.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   network                74    K4g: WebFetch: other sites ASK; blocked if the URL could carry data, or nobody can be asked
-#   secret-search          93    K4f: a Grep whose pattern looks for a password, key, token or connection string
-#   config                 115    a config or secret file, by name or by a Grep glob or Glob pattern
-#   eval-answers           175    evaluation answer keys and hidden tests
-#   folder-search          179    a Grep or Glob over a folder (not a file) that holds a config or secret file
+#   network                75    K4g: WebFetch: other sites ASK; blocked if the URL could carry data, or nobody can be asked
+#   secret-search          94    K4f: a Grep whose pattern looks for a password, key, token or connection string
+#   config                 116   a config or secret file, by name or by a Grep glob or Glob pattern
+#   eval-answers           190   evaluation answer keys and hidden tests
+#   folder-search          194   a Grep or Glob over a folder (not a file) that holds a config or secret file
 #                                (tracked, untracked or ignored) and has no code-only filter (tag: config); any Grep
 #                                or Glob into eval/ (tag: eval-answers)
-#   kit-files              189   an edit inside .claude/ or eval/
-#   git-dir                193   an edit inside .git/ (config and hooks make git run programs)
-#   released-script        197   an edit to an existing script in PhoenixRepository/Assets/DB/
-#   ef-generated           201   CompiledModel/: blocked; another generated EF Core file ASKS (v0.5, pending the team), blocked when nobody can be asked
-#   protected-branch       215  any edit while on a protected branch or a detached HEAD (v0.6: except Write of a NEW docs/team/lessons/*.md)
+#   kit-files              204   an edit inside .claude/ or eval/
+#   git-dir                208   an edit inside .git/ (config and hooks make git run programs)
+#   released-script        212   an edit to a committed script in PhoenixRepository/Assets/DB/. v0.8: an uncommitted one ASKS, unless
+#                                Claude created it in this session (then it is allowed); blocked when nobody can be asked
+#   ef-generated           220   CompiledModel/: blocked; another generated EF Core file ASKS (v0.5, pending the team), blocked when nobody can be asked
+#   protected-branch       234   any edit while on a protected branch or a detached HEAD (v0.6: except Write of a NEW docs/team/lessons/*.md)
 # Each line number points at a "# RULE" marker below; tests/run-tests.ps1 checks that they match.
 # After changing a rule run: pwsh -NoProfile -File .claude/hooks/tests/run-tests.ps1
 
@@ -147,6 +148,20 @@ try {
         return ($o.Count -gt 0)
     }
 
+    # v0.8: database scripts. True only when git clearly says the file was never committed (untracked, or newly added);
+    # a committed file, two answers for one path, or a git error all count as committed (fail closed).
+    function Test-Uncommitted([string]$RelPath) {
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # 5.1: git's stderr would otherwise stop the script
+        try { $o = @(& git -C $projFull status --porcelain=v1 --ignored --untracked-files=all --no-renames -- ":(top,literal,icase)$RelPath" 2>$null); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
+        return ($code -eq 0 -and $o.Count -eq 1 -and [string]$o[0] -cmatch '^(\?\?|!!|A[ M]) ')
+    }
+    # The scripts Claude created in this session, kept beside the session snapshot (lib/snapshot.ps1), outside the repo.
+    # The list only saves a question: a committed script is blocked whatever it says.
+    $sid = [string]$evt.session_id -replace '[^\w-]', ''
+    $createdFile = if ($sid) { [IO.Path]::Combine([IO.Path]::GetTempPath(), 'claude-kit-check', $sid, 'created-scripts.txt') } else { '' }
+    function Get-CreatedScripts { if ($createdFile -and [IO.File]::Exists($createdFile)) { return [IO.File]::ReadAllLines($createdFile) } }
+    $newScripts = @(); $scriptAsk = $false
+
     $isWrite = $WriteTools -contains $tool
     $branchChecked = $false
     $onProtected = $false
@@ -195,8 +210,12 @@ try {
             Stop-Call 'git-dir' 'files inside .git/ (config, hooks) make git run programs, so Claude does not edit them. Say what should change; the developer does it.'
         }
         # RULE released-script
-        if ($rel -match '(?i)^PhoenixRepository/Assets/DB/' -and [IO.File]::Exists($full)) {
-            Stop-Call 'released-script' 'released scripts are never edited. Write the change as a NEW script file instead (upgrade-script skill).'
+        if ($rel -match '(?i)^PhoenixRepository/Assets/DB/') {
+            if (-not [IO.File]::Exists($full)) { if ($tool -eq 'Write') { $newScripts += $rel } }   # remembered at the end, if nothing blocks
+            elseif (-not (Test-Uncommitted $rel)) {
+                Stop-Call 'released-script' 'released scripts are never edited. Write the change as a NEW script file instead (upgrade-script skill).'
+            }
+            elseif (@(Get-CreatedScripts) -notcontains $rel) { $scriptAsk = $true }
         }
         # RULE ef-generated
         if ($rel -match '(?i)^Phoenix\.EFCore[^/]*/CompiledModel/') {   # never hand-edited: a wrong line can build and still fail at runtime
@@ -228,6 +247,14 @@ try {
             Stop-Call 'protected-branch' 'this branch is protected. Create a feature branch first: git switch -c <name>'
         }
     }
+    if ($scriptAsk) {
+        $msg = 'an uncommitted database script that Claude did not create in this session, so it may be the work of someone else. Allow it only if it is yours and should change; otherwise the change goes in a new script.'
+        if ($AskModes -ccontains [string]$evt.permission_mode -and [string]$env:CLAUDE_CODE_ENTRYPOINT -notmatch '^sdk') {
+            [Console]::Out.Write('{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"[kit] released-script: ' + $msg + '"}}')
+            exit 0
+        }
+        Stop-Call 'released-script' "$msg In this mode nobody can be asked first, so it is blocked: write the change as a NEW script file."
+    }
     if ($efAsk) {
         $msg = 'a generated EF Core file. Allow it only to add or change a property exactly as the scaffold writes it, for a column the new upgrade script adds; the developer regenerates the model after running the script to confirm.'
         if ($AskModes -ccontains [string]$evt.permission_mode -and [string]$env:CLAUDE_CODE_ENTRYPOINT -notmatch '^sdk') {
@@ -243,6 +270,12 @@ try {
             exit 0
         }
         Stop-Call 'secret-search' "$msg In this mode nobody can be asked first, so it is blocked."
+    }
+    if ($newScripts.Count -and $createdFile) {
+        try {
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($createdFile))
+            [IO.File]::AppendAllLines($createdFile, [string[]]$newScripts)
+        } catch { }                                                          # not remembered: a later edit asks
     }
     exit 0
 }

@@ -12,8 +12,8 @@ Your input: the agreed plan (what should change and why) and the area. Return on
 
 Bash only for these, one command per call, no loop, `;` or `&&`, from the repo root by the relative path:
 `git status --short`, `git diff HEAD`, `git diff HEAD --stat`, `git log`/`git show`/`git blame` on named files,
-`git grep -n … -- '*.cs'`, and the kit scripts `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Name>`,
-`… sql-refs.ps1 -Definition <name>`, `… pricing-copies.ps1 -Changed` and `… pricing-copies.ps1 -Show <Term>`.
+`git grep -n … -- '*.cs'`, and the kit scripts `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Name> …`,
+`… sql-refs.ps1 -Definition <name> …` (both take up to 5 names in one call), `… pricing-copies.ps1 -Changed` and `… pricing-copies.ps1 -Show <Term>`.
 Never open config or secret files (CLAUDE.md › Never). Every line you cite comes from a diff, a search or a read.
 
 ## What to check (the mistakes are usually OUTSIDE the diff)

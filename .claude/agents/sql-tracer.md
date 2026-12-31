@@ -24,13 +24,13 @@ user or settings rows). Designer files: only the binding lines phx-find prints. 
    `Phoenix.EFCore/Innovation2EntitiesProcedures.cs` and the `*Result.cs` classes: note the C# types of the
    parameters and result columns. Follow every caller up to its entry point (`PhoenixWin/Views`,
    `Phoenix.SAGEService`, `Phoneix.API/Controllers`).
-2. **Where a name is defined and used, in every layer** (one name per command):
-   `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <identifier>`
-   It prints, by layer, the C# lines (lines that set the value first), designer binding lines, each SQL object as
+2. **Where a name is defined and used, in every layer** (up to 5 names per command):
+   `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <identifier> [<identifier> …]`
+   It prints the kit notes on them, then for each name, by layer, the C# lines (lines that set the value first), designer binding lines, each SQL object as
    `defines | alters | references` `object › path:line` with its first matching line, the log DB table, and seed rows.
    Keep the seed rows that tell what a code on the chain means (e.g. a `DISPATCHCODE` row's description).
 3. **Read each definition on the chain** (it reads only `1_DBObjects.sql`, line-numbered, up to the next `GO`):
-   `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <identifier>`
+   `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <identifier> [<identifier> …]` (up to 5; 600 lines per call)
    Note: parameter types, `RETURNS` type, `DECLARE` types, and for each table the `CREATE TABLE` type of each column
    on the chain. Follow **every** proc, function and view the object calls, not only the first one.
 4. **Conversions and rounding**: flag a value stored in a narrower type than its source, e.g. a `NUMERIC(5,2)`

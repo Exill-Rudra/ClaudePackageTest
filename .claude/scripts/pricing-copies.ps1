@@ -5,9 +5,11 @@
 #   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Show <Term>    (v0.4: each C# copy's lines containing Term)
 #   pwsh -NoProfile -File .claude/scripts/pricing-copies.ps1 -Changed        (v0.5: which copies the uncommitted change touches)
 #
-# Read-only. Runs git only for "ls-files", "rev-parse" and (with -Changed) "diff", writes nothing, and opens only:
+# Read-only. Runs git only for "ls-files", "rev-parse", "grep -l" and (with -Changed) "diff", writes nothing, and opens only:
 #   - .claude/docs/modules/pricing.md;
-#   - tracked *.cs files (git ls-files), never *.Designer.cs and nothing under .claude/ or eval/;
+#   - tracked *.cs files that name a pricing word or a method in the note (git grep -l picks them: about 40 of 1,100, so
+#     the rest are never read), never *.Designer.cs and nothing under .claude/ or eval/. git grep can't look inside a
+#     UTF-16 .cs file, so one would be missed; the repo has none;
 #   - tracked PhoenixRepository/Assets/DB/*.sql, decoded by byte-order mark (1_DBObjects.sql is UTF-16);
 #   - lib/text.ps1 (dot-sourced). A tracked path that is a symbolic link is skipped, never opened.
 # Output is kind, file › symbol and path:line only; it never prints the text of a source line, except with -Show:
@@ -40,12 +42,6 @@ $Note = '.claude/docs/modules/pricing.md'
 $DbDir = 'PhoenixRepository/Assets/DB/'
 $Ord = [StringComparer]::Ordinal
 
-function Get-Tracked([string]$Spec) {
-    $out = & git ls-files -z -- $Spec
-    if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed' }
-    return @((@($out) -join "`n") -split "`0" | Where-Object { $_ })
-}
-
 # Tags from the "Every line-price copy" section: "file › A, B(Async); file2 › C". M(Async) means M and MAsync.
 function Get-Tags {
     $lines = [IO.File]::ReadAllLines((Join-Path $PWD $Note))
@@ -73,10 +69,19 @@ $Decl = [regex]'^\s*(?:(?:public|private|protected|internal|static|async|overrid
 $Rate = [regex]'\b(GetSchoolRate|GetDiscountRate)\w*|\b(SchoolPrice|DiscountValue)\b'     # GetSchoolRateAsync too
 $Sets = [regex]'\b(TotalPrice|VAT|VATRate)\s*=(?!=)|\[\s*"(TotalPrice|VAT|VATRate)"\s*\]\s*=(?!=)'
 
-# C#: every method declaration (for callers) and every hit.
-function Get-CsMethods {
+# The tracked C# files that can hold a hit or a tagged caller: they name a pricing word or a method in the tags.
+function Get-CsPaths($Tags) {
+    $words = @('Calculate[A-Za-z0-9_]*Columns', 'GetSchoolRate', 'GetDiscountRate', 'SchoolPrice', 'DiscountValue') + @($Tags | ForEach-Object Symbol)
+    $patterns = @($words | Select-Object -Unique | ForEach-Object { '-e'; $_ })
+    $out = & git grep -l -z -E @patterns -- '*.cs' 2>$null
+    if ($LASTEXITCODE -gt 1) { throw 'git grep failed' }
+    return @((@($out) -join "`n") -split "`0" | Where-Object { $_ })
+}
+
+# C#: every method declaration in those files (for callers) and every hit.
+function Get-CsMethods($Tags) {
     $all = [Collections.Generic.List[object]]::new()
-    foreach ($p in Get-Tracked '*.cs') {
+    foreach ($p in Get-CsPaths $Tags) {
         if ($p -match '(?i)\.designer\.cs$|^(\.claude|eval)/' -or -not (Test-Openable $p)) { continue }
         $lines = [IO.File]::ReadAllLines((Join-Path $PWD $p))
         $cur = $null
@@ -171,19 +176,15 @@ function Compare-Tags($Hits, $Methods, $Tags) {
 
 try {
     . (Join-Path $PSScriptRoot 'lib/text.ps1')
-    $top = & git rev-parse --show-toplevel 2>$null
-    if ($LASTEXITCODE -ne 0) { throw 'not in a git repository' }
-    if ([IO.Path]::GetFullPath($top).TrimEnd('/', '\') -ne [IO.Path]::GetFullPath($PWD.Path).TrimEnd('/', '\')) { throw 'run it from the repo root' }
+    $commit = Get-RepoCommit
     if (-not [IO.File]::Exists((Join-Path $PWD $Note))) { throw "$Note not found" }
-    $commit = & git rev-parse --short HEAD 2>$null
-    if ($LASTEXITCODE -ne 0) { $commit = 'no commit' }
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
     if ($Show -and $Show -cnotmatch '^[A-Za-z_][A-Za-z0-9_]{0,63}$') { throw 'give -Show one identifier (letters, digits, _)' }
     $tags = @(Get-Tags)
     $csTags = @($tags | Where-Object { $_.File -match '(?i)\.cs$' })
     $sqlTags = @($tags | Where-Object { $_.File -match '(?i)\.sql$' })
-    $methods = @(Get-CsMethods)
+    $methods = @(Get-CsMethods $csTags)
     $cs = Compare-Tags @($methods | Where-Object Kind) $methods $csTags
     if ($Show) {
         $secret = [regex]'(?i)pass(?:word|wd)|\bpwd\b|secret|connection\s*string|connstr|api[_-]?key|access[_-]?key|private[_-]?key|bearer|\btoken|credential|user\s*id\s*=|data\s+source\s*='
