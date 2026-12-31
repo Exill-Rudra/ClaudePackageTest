@@ -17,13 +17,13 @@ wrong fact is worse than a missing one.
 - Code and note differ: trust the code, and tell the developer in one line at the end (CLAUDE.md).
 - "Why is it like this?" only when asked: `git log -S`, `git log -L`, `git blame` on `*.cs`; cite the commit.
 
-## 2. Answer shape (at most 250 words before the developer line; about 400 only when asked for detail)
+## 2. Answer shape (aim for 250 words before the developer line; about 400 when asked for detail)
 1. **Answer**: one or two sentences in business words (orders, schools, prices, VAT, stock).
-2. **How it works**: at most 5 numbered steps, one line each. Explain a technical word once ("stored procedure:
+2. **How it works**: numbered steps, one line each: about 5, more only if leaving one out would mislead. Explain a technical word once ("stored procedure:
    a named query kept in the database"). **No class, method, table or file names here, and no code.**
 3. **Example**: one worked example with round made-up figures, marked "example figures, not real data". Reuse
    the note's example when there is one.
-4. **Watch out**: at most 3 surprises a business reader would not expect (the note's Known quirks), one line each.
+4. **Watch out**: the 2 or 3 surprises that matter most to a business reader (the note's Known quirks), one line each.
 5. **How sure**: end each step and each watch-out with exactly one label in brackets:
    **confirmed by the team** (a note says the team confirmed it) / **from the checked notes** / **read from the code**
    (you read it this session) / **not confirmed** (anything else, including `[assumption: confirm with the team]`).
