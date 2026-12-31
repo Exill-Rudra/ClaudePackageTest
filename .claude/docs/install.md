@@ -101,8 +101,9 @@ Lessons are advice for next time, never rules: they don't replace reading the co
 ## Changelog
 
 Newest first; details in the commit messages.
-- **v0.8.0-test1 (31 Dec, for colleagues to try, not released):** asks first, searches less often, and the notes arrive with the search.
+- **v0.8.0-test2 (for colleagues to try, not released):** asks first, searches less often, and the notes arrive with the search.
   - **PowerShell 7 only:** the hooks start with `pwsh`; support for Windows PowerShell 5.1 is gone, with the install offer (`ps7-offer.ps1`), the fallbacks and the 5.1 test mode. No guard rule changed.
+  - test2: Claude shares findings while it looks, and doesn't sum a plan up again before its question.
   - Clearer instructions: contradictions between the handbook, rules and skills removed; `impact-analysis` prints only what changes the work; `explain-logic` limits are targets. A new column goes into the year tables a list reads. phx-find shows which notes the team hasn't confirmed.
   - `scope-change` skill: an open request gets a quick look, up to 3 questions, then a plan for the chosen path only. A critical area gets a plan and waits for a "go" whatever the size of the change. `impact-analysis` prints affected rows only.
   - `phx-find` and `sql-refs` take up to 5 names in one call. `phx-find` starts with what the kit notes and rules say about them (`lib/notes.ps1`): the best 3 entries, known quirks first, then where the rest are. Both share one SQL scan (`lib/sql.ps1`) that starts from the matches.
