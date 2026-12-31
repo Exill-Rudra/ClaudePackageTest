@@ -41,8 +41,8 @@ user or settings rows). Designer files: only the binding lines phx-find prints. 
    database); everything else is in `Phoenix.EFCore`, one database per company. A change to a SQL object or a
    company table reaches **every company database**.
 
-6. **Triggers**: for each table on the chain, the triggers phx-find lists on it: stock triggers, and audit-log
-   `TRG_<Table>_Log` / `_Log_Delete` (they copy a listed set of columns to `<Table>_Log` in the log DB).
+6. **Triggers**: for each table on the chain, the triggers phx-find lists on it: stock triggers, and the audit
+   trigger the EF model names (`TRG_<Table>_Audit`, SQL not in the repo; the `TRG_<Table>_Log` pair in the SQL is the old one).
 
 Every line number you cite comes from `git grep -n`, phx-find or sql-refs output, never from memory or counting.
 Report types as declarations (`@customerId int`, `RETURNS decimal`, `Customers.SchoolDiscount numeric(4,2)`),

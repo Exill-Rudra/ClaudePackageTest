@@ -27,8 +27,8 @@ Never open config or secret files (CLAUDE.md › Never). Every line you cite com
    `decimal`, `int`, `CAST` or `ROUND` that narrows the new value (trap 2); `GetInvoiceDetailsSAGE` if VAT or totals
    changed (trap 8).
 5. **Schema:** a new or changed column needs a NEW upgrade script (never an edit to `PhoenixRepository/Assets/DB/`),
-   the year tables (`<Table>_2024`, `_2025`, … from phx-find), both audit triggers and `<Table>_Log` in the log
-   database if `TRG_<Table>_Log` exists, the EF entity and result classes (never `CompiledModel/` by hand), the DTO,
+   the year tables (`<Table>_2024`, `_2025`, … from phx-find), the audit trigger the EF model names
+   (`TRG_<Table>_Audit`: live definition checked; the old `TRG_<Table>_Log` pair not brought back), the EF entity and result classes (never `CompiledModel/` by hand), the DTO,
    and every company database.
 6. **Statuses and permissions:** matched by `Code` from seed rows, never a hard-coded ID; ribbon buttons through
    `RoleWiseFormActions`.

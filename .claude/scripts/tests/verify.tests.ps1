@@ -79,6 +79,19 @@ try {
     Write-Fixture $new $add; Write-Fixture 'PhoenixRepository/Assets/DB/Upgrade_X_Log.sql' $log; Write-Fixture 'PhoenixRepository/Assets/DB/Upgrade_X_Trg.sql' ($upd + $del)
     Test-Case 'audit: spread over several new scripts' (Invoke-Verify) 0 @('PASS  audit') @('FAIL')
     Reset-Repo
+    # the EF model lists TRG_<Table>_Audit: the old pair is gone from the live table
+    $ef = 'Phoenix.EFCore/Innovation2Entities.cs'
+    Write-Fixture $ef 'tb.HasTrigger("TRG_Customers_Audit");'; git -C $Proj add -A; git -C $Proj -c user.email=t@t -c user.name=t commit -qm model; if ($LASTEXITCODE) { throw 'commit failed' }
+    Write-Fixture $new $add
+    Test-Case 'audit: live _Audit trigger is a NOTE, the old pair is not asked for' (Invoke-Verify) 0 @('NOTE  audit     Customers\.Courier: the table is audited by TRG_Customers_Audit, whose SQL is not in the repo') @('FAIL', 'TRG_Customers_log')
+    Write-Fixture $new ($add + $log + $upd + $del)
+    Test-Case 'audit: bringing the old pair back fails' (Invoke-Verify) 1 @('FAIL  audit     Customers\.Courier: the script brings back TRG_Customers_log, TRG_Customers_Log_Delete, which')
+    Write-Fixture $new ($add + ($upd -replace 'TRG_Customers_log', 'TRG_Customers_Audit'))
+    Test-Case 'audit: the live trigger with the column passes' (Invoke-Verify) 0 @('PASS  audit     Customers\.Courier: the script covers TRG_Customers_Audit \(not run\)') @('FAIL', 'NOTE  audit')
+    Write-Fixture $ef 'tb.HasTrigger("TRG_Customers_Audit"); tb.HasTrigger("TRG_Customers_log"); tb.HasTrigger("TRG_Customers_Log_Delete");'
+    Write-Fixture $new $add
+    Test-Case 'audit: a table with both kinds needs both' (Invoke-Verify) 1 @('FAIL  audit     Customers\.Courier is not in TRG_Customers_log', 'NOTE  audit .*TRG_Customers_Audit')
+    Reset-Repo
     Write-Fixture $new "ALTER TABLE dbo.Couriers ADD Code int NULL, [Name] varchar(9);`nALTER TABLE dbo.Customers ADD CONSTRAINT DF_C DEFAULT (0) FOR ID;`nGO`n"
     Test-Case 'audit: silent for a table without log triggers, and for a constraint' (Invoke-Verify) 0 @('is new: not run') @('audit')
     Reset-Repo

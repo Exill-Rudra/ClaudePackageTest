@@ -21,10 +21,14 @@ never edit a committed script in `PhoenixRepository/Assets/DB/`.**
 - **Dependants**: `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Table> <Column>` lists the procs,
   views, functions, triggers and indexes that use it, the log DB table, and the C# (the table name misses the
   column's indexes, so give both); name any list proc that should return a new column.
-- **Audit log**: if the table has `TRG_<Table>_Log` / `TRG_<Table>_Log_Delete`, they copy a LISTED set of columns
-  into `<Table>_Log` in the log database (`2_DBObjects.Log.SQL`). A new column needs: `ALTER TABLE <Table>_Log ADD`
-  (run on the LOG database) and both triggers re-created with the column (`CREATE OR ALTER TRIGGER`, read the live
-  code below the commented-out block with `sql-refs.ps1 -Definition`). Say so, or say why logging is left out. A column in an index (key or INCLUDE) or a constraint
+- **Audit log**: the EF model says which triggers the live table has (phx-find `TRG_<Table>_Audit`).
+  - `TRG_<Table>_Audit`: its SQL isn't in the repo, so ask the developer to run this on one company database, then
+    write only what it needs: `SELECT name, is_disabled, OBJECT_DEFINITION(object_id) FROM sys.triggers WHERE parent_id
+    = OBJECT_ID(N'dbo.<Table>');`. Without it, write the rest and say auditing is still open. Never bring back the
+    old `TRG_<Table>_Log` pair from `1_DBObjects.sql`.
+  - Only the `TRG_<Table>_Log` / `_Log_Delete` pair in the model: they copy a LISTED set of columns, so the column goes
+    into `<Table>_Log` (LOG database, first) and both triggers (`CREATE OR ALTER TRIGGER`).
+- **Indexes**: A column in an index (key or INCLUDE) or a constraint
   can't change type or shrink until that index or constraint is dropped; the script drops and recreates it.
 
 ## 2. The script (in the plan: in the reply; once approved: a new file)
