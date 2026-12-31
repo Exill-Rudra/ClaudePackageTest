@@ -30,7 +30,7 @@ table, risk list or effort estimate before they answer.**
 
 ## 3. Plan only the chosen path (aim for 25 short lines, about 300 words)
 - Now check what that path reaches (`impact-analysis` for existing behaviour or a critical area).
-- Give: what will be built, in 2 or 3 lines; the files; defaults you chose; the risks that change the work (at most 3);
+- Give, in this shape rather than impact-analysis's: what will be built, in 2 or 3 lines; the files; defaults you chose; the risks that change the work (at most 3);
   how it will be checked, starting with what they said "right" looks like. One line each: what and where, not how you
   found it. Rejected options: leave them out. An unrelated bug: one line, the worst one only.
 - "Yes to all", "you choose" or "I don't know": use your recommended options and say so. Ask again only if an answer

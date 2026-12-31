@@ -1,32 +1,26 @@
-# impact-analysis: what the answer contains
+# impact-analysis: the shape of the answer
 
-Order: effort line → answer → design → impact → also noticed → not checked → confidence → questions → one next step. Aim for 35 short lines, about 400 words: one line per point, what and where, not how you found it.
-Check every impact row, but print only the affected or unsure ones; name the rest in one line: "Checked, not affected: …". Evidence is `file › symbol  path:line` from this session.
-SQL: `object › path:line` and declared types only, never SQL text.
+The developer reads this to decide "go" or not. Aim for 25 short lines, about 300 words: one line per point, what and where, not how you found it.
+Print only what changes the work or the decision; the rest of what you checked goes in one line. Evidence is `file › symbol  path:line` from this session. SQL: `object › path:line` and declared types, never SQL text.
 
 ```
 <Effort: S|M|L · <n> files · <companies> · verified by <build, pricing-copies -Changed, SELECT, …> · main risk: <one line>>
 <Answer: 2–4 lines. What to do and why. The main alternative in one line, and why not.>
 
 **Design** (on stated defaults: "Default: …")
-- <the concrete change: tables/columns, SQL objects, C# methods, screens, reports, seed rows>
+- <the concrete change: tables/columns, SQL objects, C# methods, screens, reports, seed rows, new upgrade script, EF regeneration>
 
-**Impact**
-- Callers and entry points: <every C# caller up to a screen, API endpoint or the Sage service; sync and Async names>
-- Pricing copies: <affected | not affected | unsure, per copy, from pricing-copies.ps1>
-- SQL objects and tables: <procs, functions, views touched; declared types and any narrowing (RETURNS decimal → 7.5 becomes 8)>
-- Triggers: <stock triggers; audit-log TRG_<Table>_Log/_Log_Delete and <Table>_Log in the log DB>
-- Screens and reports: <how each loads and saves the value: the save-method line AND the designer binding line>
-- Scripts and EF: <new upgrade script; EF regeneration; seed rows>
-- Company databases: <every company | master only | none>: <why>
-- Business decisions: <for a new or changed business rule, the decisions it raises: is it allowed (legal), VAT and finance treatment, refunds or later changes, partial payment; named for the business to decide, not answered>
+**What it reaches** (only what needs a change or could go wrong)
+- <callers and entry points, pricing copies by name, SQL objects with any narrowing (RETURNS decimal → 7.5 becomes 8), stock and audit triggers, screens and reports, company databases>: <what happens there>
+Checked, no change needed: <the others, by name, in one line>
 
-**Also noticed:** <at most 2, the ones that matter most; outside the checklist, in code you read: one line each, `file › symbol  path:line`, bug or pattern-risk; or "none">
-**Not checked:** <searches not run, dynamic SQL, reflection, other repos, live data>
-**Confidence:** <high | medium | low>: <why>
+**For the business to decide:** <only for a new or changed business rule: is it allowed, VAT, refunds, later changes; named, not answered>
+**Also noticed:** <at most 2, outside the request, one line each with `file › symbol  path:line`: a bug (with the input that goes wrong) or a pattern-risk>
+**Not checked:** <searches not run, dynamic SQL, other repos, live data> · **Confidence:** <high | medium | low>: <why>
 
-**Questions** (at most 2, only if the answer would change)
+**Questions** (at most 2, only if the answer would change the design)
 1. <question>? Default: <the default the design above already uses>
 
 <one offered next step>
 ```
+Leave out a part that has nothing to say, except **Not checked**.

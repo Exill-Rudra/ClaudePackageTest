@@ -14,7 +14,7 @@ List procs take a `filterQuery` string built by the screen (for example `" and I
 - At start-up `InsertFormMasterData` copies every menu entry into table `FormMaster` (`FormName` = element, `FormDisplayName` = menu text, `OrgFormName` = form class). Edit dialogs are seeded there with `FormType = 'DIALOG'`. Permissions key on `FormMaster.OrgFormName`. [inferred from code: frmMDIXtraFormMain.cs › InsertFormMasterData, ProcessElements; 3.2_DataSeed.sql › INSERT INTO dbo.FormMaster @ 5b26475]
 - Top-level groups (seed): Sales, Purchasing, Inventory, Products, Users & Roles, System, Exit. [inferred from code: 3.2_DataSeed.sql › INSERT INTO dbo.FormMaster @ 5b26475]
 - The menu text and which group each list screen sits under are set in the main form's designer, which this map does not read. Group per screen below follows its `Views/` folder. [assumption: confirm with the team]
-- To find the menu text for a screen: `git grep -n '"<FormClassName>"' -- 'PhoenixWin/Views/frmMDIXtraFormMain.Designer.cs'` (a symbol search; don't open the designer).
+- To find the menu text for a screen: `git grep -n '"<FormClassName>"' -- 'PhoenixWin/Views/frmMDIXtraFormMain.Designer.cs'` (a symbol search is enough).
 
 ## Modules: list screen → edit screen → BLL → DAL → procs → main tables
 | Module | List screen | Edit screen | BLL | DAL | Main procs / functions | Main tables |

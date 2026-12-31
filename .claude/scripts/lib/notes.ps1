@@ -4,7 +4,8 @@
 # An entry is one bullet, numbered item, table row or paragraph, under its nearest heading. A line
 # after an unwrapped line (over 200 characters) starts a new paragraph. No cmdlets that load a module (see lib/text.ps1).
 
-$NoteTag = [regex]'\s*\[(?:inferred from code|assumption)[^\]]*\]'
+$NoteTag = [regex]'\s*\[inferred from code[^\]]*\]'      # evidence: left out of what is shown
+$OpenTag = [regex]'\[assumption[^\]]*\]'                  # not confirmed by the team: always shown
 
 function Get-NotePaths {
     [string[]]$paths = @(foreach ($d in '.claude/docs/modules', '.claude/rules') {
@@ -15,10 +16,11 @@ function Get-NotePaths {
     return @($paths | Where-Object { Test-Openable $_ })
 }
 
-# The entries of one note ($Text is the file's text): Path, Line, Heading, Text (as shown: evidence tags removed), Tags (the symbols in those tags)
+# The entries of one note ($Text is the file's text): Path, Line, Heading, Text (as shown: evidence tags removed), Tags (the symbols in those tags),
+# Open (its "[assumption: …]" label, or its heading's; empty when there is none)
 # and Shapes (names written with a placeholder, such as TRG_<Table>_Log, as patterns that match TRG_Customers_Log).
 function Read-NoteEntries([string]$Path, [string]$Text) {
-    $heading = ''; $start = 0; $buf = [Collections.Generic.List[string]]::new()
+    $heading = ''; $headOpen = ''; $start = 0; $buf = [Collections.Generic.List[string]]::new()
     $lines = @($Text -split '\r?\n') + ''
     $front = $lines[0] -eq '---'
     for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -30,10 +32,11 @@ function Read-NoteEntries([string]$Path, [string]$Text) {
             if ($raw -notmatch '^\|[\s|:-]+$') {
                 $shapes = @([regex]::Matches($raw, '\w*<\w+>\w*') | Where-Object { ($_.Value -replace '<\w+>', '').Length -ge 4 } |
                             ForEach-Object { [regex]('(?i)^' + ($_.Value -replace '<\w+>', '\w+') + '$') })
-                [pscustomobject]@{ Path = $Path; Line = $start; Heading = $heading; Text = $NoteTag.Replace($raw, ''); Tags = (@($NoteTag.Matches($raw)) -join ' '); Shapes = $shapes; Score = 0 }
+                $open = $OpenTag.Match($raw).Value; if (-not $open) { $open = $headOpen }
+                [pscustomobject]@{ Path = $Path; Line = $start; Heading = $heading; Text = $NoteTag.Replace($raw, ''); Open = $open; Tags = (@($NoteTag.Matches($raw)) -join ' '); Shapes = $shapes; Score = 0 }
             }
         }
-        if ($isHead) { $heading = $NoteTag.Replace($head, '').Trim(); continue }
+        if ($isHead) { $headOpen = $OpenTag.Match($head).Value; $heading = $OpenTag.Replace($NoteTag.Replace($head, ''), '').Trim(); continue }
         if ($t.Trim()) { if (-not $buf.Count) { $start = $i + 1 }; $buf.Add($t.Trim()) }
     }
 }

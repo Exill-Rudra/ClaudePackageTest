@@ -12,7 +12,7 @@ paths:
 - **Pricing copies in the BLL:** `OrdersBLL.CalculateOrderDetailsColumnsAsync` (reached from `CreateOrderFromAPI`), `OrderDetailsBLL` and `OrderReturnDetailsBLL`, with more in the screens. Change one, change all: the list lives only in `.claude/docs/modules/pricing.md`.
 - **Statuses:** call `StatusesBLL.GetStatusesAsync("<type>")` and map `Code` to `ID`. Never hard-code a status ID. [inferred from code: PhoenixRepository/BLL/OrdersBLL.cs › CreateOrderFromAPI @ 5b26475]
 - **SQL is part of the logic.** If a DAL method calls a procedure, read that procedure in `Assets/DB/1_DBObjects.sql` before you explain or change the result.
-- A new or changed procedure needs a database script **and** an EF Core model update. The developer regenerates the model; Claude doesn't (see the db-scripts and efcore rules). If the task doesn't say, say both are needed as the default (script drafted in the reply; EF regeneration by the developer).
+- A new or changed procedure needs a database script **and** an EF Core model update. The db-scripts and efcore rules say who does what. If the task doesn't say, say both are needed as the default.
 
 ## Recipe: add a BLL/DAL method (example: `InvoicesBLL.GetInvoicesAsync`)
 1. **DAL** (`DAL/<Module>DAL.cs`, `internal static`): `return await DbContextFactory.Create().GetProcedures().<Proc>Async(filterQuery);`. Older sync wrappers use `Task.Run(() => …).Result`; don't add new ones. [inferred from code: PhoenixRepository/DAL/InvoicesDAL.cs › GetInvoicesAsync, GetInvoices @ 5b26475]

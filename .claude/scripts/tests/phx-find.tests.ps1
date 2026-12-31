@@ -134,6 +134,15 @@ try {
     Add-Row 'notes: a heading that names it brings its entries' ($r.Text -match 'pricing\.md:15 \(Surcharges go here\)') $r.Text
     $r = Invoke-Script @('FakeOwn')
     Add-Row 'notes: the line after an unwrapped line is its own entry, and beats one that names it only in a tag' ($r.Text -match '\(2, files under' -and @($r.Out -match '^  docs/')[0] -match 'pricing\.md:18 .*  NextLine is about FakeOwn\.$') $r.Text
+    Write-Fixture '.claude/docs/modules/open.md' "# Open`n## Guesses [assumption: confirm each with the team]`n- OpenHead is one.`n## Facts`n- OpenLine is two [assumption: ask Sales]. [inferred from code: X.cs › Y @ 1]`n- OpenLong $('word ' * 150) [assumption: ask Stock]`n- OpenNone is sure.`n"
+    $r = Invoke-Script @('OpenHead')
+    Add-Row 'notes: an unconfirmed heading labels its entries' ($r.Text -match 'open\.md:3 \(Guesses\) \[assumption: confirm each with the team\]  - OpenHead') $r.Text
+    $r = Invoke-Script @('OpenLine')
+    Add-Row 'notes: an unconfirmed line keeps its label, once' (([regex]::Matches($r.Text, '\[assumption: ask Sales\]')).Count -eq 1 -and $r.Text -notmatch 'inferred from code') $r.Text
+    $r = Invoke-Script @('OpenLong')
+    Add-Row 'notes: a label past the cut is still shown' ($r.Text -match 'open\.md:6 \(Facts\) \[assumption: ask Stock\]  - OpenLong') $r.Text
+    $r = Invoke-Script @('OpenNone')
+    Add-Row 'notes: a sure entry has no label' ($r.Text -match 'OpenNone is sure' -and $r.Text -notmatch 'assumption') $r.Text
     $r = Invoke-Script @('ake')
     Add-Row 'notes: a short name must match whole' ($r.Text -notmatch 'kit notes') $r.Text
     $r = Invoke-Script @('FlatFake')

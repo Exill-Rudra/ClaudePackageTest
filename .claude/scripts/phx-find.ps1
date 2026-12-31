@@ -177,7 +177,8 @@ function Write-Notes($Out, $Notes) {
     $Out.Add("## kit notes  ($($Notes.Count), files under .claude/): a map, not proof; read the code before stating a fact")
     foreach ($e in Get-First $Notes $NotesInFull) {
         $t = $e.Text; if ($t.Length -gt $NoteLength) { $t = $t.Substring(0, $NoteLength) + '…' }
-        $Out.Add("  $(Get-NotePlace $e)  $t")
+        $open = if ($e.Open -and -not $t.Contains($e.Open)) { " $($e.Open)" } else { '' }      # the label is on the heading, or was cut off
+        $Out.Add("  $(Get-NotePlace $e)$open  $t")
     }
     if ($Notes.Count -le $NotesInFull) { return }
     $rest = @($Notes[$NotesInFull..($Notes.Count - 1)])

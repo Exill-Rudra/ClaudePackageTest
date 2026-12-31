@@ -21,8 +21,9 @@ Read-only: **never edit, stage or commit**. Review what changed, not the whole f
 2. **Copies and twins**: a pricing change in one copy must be in all (`pricing.md`, `pricing-copies.ps1`); the
    twin screen (order / forward order / back order / invoice / return) and the API path (`Phoneix.API`).
 3. **SQL and databases**: a changed proc, function, table or seed needs a NEW upgrade script that runs on EVERY
-   company database (never an edit to the 4 scripts in `PhoenixRepository/Assets/DB/`); `.Master` = master only.
-4. **EF**: entity or proc-result changes need EF regeneration and `CompiledModel/` (efcore rule), not hand edits.
+   company database (never an edit to a committed script in `PhoenixRepository/Assets/DB/`); `.Master` = master only.
+4. **EF**: lines added to the entity, context or result classes read as the generator would write them; `CompiledModel/`
+   is never hand-edited; the developer regenerates both before running (efcore rule).
 5. **Tests**: what proves the change? If nothing, name the cases to add (write-tests).
 6. **Kit rules**: a package or `.csproj` change is flagged for the team's review; no secrets in code; statuses by `Code`, never by ID.
 

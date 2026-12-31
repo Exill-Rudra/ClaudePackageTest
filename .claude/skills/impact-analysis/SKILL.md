@@ -5,9 +5,9 @@ description: Read-only impact check for Phoenix, run BEFORE planning or editing 
 
 # impact-analysis
 
-Read-only. **Never edit, write or create a file in this skill**, and run no script except `phx-find.ps1`,
-`sql-refs.ps1` and `pricing-copies.ps1`. The goal is to find everything the change reaches and be right about it;
-then answer in the order of `output-template.md` (beside this file).
+Read-only until you have answered: edit nothing, and run no script except `phx-find.ps1`, `sql-refs.ps1` and
+`pricing-copies.ps1`. The goal is to find everything the change reaches and be right about it; then answer in the
+shape of `output-template.md` (beside this file).
 Every fact gets evidence you read this session: `file › symbol  path:line`. If a search wasn't run, say so.
 
 ## 1. Understand the request
@@ -43,12 +43,11 @@ stated reason; then `-Show` again so the developer sees every copy changed alike
   narrowing (CLAUDE.md trap 2). Never print SQL text: `object › path:line`.
 - Tables touched: their triggers. Stock is kept by triggers (`stock.md`). Logged tables: trap 5.
 - Screens: how the screen loads and saves the value. Check the save method AND the designer binding
-  (`DataBindings` / `FieldName` lines; phx-find prints them and flags hidden controls). A commented-out hand-copy line
-  does not mean "not saved"; a bound but hidden control means users can't set it.
+  (`DataBindings` / `FieldName` lines; phx-find prints them and flags hidden controls).
 
 ## 5. Scripts, EF and companies
 - Schema or SQL-object change: a NEW upgrade script (`upgrade-script` skill: in the plan, then a new file once approved);
-  never an edit to an existing script in `PhoenixRepository/Assets/DB/`.
+  never an edit to a committed script in `PhoenixRepository/Assets/DB/`.
 - A proc whose result shape changes, or a new column: EF regeneration (`rules/efcore.md`). New seed rows: name them.
 - `Phoenix.EFCore.Master` (Company, AppSetting, TenantChangeTrackingVersion) is the master database; everything else is
   one database per company. Say **every company**, **master only** or **none (C# only)**, and why.
@@ -58,16 +57,11 @@ stated reason; then `-Show` again so the developer sees every copy changed alike
 flag a past commit that changed one copy but not the others (`git show --stat <sha> -- '*.cs'`).
 
 ## 7. Answer
-Follow `output-template.md` (aim for about 400 words): the answer and the **recommended design on stated defaults** first, then
-what is affected, anything else noticed, what was not checked, confidence, at most 2 questions (each with the default the
-design already uses), and one offered next step as the last line.
+Use the shape in `output-template.md`. The developer reads it to decide, so check everything above but print only what
+changes the work or the decision.
 - Hold the design back only when two readings of the request lead to different designs: then give each in two lines
   and ask which.
 - Then CLAUDE.md "Making a change" decides: without a "go", wait for one; with a "go" already given, implement unless
   you found something the developer likely doesn't know that changes the change.
 - Confidence: **high** (every caller traced to an entry point, SQL checked, no unsure rows), **medium** (traced, some
   rows unsure or a search skipped), **low** (a starting symbol not found, SQL not checked).
-- **Look past the checklist** before you send: anything else in the code you read that can give a wrong result goes
-  under **Also noticed** (a bug only with an input that gives a wrong result, else a pattern-risk).
-- **Re-read the answer once:** every count, type and claim must agree (e.g. "no C# change" and "all 10 copies change"
-  can't both stand). A fact you didn't read in code this session is labelled `(per <note>, not re-checked)`.

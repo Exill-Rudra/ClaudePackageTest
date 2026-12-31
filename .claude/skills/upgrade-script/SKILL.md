@@ -1,20 +1,22 @@
 ---
 name: upgrade-script
-description: Drafts a SQL upgrade script for a Phoenix database change (add or change a column, table, index, view, function, stored procedure, trigger or seed row) for the developer to review and run through the team's own process. Use when asked to "write the database script", an "upgrade script", a "migration", an "ALTER TABLE", or to "add a column to <table>". It never runs SQL and never edits the existing scripts.
+description: Drafts a SQL upgrade script for a Phoenix database change (add or change a column, table, index, view, function, stored procedure, trigger or seed row) for the developer to review and run through the team's own process. Use when asked to "write the database script", an "upgrade script", a "migration", an "ALTER TABLE", or to "add a column to <table>". It never runs SQL and never edits a committed script.
 ---
 
 # upgrade-script
 
 Follow `.claude/rules/db-scripts.md`; nothing here overrides it. **Never run SQL or connect to a database, and
-never edit the 4 existing scripts in `PhoenixRepository/Assets/DB/`.**
+never edit a committed script in `PhoenixRepository/Assets/DB/`.**
 
 ## 1. Check first (before drafting)
 - **Does it exist already?** Recipe step 1: `git grep -n '<Column>' -- 'Phoenix.EFCore/<Entity>.cs' 'PhoenixRepository/DTO/*.cs'`,
   and `pwsh -NoProfile -File .claude/scripts/sql-refs.ps1 -Definition <Table>` for the current columns and types.
   If it exists, **say so first** (type, entity, DTO, screen) and ask what is really wanted (longer? another type?
   a second field?), with your default. **Write no script in that reply**; draft it once the developer answers.
-- **Archive copies**: `Customers`, `Items` and `PriceBands` have `_2024` and `_2025` tables. Say whether the
-  change belongs there too; default no [assumption: confirm with the team].
+- **Year tables**: `Customers`, `Items` and `PriceBands` have `_2024` and `_2025` copies. `GetCustomers` (`C.*`) and
+  `GetItems` read `<Table>_<year>` for a past year, so a column those lists return must be in the year tables too, or
+  that year's list can fail. Default: add it to every `<Table>_<year>` that exists (a live database may have more years
+  than the repo); say so in the plan. A column no list returns: leave them out.
 - **Which databases**: every company database (company tables), or master only (`Phoenix.EFCore.Master` tables).
 - **Dependants**: `pwsh -NoProfile -File .claude/scripts/phx-find.ps1 <Table> <Column>` lists the procs,
   views, functions, triggers and indexes that use it, the log DB table, and the C# (the table name misses the
