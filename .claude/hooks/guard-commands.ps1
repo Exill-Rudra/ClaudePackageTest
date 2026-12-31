@@ -6,26 +6,26 @@
 # Fail closed: any unexpected error exits 2. Never prints the command, file contents or values.
 #
 # Rule ([kit] tag)        line  what it blocks
-#   kit-script-allow       922   ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
-#   database               998   a database tool, also behind a wrapper
-#   packages               1002  adding, removing or updating a package
-#   config (names)         1006  a config file named in the command
-#   config (reads)         1010  a reader given a wildcard or a file list that could include a config file
-#   config (searches)      1012  a search over a folder or the whole repo
-#   database (code)        1014  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
-#   network                1016  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
-#   push-force/-protected  1021  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
-#   git-config             1050  defining git aliases, includes or push settings (they can hide a push)
-#   git-pager              1054  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
-#   git-indirect           1058  a git subcommand or push target hidden in a variable, quotes, alias or function
-#   kit-files              1062  a shell write into .claude/ or eval/
-#   released-script        1066  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
-#   protected-branch       1068  a write, commit or destructive command while on a protected branch or a detached HEAD
-#   run-option             1072  an option that runs a program or writes a file (see the note under the table)
-#   secret-search          1083  K4f: a search whose pattern looks for a password, key, token or connection string
-#   script-file            1092  K4f: running a script whose text connects to a database or sends data out (tag database/network)
-#   unparseable            1118  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
-#   destructive            1123  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
+#   kit-script-allow       947   ALLOWS (no prompt) the kit's read-only scripts phx-find, sql-refs, pricing-copies by relative or in-repo absolute path
+#   database               1023   a database tool, also behind a wrapper
+#   packages               1027  adding, removing or updating a package
+#   config (names)         1031  a config file named in the command
+#   config (reads)         1035  a reader given a wildcard or a file list that could include a config file
+#   config (searches)      1037  a search over a folder or the whole repo
+#   database (code)        1039  K4f: inline code that opens a database connection (SqlConnection, pyodbc ...)
+#   network                1041  K4f: curl, wget, Invoke-WebRequest, scp, ssh ..., upload code, git remote add/set-url
+#   push-force/-protected  1046  force pushes (any abbreviation); pushes to protected branches; K4f: a push to a URL
+#   git-config             1075  defining git aliases, includes or push settings (they can hide a push)
+#   git-pager              1079  git grep -O, -nO<cmd>, --open-files-in-pager and its abbreviations (runs another program)
+#   git-indirect           1083  a git subcommand or push target hidden in a variable, quotes, alias or function
+#   kit-files              1087  a shell write into .claude/ or eval/
+#   released-script        1091  K4f: a shell write that names PhoenixRepository/Assets/DB/ or a released script
+#   protected-branch       1093  a write, commit or destructive command while on a protected branch or a detached HEAD
+#   run-option             1097  an option that runs a program or writes a file (see the note under the table)
+#   secret-search          1108  K4f: a search whose pattern looks for a password, key, token or connection string
+#   script-file            1117  K4f: running a script whose text connects to a database or sends data out (tag database/network)
+#   unparseable            1143  ASKS (like destructive) when the command can't be split; blocked on a protected branch or headless
+#   destructive            1148  ASKS first on a feature branch in default/acceptEdits/plan mode (see the note); else blocked
 # Notes: run-option = git --output/--ext-diff/--textconv and abbreviations, -c program settings, editor/pager
 # variables set in any form, rg --pre, iconv -o/--output. destructive = any git reset but --soft/--mixed/-q/--no-refresh/paths,
 # clean unless -n, checkout --/./-f, restore, stash drop/clear, branch -D, switch -f, worktree remove --force,
@@ -399,6 +399,31 @@ function Get-ScanText([string]$s) {
         if ($t -eq $before) { break }
     }
     return $t
+}
+
+# test8: a > inside a quoted awk program is a comparison (NR>=10) or regex text unless a print comes before it, so it is not
+# a write to the repo. Hidden only for the write check, and only when awk starts the command, has no option but -F and -v,
+# and the program can't start another command: no system, getline, @ (gawk extensions), | after a print, or > in a text
+# (it could be piped to a shell). A > after a print stays, and so does every > outside the program.
+function Hide-AwkCompare([string]$s) {
+    if ($s -notmatch '(?i)awk') { return $s }
+    $chars = $s.ToCharArray()
+    foreach ($seg in (Get-Segments $s)) {
+        $tk = $seg.Tokens
+        if (@($tk).Count -lt 2 -or (Get-Base $tk[0].Value) -notin @('awk', 'gawk', 'mawk', 'nawk')) { continue }
+        $k = 1
+        while ($k -lt $tk.Count -and $tk[$k].Value -cmatch '^-[Fv]') { if ($tk[$k].Value.Length -eq 2) { $k++ }; $k++ }
+        if ($k -ge $tk.Count -or $tk[$k].Value -notmatch '^''[^'']*''$') { continue }
+        $prog = $tk[$k].Value
+        if ($prog -match 'system|getline|@|"[^"]*>[^"]*"' -or $prog -match 'print[\s\S]*\|') { continue }
+        $print = $prog.IndexOf('print', [StringComparison]::Ordinal); if ($print -lt 0) { $print = $prog.Length }
+        for ($i = 0; $i -lt $prog.Length; $i++) {
+            if ($prog[$i] -ne '>') { continue }
+            $ge = $i + 1 -lt $prog.Length -and $prog[$i + 1] -eq '=' -and $prog[$i - 1] -ne '>'
+            if ($i -lt $print -or $ge) { $chars[$tk[$k].Index + $i] = ' ' }
+        }
+    }
+    return -join $chars
 }
 
 # ---- Item 6: what a file list could contain. Each listing command adds its name filters, or '*' if it has none.
@@ -992,7 +1017,7 @@ try {
         $scan = $Scan
         $flat = $scan -replace '["''`]', ''
         $flatAll = $flat -replace '\\', ''
-        $writes = [regex]::Replace((Expand-PlainVars $scan), $TempWrite, ' ') -match $WriteVerb      # K4h: temp copies are not repo writes (v0.6: also f=/tmp/x; ... > $f)
+        $writes = [regex]::Replace((Hide-AwkCompare (Expand-PlainVars $scan)), $TempWrite, ' ') -match $WriteVerb      # K4h: temp copies are not repo writes (v0.6: also f=/tmp/x; ... > $f)
         $destructive = Get-DestructiveKind @($scan, $flat, $flatAll)
 
         # RULE database
