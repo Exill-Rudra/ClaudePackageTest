@@ -1,5 +1,5 @@
 # Source of each reference file. Written by scripts/sync-from-kit.sh; do not edit.
-# kit-commit: f5880a5d8c0e8826d6358b170cf21fb8f96975b8
+# kit-commit: ba5b27a2c203295ea41118c1146dbbcb84151c4e
 # code-checked-against: Staging/V9.0.0.1 @ 5b26475ee
 # columns: file  kit-path  verified-at  sha256  how  code-changed
 pricing.md  .claude/docs/modules/pricing.md  14-Dec-2026  013cf8d181ddc357cecea4d99ed79786f9c8938eddd94d5972c6566faa9dd8e7  byte-for-byte  none
@@ -10,4 +10,4 @@ customers.md  .claude/docs/modules/customers.md  14-Dec-2026  8f0706eac43ecc0d7f
 purchasing.md  .claude/docs/modules/purchasing.md  14-Dec-2026  9d2c30ffffe9c6a0fc3408a1539849fe760f284b9bb1803a1a35bf45dd3d6a99  byte-for-byte  none
 glossary.md  .claude/docs/glossary.md  8-Dec-2026  14a2850ce29f9b69d0e613be9e9f36fb2739ce8434e9487a1cc800f04c506104  byte-for-byte  none
 lessons.md  .claude/docs/lessons.md  n/a  94f2cb3e11de345d6f5bf8e03ec018af38850cf5a7f08eb2f02c27fb9463d328  byte-for-byte  none
-handbook-digest.md  .claude/CLAUDE.md  n/a  909b38a9cabf69f537f8ad57064985fd92cd7cbe33780e99f33ed0c9e5ad2431  derived:intro+traps  n/a
+handbook-digest.md  .claude/CLAUDE.md  n/a  9aad836f951880316f348d0d4cc9b8a0cade5182de2d5ce90c93d84abee3b718  derived:intro+traps  n/a
